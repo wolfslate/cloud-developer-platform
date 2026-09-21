@@ -1,0 +1,12 @@
+version: "2"
+linters:
+  settings:
+    errcheck:
+      # Best-effort cleanup and CLI output. Close errors that matter (a file
+      # just written) are checked explicitly where the write happens.
+      exclude-functions:
+        - (*os.File).Close
+        - os.Remove
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln

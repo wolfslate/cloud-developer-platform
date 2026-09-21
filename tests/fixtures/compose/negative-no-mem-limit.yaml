@@ -1,0 +1,8 @@
+# Negative control for scripts/check-compose.sh: removes one service's memory
+# cap. check-compose must fail on it. Run in its own compose project:
+#   COMPOSE_PROJECT_NAME=ch-cdp-negctl \
+#   COMPOSE_FILE=compose.yaml:tests/fixtures/compose/negative-no-mem-limit.yaml \
+#   scripts/check-compose.sh
+services:
+  registry:
+    mem_limit: !reset null

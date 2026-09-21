@@ -1,0 +1,176 @@
+name: ch-cloud-developer-platform
+
+# Track budget: about 3 CPUs and 5 GB for the whole stack (plan KTD16).
+# scripts/check-compose.sh asserts every cap, label, user and mount below.
+
+x-labels: &labels
+  jobs.team: ch
+  jobs.repo: cloud-developer-platform
+
+x-build-args: &build-args
+  UID: "${UID:-1000}"
+  GID: "${GID:-1000}"
+
+# The dev image also serves secrets-init; both build the same cached target.
+x-dev-build: &dev-build
+  context: .
+  target: dev
+  args: *build-args
+  labels: *labels
+
+services:
+  # One-shot: generates every credential with crypto/rand into three volumes
+  # and never overwrites an existing value (plan KTD9).
+  secrets-init:
+    build: *dev-build
+    image: ${COMPOSE_PROJECT_NAME:-ch-cloud-developer-platform}-dev:local
+    command: ["secretsinit", "/secrets"]
+    user: "${UID:-1000}:${GID:-1000}"
+    cpus: "0.1"
+    mem_limit: 64m
+    labels: *labels
+    volumes:
+      - bootstrap-secrets:/secrets/bootstrap
+      - node-secrets:/secrets/node
+      - ops-secrets:/secrets/ops
+
+  # Toolchain container. Not started by `up`; used through `docker compose run`.
+  # Of the secret volumes it sees only ops-secrets, read-only.
+  dev:
+    build: *dev-build
+    image: ${COMPOSE_PROJECT_NAME:-ch-cloud-developer-platform}-dev:local
+    profiles: [tools]
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /workspace
+    init: true
+    cpus: "1.25"
+    mem_limit: 2g
+    labels: *labels
+    environment:
+      HOST_UID: "${UID:-1000}"
+      PGHOST: postgres
+      PGUSER: platform_ops
+      PGDATABASE: postgres
+    volumes:
+      - .:/workspace
+      - gomodcache:/home/dev/go/pkg/mod
+      - gocache:/home/dev/.cache
+      - ops-secrets:/secrets/ops:ro
+    depends_on:
+      secrets-init:
+        condition: service_completed_successfully
+
+  registry:
+    build:
+      context: .
+      target: registry
+      args: *build-args
+      labels: *labels
+    image: ${COMPOSE_PROJECT_NAME:-ch-cloud-developer-platform}-registry:local
+    user: "${UID:-1000}:${GID:-1000}"
+    cpus: "0.1"
+    mem_limit: 128m
+    labels: *labels
+    environment:
+      REGISTRY_LOG_LEVEL: info
+      REGISTRY_STORAGE_DELETE_ENABLED: "true"
+    volumes:
+      - registry-data:/var/lib/registry
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5000/v2/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # Runs as the image's own postgres user (uid 999). It joins the host GID so
+  # it can read the 0640 password file secrets-init wrote.
+  postgres:
+    build:
+      context: .
+      target: postgres
+      labels: *labels
+    image: ${COMPOSE_PROJECT_NAME:-ch-cloud-developer-platform}-postgres:local
+    user: postgres
+    group_add: ["${GID:-1000}"]
+    cpus: "0.4"
+    mem_limit: 512m
+    labels: *labels
+    environment:
+      POSTGRES_PASSWORD_FILE: /secrets/bootstrap/postgres-superuser
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - bootstrap-secrets:/secrets/bootstrap:ro
+    depends_on:
+      secrets-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  prometheus:
+    build:
+      context: .
+      target: prometheus
+      args: *build-args
+      labels: *labels
+    image: ${COMPOSE_PROJECT_NAME:-ch-cloud-developer-platform}-prometheus:local
+    user: "${UID:-1000}:${GID:-1000}"
+    cpus: "0.25"
+    mem_limit: 384m
+    labels: *labels
+    volumes:
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # Runs as the image's own grafana user (uid 472). Anonymous Viewer only:
+  # no login form and no basic auth, so the default admin login is unusable.
+  grafana:
+    # grafana/grafana:13.2.3
+    image: grafana/grafana:13.2.3@sha256:b28bae15e219c998fb0e0424ed724930cc61b1f61fb404d47c862f9a23f9e572
+    cpus: "0.2"
+    mem_limit: 256m
+    labels: *labels
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+volumes:
+  bootstrap-secrets:
+    labels: *labels
+  node-secrets:
+    labels: *labels
+  ops-secrets:
+    labels: *labels
+  gomodcache:
+    labels: *labels
+  gocache:
+    labels: *labels
+  registry-data:
+    labels: *labels
+  pg-data:
+    labels: *labels
+  prometheus-data:
+    labels: *labels
+  grafana-data:
+    labels: *labels
+
+networks:
+  default:
+    labels: *labels

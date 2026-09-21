@@ -1,0 +1,4 @@
+.git
+runs
+docs
+**/*_test.go
