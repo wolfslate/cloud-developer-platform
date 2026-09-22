@@ -20,11 +20,12 @@ unless you run `make ports` (127.0.0.1 only).
 
 ```sh
 make build          # dev, registry, postgres and prometheus images
-make up             # generate credentials once, start the stack, wait for health
+make up             # generate credentials once, start the stack, mirror the base image
 make toolchain      # print every pinned tool version from inside dev
 make check-compose  # caps, labels, users, privilege, mounts for every service
 make test           # unit tests in dev
 make test-integration
+make build-check    # two ko builds of one commit give one digest; drillbad differs
 make down           # stop; volumes (credentials, data) are kept
 ```
 

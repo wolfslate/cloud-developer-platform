@@ -7,15 +7,17 @@ export GID := $(shell id -g)
 COMPOSE := docker compose
 DEV := $(COMPOSE) run --rm dev
 
-.PHONY: build up ports down shell check-compose test test-integration toolchain lint \
+.PHONY: build up ports down shell check-compose test test-integration toolchain build-check lint \
         demo incident-drill restore-drill fault-drill helm-check rules-test ci clean purge-backups
 
 build:
 	$(COMPOSE) --profile tools build
 
-# Generates credentials (once), starts the stack and waits for health checks.
+# Generates credentials (once), starts the stack, waits for health checks and
+# mirrors the pinned base image into the local registry (skipped when present).
 up:
 	$(COMPOSE) up -d --wait
+	$(DEV) scripts/mirror-base.sh
 
 # Same stack with Grafana and Prometheus published on 127.0.0.1 only.
 ports:
@@ -32,7 +34,7 @@ check-compose:
 	./scripts/check-compose.sh
 
 test:
-	$(DEV) go test ./...
+	$(DEV) go test -count=1 ./...
 
 test-integration:
 	$(DEV) go test -count=1 -tags integration ./tests/integration/...
@@ -40,6 +42,11 @@ test-integration:
 # Prints every pinned tool version from inside dev.
 toolchain:
 	$(DEV) go test -count=1 -v ./tests/toolchain/
+
+# Two ko builds of the same commit give one digest; the drillbad build differs;
+# images pull by digest from the local registry. Needs `make up`.
+build-check:
+	$(DEV) go test -count=1 -v -tags e2e ./tests/e2e/
 
 lint:
 	$(DEV) sh -c 'out=$$(gofmt -l .); test -z "$$out" || { echo "gofmt needed: $$out"; exit 1; }; go vet -tags integration,e2e ./... && golangci-lint run --build-tags integration,e2e ./...'
