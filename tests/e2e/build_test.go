@@ -26,9 +26,9 @@ import (
 
 const repoRoot = "../.."
 
-// koBuild runs scripts/ko-build.sh and returns the pushed image reference,
-// which always ends in @sha256:<digest>.
-func koBuild(t *testing.T, id string, env ...string) string {
+// koBuild runs scripts/ko-build.sh and returns the pushed image's digest
+// reference.
+func koBuild(t *testing.T, id string, env ...string) name.Digest {
 	t.Helper()
 	cmd := exec.Command("scripts/ko-build.sh", id)
 	cmd.Dir = repoRoot
@@ -40,13 +40,12 @@ func koBuild(t *testing.T, id string, env ...string) string {
 		t.Fatalf("ko-build.sh %s: %v\n%s", id, err, stderr.String())
 	}
 	ref := strings.TrimSpace(string(out))
-	if _, err := name.NewDigest(ref, name.Insecure); err != nil {
+	d, err := name.NewDigest(ref, name.Insecure)
+	if err != nil {
 		t.Fatalf("ko-build.sh %s printed %q, not a digest reference: %v", id, ref, err)
 	}
-	return ref
+	return d
 }
-
-func digestOf(ref string) string { return ref[strings.LastIndex(ref, "@")+1:] }
 
 // The second build uses an empty Go build cache, so an equal digest comes
 // from the inputs, not from reusing the first build's objects.
@@ -56,7 +55,7 @@ func TestSameCommitGivesSameDigest(t *testing.T) {
 	second := koBuild(t, "records", "GOCACHE="+t.TempDir())
 	t.Logf("build 1: %s", first)
 	t.Logf("build 2 (empty GOCACHE): %s", second)
-	if digestOf(first) != digestOf(second) {
+	if first.DigestStr() != second.DigestStr() {
 		t.Fatalf("digests differ: %s vs %s", first, second)
 	}
 }
@@ -66,8 +65,8 @@ func TestDrillbadBuildDiffersAndCarriesItsTag(t *testing.T) {
 	bad := koBuild(t, "records-drillbad")
 	t.Logf("records:          %s", good)
 	t.Logf("records-drillbad: %s", bad)
-	if digestOf(good) == digestOf(bad) {
-		t.Fatalf("records-drillbad has the same digest as records: %s", digestOf(bad))
+	if good.DigestStr() == bad.DigestStr() {
+		t.Fatalf("records-drillbad has the same digest as records: %s", bad.DigestStr())
 	}
 	if !strings.Contains(buildInfo(t, bad), "-tags=drillbad") {
 		t.Fatal("records-drillbad binary was not built with -tags=drillbad")
@@ -78,14 +77,10 @@ func TestDrillbadBuildDiffersAndCarriesItsTag(t *testing.T) {
 }
 
 func TestPullByDigest(t *testing.T) {
-	ref := koBuild(t, "records")
-	d, err := name.NewDigest(ref, name.Insecure)
-	if err != nil {
-		t.Fatal(err)
-	}
+	d := koBuild(t, "records")
 	img, err := remote.Image(d)
 	if err != nil {
-		t.Fatalf("pull %s: %v", ref, err)
+		t.Fatalf("pull %s: %v", d, err)
 	}
 	got, err := img.Digest()
 	if err != nil {
@@ -126,12 +121,8 @@ func TestBaseIsMirrored(t *testing.T) {
 
 // buildInfo pulls the image by digest, extracts the ko binary and returns
 // `go version -m` for it.
-func buildInfo(t *testing.T, ref string) string {
+func buildInfo(t *testing.T, d name.Digest) string {
 	t.Helper()
-	d, err := name.NewDigest(ref, name.Insecure)
-	if err != nil {
-		t.Fatal(err)
-	}
 	img, err := remote.Image(d)
 	if err != nil {
 		t.Fatal(err)
@@ -142,7 +133,7 @@ func buildInfo(t *testing.T, ref string) string {
 	for {
 		h, err := tr.Next()
 		if err == io.EOF {
-			t.Fatalf("%s has no ko-app/records", ref)
+			t.Fatalf("%s has no ko-app/records", d)
 		}
 		if err != nil {
 			t.Fatal(err)

@@ -92,19 +92,11 @@ func writeNew(path, value string) error {
 		return err
 	}
 	defer os.Remove(tmp.Name())
-	if err := tmp.Chmod(0o640); err != nil {
-		tmp.Close()
-		return err
+	err = fill(tmp, value)
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
 	}
-	if _, err := tmp.WriteString(value); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
+	if err != nil {
 		return err
 	}
 	// Link fails if path appeared meanwhile, unlike rename.
@@ -117,6 +109,16 @@ func writeNew(path, value string) error {
 	}
 	defer d.Close()
 	return d.Sync()
+}
+
+func fill(f *os.File, value string) error {
+	if err := f.Chmod(0o640); err != nil {
+		return err
+	}
+	if _, err := f.WriteString(value); err != nil {
+		return err
+	}
+	return f.Sync()
 }
 
 func randomValue() (string, error) {

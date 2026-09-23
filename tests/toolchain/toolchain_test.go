@@ -24,8 +24,11 @@ func pins(t *testing.T) map[string]string {
 	got := map[string]string{}
 	s := bufio.NewScanner(f)
 	for s.Scan() {
-		line := strings.TrimSpace(s.Text())
-		if name, value, ok := strings.Cut(strings.TrimPrefix(line, "ARG "), "="); ok && strings.HasPrefix(line, "ARG ") {
+		arg, ok := strings.CutPrefix(strings.TrimSpace(s.Text()), "ARG ")
+		if !ok {
+			continue
+		}
+		if name, value, ok := strings.Cut(arg, "="); ok {
 			got[name] = value
 		}
 	}
