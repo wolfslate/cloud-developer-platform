@@ -1,0 +1,47 @@
+go: creating new go.mod: module ch.local/cloud-developer-platform
+go: to add module requirements and sums:
+	go mod tidy
+module ch.local/cloud-developer-platform
+
+go 1.27.2
+# ch.local/cloud-developer-platform/cmd/platform [ch.local/cloud-developer-platform/cmd/platform.test]
+cmd/platform/main_test.go:12:13: undefined: run
+cmd/platform/main_test.go:22:13: undefined: run
+cmd/platform/main_test.go:32:13: undefined: run
+FAIL	ch.local/cloud-developer-platform/cmd/platform [build failed]
+# ch.local/cloud-developer-platform/cmd/secretsinit [ch.local/cloud-developer-platform/cmd/secretsinit.test]
+cmd/secretsinit/main_test.go:60:12: undefined: initSecrets
+cmd/secretsinit/main_test.go:92:12: undefined: initSecrets
+cmd/secretsinit/main_test.go:110:12: undefined: initSecrets
+cmd/secretsinit/main_test.go:133:12: undefined: initSecrets
+cmd/secretsinit/main_test.go:140:12: undefined: initSecrets
+cmd/secretsinit/main_test.go:159:9: undefined: initSecrets
+cmd/secretsinit/main_test.go:177:9: undefined: initSecrets
+FAIL	ch.local/cloud-developer-platform/cmd/secretsinit [build failed]
+--- FAIL: TestPinnedToolVersions (0.00s)
+    --- FAIL: TestPinnedToolVersions/ko (0.00s)
+        toolchain_test.go:63: [ko version]: exec: "ko": executable file not found in $PATH
+    --- FAIL: TestPinnedToolVersions/crane (0.00s)
+        toolchain_test.go:63: [crane version]: exec: "crane": executable file not found in $PATH
+    --- FAIL: TestPinnedToolVersions/helm (0.00s)
+        toolchain_test.go:63: [helm version --short]: exec: "helm": executable file not found in $PATH
+    --- FAIL: TestPinnedToolVersions/kubeconform (0.00s)
+        toolchain_test.go:63: [kubeconform -v]: exec: "kubeconform": executable file not found in $PATH
+    --- FAIL: TestPinnedToolVersions/promtool (0.00s)
+        toolchain_test.go:63: [promtool --version]: exec: "promtool": executable file not found in $PATH
+    --- FAIL: TestPinnedToolVersions/golangci-lint (0.00s)
+        toolchain_test.go:63: [golangci-lint --version]: exec: "golangci-lint": executable file not found in $PATH
+    --- FAIL: TestPinnedToolVersions/actionlint (0.00s)
+        toolchain_test.go:63: [actionlint -version]: exec: "actionlint": executable file not found in $PATH
+    --- FAIL: TestPinnedToolVersions/pg_dump (0.00s)
+        toolchain_test.go:63: [pg_dump --version]: exec: "pg_dump": executable file not found in $PATH
+--- FAIL: TestPgDumpPackagePin (0.01s)
+    toolchain_test.go:82: dpkg-query: exit status 1
+        dpkg-query: no packages found matching postgresql-client-17
+--- FAIL: TestRunsAsHostUser (0.00s)
+    toolchain_test.go:94: HOST_UID is not set; run through docker compose
+--- FAIL: TestDevSeesOnlyOpsSecrets (0.00s)
+    toolchain_test.go:140: /secrets/ops mount options "" (mounted=false), want read-only
+FAIL
+FAIL	ch.local/cloud-developer-platform/tests/toolchain	0.013s
+FAIL

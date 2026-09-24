@@ -1,0 +1,7 @@
+./scripts/check-compose.sh
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+check-compose: PASS for secrets-init dev registry postgres prometheus grafana (project ch-cloud-developer-platform)
+check-compose: caps, labels, users (configured and observed), unprivileged, ch-cloud-developer-platform_default network, no published ports, no Docker socket, repo bind-mounted only into dev, secret mounts as KTD9, volumes and network labelled
+check-compose: grafana anonymous /api/org=200, admin:admin=403, login form=400

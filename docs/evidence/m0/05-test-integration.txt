@@ -1,0 +1,5 @@
+docker compose run --rm dev go test -count=1 -tags integration ./tests/integration/...
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+ok  	ch.local/cloud-developer-platform/tests/integration	0.113s

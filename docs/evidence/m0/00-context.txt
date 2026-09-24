@@ -1,0 +1,11 @@
+commit: 378a5607e8b9b3a4aae1497f17a090718b5d1d9a
+porcelain lines before run: 0 (outputs were written outside the repo and copied in after the run)
+date: 2026-10-12T05:11:21Z
+host: Linux 6.8.0-138-generic x86_64, 12 CPUs, 23 GiB RAM; docker 29.1.3; Docker Compose version v2.32.4
+workspace fs: fuseblk; core.fileMode=false
+git ls-files -s bin scripts deploy:
+100755 11c70ab734876fb36bba7b737f3d5de0174368c0 0	bin/platform
+100755 c5a49c3d34b21a2fd00d8378eded90d5cad53284 0	deploy/compose/postgres-init/10-platform-ops.sh
+100755 4e1760c5b0905a58ff079449c48932ea15105ceb 0	scripts/check-compose.sh
+100755 2a67aee94db590f78b1ff903fa67c69dd9c11143 0	scripts/ko-build.sh
+100755 2299998c96ea000800bfafc9e04644c197c8070a 0	scripts/mirror-base.sh
