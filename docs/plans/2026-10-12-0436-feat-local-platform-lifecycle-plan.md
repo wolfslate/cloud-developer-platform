@@ -186,6 +186,27 @@ All KTDs were decided by team lead (autonomous); B4 in `CH/BLOCKERS.md` lists th
 - KTD19. **Evidence proves its own conditions.** Each `docs/evidence/<milestone>.md` names the commit, shows a clean tree (`git status --porcelain` empty), and includes `check-compose.sh` output for caps, user, labels, privilege and socket. Each drill keeps its report and digests under `docs/evidence/runs/<run-id>/`, with raw JSONL compressed when it is over 1 MB. A fresh-clone run first runs `make down` on the main project (keeping volumes), refuses to start while any `jobs.repo: cloud-developer-platform` container runs, clones to a scratch directory under the compose project `ch-cdp-fresh`, and proves it with `git rev-parse`, the project label on its containers, and a listing showing only that project was up (KW evidence lesson). Covers R15, R27.
 - KTD20. **CI is `make ci` on this host; `.github/workflows/ci.yml` mirrors it and is only checked by `actionlint`.** There is no remote, so the hosted run is pending (B3). Covers R6.
 
+### Implementation Decisions
+
+Decisions made during implementation that the KTDs above did not fix. Each one is labelled with who made it. Where an entry refines a KTD, the KTD still governs and the entry records how it was carried out. Implementers add new entries here or in `docs/decisions/` (see Process Notes).
+
+**M0 (U1, U2), implementer (autonomous), commits c23f103 to 378a560**
+
+| ID | Decision | Reason | Refines |
+|---|---|---|---|
+| ID1 | `postgres`, `registry` and `prometheus` get thin Dockerfile targets on their pinned upstream images (`Dockerfile`, targets `postgres`, `registry`, `prometheus`) | Only `dev` may bind-mount the repo, so the postgres init script is copied into the image. The registry and Prometheus data directories are re-owned so a fresh named volume is writable by the host UID | KTD16 |
+| ID2 | `secrets-init` runs a binary built into the `dev` image (stage `secretsinit-build`), not `go run` | No compiler or module download at `make up`. Cost: changing `cmd/secretsinit` needs `make build` | KTD9 step 1 |
+| ID3 | `secrets-init` writes `platform_ops` to `bootstrap-secrets` only as a SCRAM-SHA-256 verifier (`cmd/secretsinit/main.go`, `scramVerifier`); the init script sets that verifier as the password | PostgreSQL never receives the plaintext, so it cannot appear in a postgres log. The plaintext exists only in `ops-secrets` | KTD9 steps 2 and 4 |
+| ID4 | Secret files are 0640 and the secret directories 0750, owned by the host UID and GID. `postgres` (uid 999) joins the host GID through `group_add` so it can read its password file | The narrowest mode that lets `postgres` read its file without making any secret world-readable | KTD9 step 1, KTD16 |
+| ID5 | The init script creates `platform_canary`, a table owned by the superuser with one row (`deploy/compose/postgres-init/10-platform-ops.sh`) | Gives the integration test a concrete table that `platform_ops` must fail to write (42501, row count unchanged), so "cannot write a table it does not own" is proven rather than assumed | U1 test scenario |
+| ID6 | `dev` is in the `tools` compose profile, so `make up` does not start it; it is used through `docker compose run --rm dev` | A long-running idle toolchain container would hold 1.25 CPU and 2 GB of caps for nothing | KTD16, KTD18 |
+| ID7 | Opt-in host ports come from an override file, `compose.ports.yaml` (`make ports`, 127.0.0.1 only), not a `ports` profile | A compose profile can include or exclude services but cannot add `ports` to a service that is otherwise always present | KTD16 |
+| ID8 | `records-drillbad` is selected in `scripts/ko-build.sh` (adds `-tags=drillbad` to `GOFLAGS`, own repo), not as a second `.ko.yaml` entry | ko keys build configs by main package, so a second entry for the same package silently replaces the first (`docs/solutions/build-errors/ko-images-absolute-paths-config-keys-and-digest-inputs.md`) | KTD6 |
+| ID9 | `scripts/ko-build.sh` sets both `SOURCE_DATE_EPOCH` and `KO_DATA_DATE_EPOCH` to the commit time | Both feed the digest; digests are comparable only between builds made through the script (same learning doc) | KTD6 |
+| ID10 | Go module path `ch.local/cloud-developer-platform` | No remote exists (B3), so a hosting-style path would claim a location that does not exist; `.local` cannot collide with a real module | none |
+| ID11 | `restore-db` is not defined in compose until U13 | Nothing before the restore drill uses it, and U13 owns its file list | KTD16, U13 |
+| ID12 | golangci-lint's errcheck excludes `(*os.File).Close`, `os.Remove` and `fmt.Fprint`/`Fprintf`/`Fprintln` (`.golangci.yml`) | Best-effort cleanup and CLI output. A close whose error matters (a file just written) is checked explicitly where the write happens | none |
+
 ### High-Level Technical Design
 
 Component topology (all on the compose network; arrows are calls):
@@ -316,6 +337,11 @@ cloud-developer-platform/
 ### Sequencing
 
 M0 (U1, U2) → M1 (U3, U4, U5) → M2 (U6, U7, U8, U9) → M3 (U10, U11, then U12, U13, U14) → R1 (U15). U8 can run in parallel with U6. U11 starts after U10, whose metrics its rules use. U12, U13 and U14 share the stack and run one at a time (KTD5).
+
+### Process Notes
+
+- Implementers record every non-product decision they make in this plan's Implementation Decisions section or in `docs/decisions/`, in the same commit as the code it governs, labelled with who made it (for example "implementer (autonomous)"). A decision that exists only in a chat report to the team lead does not count: reviewers and later implementers cannot see reports. The M0 decisions were recovered from a report after the M0 review could not find them (ID1-ID12).
+- A decision that changes a KTD, a requirement or a product decision is not an implementation decision. It goes to the team lead as a plan change, and `CH/BLOCKERS.md` logs it when it is autonomous.
 
 ---
 
