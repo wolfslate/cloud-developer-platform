@@ -1,0 +1,6 @@
+=== RUN   TestPlatformOpsRole
+    platformops_test.go:56: platform_ops is a member of "pg_read_all_data", want no roles (no pg_read_all_data)
+--- FAIL: TestPlatformOpsRole (0.05s)
+FAIL
+FAIL	ch.local/cloud-developer-platform/tests/integration	0.048s
+FAIL

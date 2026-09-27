@@ -1,4 +1,0 @@
-$ COMPOSE_PROJECT_NAME=ch-cdp-negctl COMPOSE_FILE=compose.yaml:tests/fixtures/compose/negative-no-mem-limit.yaml scripts/check-compose.sh
-check-compose: FAIL registry: got '100000000 0 1000:1000 ch cloud-developer-platform false ch-cdp-negctl_default ports=0', want '100000000 134217728 1000:1000 ch cloud-developer-platform false ch-cdp-negctl_default ports=0'
-check-compose exit status: 1
-negctl leftovers after down -v: containers=0 volumes=0 networks=0

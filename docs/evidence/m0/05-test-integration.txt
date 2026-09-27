@@ -1,5 +1,18 @@
-docker compose run --rm dev go test -count=1 -tags integration ./tests/integration/...
+docker compose run --rm dev go test -count=1 -v -tags integration ./tests/integration/...
  Container ch-cloud-developer-platform-secrets-init-1  Created
  Container ch-cloud-developer-platform-secrets-init-1  Starting
  Container ch-cloud-developer-platform-secrets-init-1  Started
-ok  	ch.local/cloud-developer-platform/tests/integration	0.113s
+=== RUN   TestPlatformOpsRole
+    platformops_test.go:58: logged in as platform_ops with the ops-secrets password: rolsuper=false rolcreatedb=true member of roles=""
+=== RUN   TestPlatformOpsRole/creates_and_drops_a_database
+    platformops_test.go:76: created database m0_ops_check_1791785489829426119, created a table in it, dropped it
+=== RUN   TestPlatformOpsRole/cannot_read_password_verifiers
+    platformops_test.go:87: SELECT FROM pg_authid: SQLSTATE 42501 (permission denied for table pg_authid)
+=== RUN   TestPlatformOpsRole/reads_but_cannot_write_a_table_it_does_not_own
+    platformops_test.go:108: INSERT INTO platform_canary: SQLSTATE 42501 (permission denied for table platform_canary); row count 1 before, 1 after
+--- PASS: TestPlatformOpsRole (0.09s)
+    --- PASS: TestPlatformOpsRole/creates_and_drops_a_database (0.08s)
+    --- PASS: TestPlatformOpsRole/cannot_read_password_verifiers (0.00s)
+    --- PASS: TestPlatformOpsRole/reads_but_cannot_write_a_table_it_does_not_own (0.00s)
+PASS
+ok  	ch.local/cloud-developer-platform/tests/integration	0.098s
