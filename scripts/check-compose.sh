@@ -1,97 +1,200 @@
 #!/usr/bin/env sh
-# Host-side check of the workspace rules for every compose service (plan
-# KTD16): CPU and memory caps, jobs.* labels, the user each service runs as
-# (configured and observed), no privilege, the project network, no published
-# ports, no Docker socket, only the repo bind-mounted (into dev), and the
-# secret-volume mounts from KTD9. Grafana's anonymous-Viewer settings are
-# checked over HTTP from dev. Brings the stack up with `up -d --wait` and
-# leaves it running; dev runs as a throwaway container that is removed.
-# Prints every failure, then exits 1 if there was any.
+# Host-side check of the workspace rules for every compose service in every
+# profile (plan KTD16). It allowlists the keys of the rendered compose config.
+# For each service it inspects a running container and compares: CPU and
+# memory caps, jobs.* labels, the configured user and the uid its processes
+# run as, privilege-related settings (privileged, cap_add, devices, sysctls,
+# pid/ipc/userns modes, security options), the project network as its only
+# network, no published ports, and its exact mounts (only dev bind-mounts,
+# and only the repo). It sums the caps of every running jobs.team=ch
+# container against the track budget, checks every project volume is a plain
+# local volume, that compose.ports.yaml publishes only Grafana and Prometheus
+# and only on 127.0.0.1, and Grafana's anonymous-only access.
+#
+# Leaves the default-profile stack running; containers it starts for
+# profiled services are removed. Prints what it observed for each service,
+# every failure, and exits 1 if there was any.
+#
+# Environment: COMPOSE_PROJECT_NAME and COMPOSE_FILE as for docker compose;
+# CHECK_COMPOSE_PORTS_FILE replaces compose.ports.yaml (negative controls).
 set -eu
 
 project=${COMPOSE_PROJECT_NAME:-ch-cloud-developer-platform}
 uid=$(id -u) gid=$(id -g)
+# compose.yaml interpolates ${UID} and ${GID}. Export them so a direct run
+# starts the same users as `make check-compose`.
+UID=$uid GID=$gid
+export UID GID
+echo "check-compose: host id -u $uid, id -g $gid (expected user $uid:$gid and process uid $uid for host-user services)"
 repo=$(pwd -P)
+ports_file=${CHECK_COMPOSE_PORTS_FILE:-compose.ports.yaml}
 failed=0
 fail() { echo "check-compose: FAIL $*" >&2; failed=1; }
 
-# service | NanoCpus | Memory bytes | Config.User | observed process uid ("-" for one-shot)
-expected="secrets-init 100000000 67108864 $uid:$gid -
-dev 1250000000 2147483648 $uid:$gid $uid
-registry 100000000 134217728 $uid:$gid $uid
-postgres 400000000 536870912 postgres 999
-prometheus 250000000 402653184 $uid:$gid $uid
-grafana 200000000 268435456 472 472"
+# One row per service. Adding a service means adding a row.
+#   profile: "-" for the default profile
+#   start:   up (long-running), run (no long-running command of its own;
+#            started with `run ... sleep`), once (one-shot, inspected exited)
+#   uid:     uid its processes must run as ("-" for one-shot)
+#   mounts:  every mount, sorted: volume:<name>:<dest>:rw|ro or bind:repo:<dest>:rw
+expected="secrets-init - once 100000000 67108864 $uid:$gid - volume:bootstrap-secrets:/secrets/bootstrap:rw,volume:node-secrets:/secrets/node:rw,volume:ops-secrets:/secrets/ops:rw,volume:pg-data:/pgdata:ro
+dev tools run 1250000000 2147483648 $uid:$gid $uid bind:repo:/workspace:rw,volume:gocache:/home/dev/.cache:rw,volume:gomodcache:/home/dev/go/pkg/mod:rw,volume:ops-secrets:/secrets/ops:ro
+registry - up 100000000 134217728 $uid:$gid $uid volume:registry-data:/var/lib/registry:rw
+postgres - up 400000000 536870912 postgres 999 volume:bootstrap-secrets:/secrets/bootstrap:ro,volume:pg-data:/var/lib/postgresql/data:rw
+prometheus - up 250000000 402653184 $uid:$gid $uid volume:prometheus-data:/prometheus:rw
+grafana - up 200000000 268435456 472 472 volume:grafana-data:/var/lib/grafana:rw"
 
-# Every defined service must have a row above, so a new service cannot skip the check.
-for s in $(docker compose --profile tools config --services); do
-  echo "$expected" | grep -q "^$s " || fail "service $s has no expected row in check-compose.sh"
+for s in $(docker compose --profile '*' config --services); do
+  echo "$expected" | grep -q "^$s " || fail "service $s has no row in check-compose.sh"
 done
 
+# Only these keys may appear in the rendered config. Anything else (cap_add,
+# security_opt, devices, pid, ipc, userns_mode, sysctls, privileged,
+# network_mode, ports, volume driver_opts, ...) needs a reviewed change here.
+allowed_service_keys=" build command cpus depends_on environment group_add healthcheck image init labels mem_limit networks profiles user volumes working_dir "
+allowed_volume_keys=" labels name "
+allowed_network_keys=" labels name "
+keys=$(docker compose --profile '*' config | awk '
+  /^[^ ]/ { section = $1; sub(/:$/, "", section); next }
+  /^  [^ ]/ { name = $1; sub(/:$/, "", name); next }
+  /^    [^ ]/ { key = $1; sub(/:.*/, "", key); print section, name, key }')
+while read -r section name key; do
+  case $section in
+    services) allowed=$allowed_service_keys ;;
+    volumes) allowed=$allowed_volume_keys ;;
+    networks) allowed=$allowed_network_keys ;;
+    *) continue ;;
+  esac
+  case $allowed in *" $key "*) ;; *) fail "config: $section.$name sets '$key', which is not allowlisted" ;; esac
+done <<KEYS
+$keys
+KEYS
+
 out=$(docker compose up -d --wait 2>&1) || { echo "$out" >&2; exit 1; }
-dev="ch-cdp-check-dev-$$"
-docker compose run -d --name "$dev" dev sleep 300 >/dev/null
-trap 'docker rm -f "$dev" >/dev/null 2>&1' EXIT
 
-container_of() {
-  if [ "$1" = dev ]; then echo "$dev"; return; fi
-  docker ps -aq --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$1" | head -n 1
-}
-
-# expected mounts: "<type>:<source or volume name>:<destination>:<rw>" sorted, one per line
-expected_mounts() {
-  v="${project}_"
-  case $1 in
-    secrets-init) printf '%s\n' "volume:${v}bootstrap-secrets:/secrets/bootstrap:true" "volume:${v}node-secrets:/secrets/node:true" "volume:${v}ops-secrets:/secrets/ops:true" ;;
-    dev) printf '%s\n' "bind:$repo:/workspace:true" "volume:${v}gocache:/home/dev/.cache:true" "volume:${v}gomodcache:/home/dev/go/pkg/mod:true" "volume:${v}ops-secrets:/secrets/ops:false" ;;
-    registry) printf '%s\n' "volume:${v}registry-data:/var/lib/registry:true" ;;
-    postgres) printf '%s\n' "volume:${v}bootstrap-secrets:/secrets/bootstrap:false" "volume:${v}pg-data:/var/lib/postgresql/data:true" ;;
-    prometheus) printf '%s\n' "volume:${v}prometheus-data:/prometheus:true" ;;
-    grafana) printf '%s\n' "volume:${v}grafana-data:/var/lib/grafana:true" ;;
-  esac | sort
-}
-
-# A here-document keeps the loop in this shell, so fail() can set $failed.
-while read -r svc cpus mem user puid; do
-  c=$(container_of "$svc")
-  if [ -z "$c" ]; then fail "$svc: no container found"; continue; fi
-  got=$(docker inspect --format '{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}} {{.Config.User}} {{index .Config.Labels "jobs.team"}} {{index .Config.Labels "jobs.repo"}} {{.HostConfig.Privileged}} {{.HostConfig.NetworkMode}} ports={{len .HostConfig.PortBindings}}' "$c")
-  want="$cpus $mem $user ch cloud-developer-platform false ${project}_default ports=0"
-  [ "$got" = "$want" ] || fail "$svc: got '$got', want '$want'"
-
-  mounts=$(docker inspect --format '{{range .Mounts}}{{.Type}}:{{if eq .Type "volume"}}{{.Name}}{{else}}{{.Source}}{{end}}:{{.Destination}}:{{.RW}}{{"\n"}}{{end}}' "$c" | grep -v '^$' | sort)
-  # Anonymous volumes from an image's VOLUME line are allowed; they are not host paths.
-  mounts=$(echo "$mounts" | grep -Ev '^volume:[0-9a-f]{64}:' || true)
-  [ "$mounts" = "$(expected_mounts "$svc")" ] || fail "$svc: mounts are
-$mounts
-want
-$(expected_mounts "$svc")"
-  docker inspect --format '{{range .Mounts}}{{.Source}} {{.Destination}}{{"\n"}}{{end}}' "$c" | grep -q 'docker.sock' && fail "$svc: mounts the Docker socket"
-
-  if [ "$puid" != "-" ]; then
-    uids=$(docker top "$c" -o pid,uid | awk 'NR > 1 { print $2 }' | sort -u | tr '\n' ' ')
-    [ "$uids" = "$puid " ] || fail "$svc: processes run as uid '$uids', want '$puid'"
-  fi
+started="" # containers this script started; removed on exit
+trap 'for c in $started; do docker rm -f "$c" >/dev/null 2>&1; done' EXIT
+while read -r svc profile start _; do
+  [ "$profile" != - ] || continue
+  case $start in
+    run)
+      name="ch-cdp-check-$svc-$$"
+      docker compose --profile "$profile" run -d --name "$name" "$svc" sleep 300 >/dev/null
+      started="$started $name" ;;
+    *)
+      out=$(docker compose --profile "$profile" up -d --wait "$svc" 2>&1) || { echo "$out" >&2; exit 1; } ;;
+  esac
 done <<EXPECTED
 $expected
 EXPECTED
 
-for kind in volume network; do
-  for name in $(docker "$kind" ls -q --filter "label=com.docker.compose.project=$project"); do
-    labels=$(docker "$kind" inspect --format '{{index .Labels "jobs.team"}} {{index .Labels "jobs.repo"}}' "$name")
-    [ "$labels" = "ch cloud-developer-platform" ] || fail "$kind $name has labels '$labels'"
+container_of() {
+  for c in $started; do
+    case $c in "ch-cdp-check-$1-$$") echo "$c"; return ;; esac
   done
+  docker ps -aq --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$1" \
+    --filter "label=com.docker.compose.oneoff=False"
+}
+
+inspect_format='{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}} {{.Config.User}} {{index .Config.Labels "jobs.team"}} {{index .Config.Labels "jobs.repo"}} privileged={{.HostConfig.Privileged}} cap_add={{json .HostConfig.CapAdd}} devices={{json .HostConfig.Devices}} sysctls={{json (index .HostConfig "Sysctls")}} pid={{.HostConfig.PidMode}} ipc={{.HostConfig.IpcMode}} security_opt={{json .HostConfig.SecurityOpt}} userns={{.HostConfig.UsernsMode}} network={{.HostConfig.NetworkMode}} networks={{len .NetworkSettings.Networks}} ports={{len .HostConfig.PortBindings}}'
+mount_format='{{range .Mounts}}{{.Type}}:{{if eq .Type "volume"}}{{.Name}}{{else}}{{.Source}}{{end}}:{{.Destination}}:{{if .RW}}rw{{else}}ro{{end}}{{"\n"}}{{end}}'
+
+# A here-document keeps the loop in this shell, so fail() can set $failed.
+while read -r svc profile start cpus mem user puid mounts; do
+  c=$(container_of "$svc")
+  case $c in
+    "") fail "$svc: no container found"; continue ;;
+    *[!0-9a-zA-Z_-]*) fail "$svc: more than one container: $c"; continue ;;
+  esac
+  got=$(docker inspect --format "$inspect_format" "$c")
+  want="$cpus $mem $user ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=${project}_default networks=1 ports=0"
+  [ "$got" = "$want" ] || fail "$svc: got '$got', want '$want'"
+
+  # Volume names lose the project prefix and the repo path becomes "repo";
+  # any other bind source stays a full path and so cannot match.
+  got_mounts=$(docker inspect --format "$mount_format" "$c" | grep -v '^$' \
+    | sed -e "s|^volume:${project}_|volume:|" -e "s|^bind:$repo:|bind:repo:|" | sort | paste -sd, -)
+  [ "$got_mounts" = "$mounts" ] || fail "$svc: mounts are '$got_mounts', want '$mounts'"
+
+  uids=-
+  if [ "$puid" != - ]; then
+    uids=$(docker top "$c" -o pid,uid | awk 'NR > 1 { print $2 }' | sort -u | paste -sd, -)
+    [ "$uids" = "$puid" ] || fail "$svc: processes run as uid '$uids', want '$puid'"
+  fi
+  echo "check-compose: observed $svc (profile $profile): $got; mounts $got_mounts; process uids $uids"
+done <<EXPECTED
+$expected
+EXPECTED
+
+# The whole track, not one service at a time: every running jobs.team=ch
+# container (this stack, the containers started above, anything else of the
+# track) must have caps, and together they must fit the track budget.
+cpu_budget=3000000000 mem_budget=5368709120 # 3 CPUs, 5 GiB
+totals=$(docker ps -q --filter label=jobs.team=ch | xargs -r docker inspect --format '{{.Name}} {{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}' | awk '
+  $2 == 0 || $3 == 0 { print "uncapped", $1 }
+  { cpu += $2; mem += $3; n++ }
+  END { printf "total %d %.0f %.0f\n", n, cpu, mem }')
+echo "$totals" | grep '^uncapped' | while read -r _ name; do echo "check-compose: FAIL budget: $name has no CPU or memory cap" >&2; done
+echo "$totals" | grep -q '^uncapped' && failed=1
+read -r _ n cpu mem <<TOTALS
+$(echo "$totals" | grep '^total')
+TOTALS
+[ "$cpu" -le "$cpu_budget" ] && [ "$mem" -le "$mem_budget" ] \
+  || fail "budget: $n running jobs.team=ch containers cap $cpu nano-CPUs and $mem bytes, over $cpu_budget and $mem_budget"
+echo "check-compose: observed track total: $n running jobs.team=ch containers, $cpu nano-CPUs, $mem bytes memory (budget $cpu_budget, $mem_budget)"
+
+for name in $(docker volume ls -q --filter "label=com.docker.compose.project=$project"); do
+  got=$(docker volume inspect --format '{{index .Labels "jobs.team"}} {{index .Labels "jobs.repo"}} {{.Driver}} {{json .Options}}' "$name")
+  # driver_opts could bind any host path behind a volume name.
+  [ "$got" = "ch cloud-developer-platform local null" ] || fail "volume $name: got '$got', want 'ch cloud-developer-platform local null'"
+done
+for name in $(docker network ls -q --filter "label=com.docker.compose.project=$project"); do
+  got=$(docker network inspect --format '{{index .Labels "jobs.team"}} {{index .Labels "jobs.repo"}}' "$name")
+  [ "$got" = "ch cloud-developer-platform" ] || fail "network $name: labels '$got'"
 done
 
+# published FILE...: one line "service host_ip target published" per port
+# that the merged compose config publishes ("-" for an unset host_ip).
+published() {
+  args=""
+  for f in "$@"; do args="$args -f $f"; done
+  # shellcheck disable=SC2086
+  docker compose $args --profile '*' config | awk '
+    function flush() { if (item) print svc, (h == "" ? "-" : h), t, p; item = 0; h = t = p = "" }
+    /^services:/ { s = 1; next }
+    /^[^ ]/ { flush(); s = 0; next }
+    !s { next }
+    /^  [^ ]/ { flush(); svc = $1; sub(/:$/, "", svc); ports = 0; next }
+    /^    [^ ]/ { flush(); ports = ($1 == "ports:"); next }
+    !ports { next }
+    /^      - / { flush(); item = 1 }
+    {
+      l = $0; sub(/^ *(- )?/, "", l)
+      k = l; sub(/:.*/, "", k)
+      v = l; sub(/^[^:]*: */, "", v); gsub(/"/, "", v)
+      if (k == "host_ip") h = v; else if (k == "target") t = v; else if (k == "published") p = v
+    }
+    END { flush() }'
+}
+base_files=$(echo "${COMPOSE_FILE:-compose.yaml}" | tr ':' ' ')
+# shellcheck disable=SC2086
+got=$(published $base_files | paste -sd, -)
+[ -z "$got" ] || fail "ports: default stack publishes '$got', want nothing"
+# shellcheck disable=SC2086
+got=$(published $base_files "$ports_file" | sort | paste -sd, -)
+want="grafana 127.0.0.1 3000 3000,prometheus 127.0.0.1 9090 9090"
+[ "$got" = "$want" ] || fail "ports: $ports_file publishes '$got', want '$want'"
+echo "check-compose: observed ports with $ports_file: $got"
+
 # Grafana: anonymous Viewer works; the default admin login does not.
+dev=$(container_of dev)
 anon=$(docker exec "$dev" curl -s -o /dev/null -w '%{http_code}' http://grafana:3000/api/org || true)
 [ "$anon" = 200 ] || fail "grafana: anonymous /api/org returned $anon, want 200"
 admin=$(docker exec "$dev" curl -s -o /dev/null -w '%{http_code}' -u admin:admin http://grafana:3000/api/admin/settings || true)
 [ "$admin" = 401 ] || [ "$admin" = 403 ] || fail "grafana: admin:admin on /api/admin/settings returned $admin, want 401 or 403"
-login=$(docker exec "$dev" curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"user":"admin","password":"admin"}' http://grafana:3000/login || true)
-[ "$login" != 200 ] || fail "grafana: login form accepted admin:admin"
+login=$(docker exec "$dev" curl -s -H 'Content-Type: application/json' -d '{"user":"admin","password":"admin"}' http://grafana:3000/login || true)
+case $login in *auth.client.notConfigured*) ;; *) fail "grafana: login form answered '$login', want auth.client.notConfigured" ;; esac
+echo "check-compose: observed grafana anonymous /api/org=$anon, admin:admin /api/admin/settings=$admin, POST /login=$login"
 
 [ "$failed" = 0 ] || exit 1
-echo "check-compose: PASS for $(echo "$expected" | cut -d' ' -f1 | tr '\n' ' ')(project $project)"
-echo "check-compose: caps, labels, users (configured and observed), unprivileged, ${project}_default network, no published ports, no Docker socket, repo bind-mounted only into dev, secret mounts as KTD9, volumes and network labelled"
-echo "check-compose: grafana anonymous /api/org=$anon, admin:admin=$admin, login form=$login"
+echo "check-compose: PASS for $(echo "$expected" | cut -d' ' -f1 | paste -sd' ' -) (project $project)"

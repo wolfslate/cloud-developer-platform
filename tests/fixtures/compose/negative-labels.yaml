@@ -1,0 +1,7 @@
+# Negative control for scripts/check-compose.sh (run by
+# scripts/check-compose-negctl.sh): labels a service for another team.
+# expect-fail: FAIL registry: got '100000000 134217728 [0-9]+:[0-9]+ other cloud-developer-platform 
+services:
+  registry:
+    labels:
+      jobs.team: other

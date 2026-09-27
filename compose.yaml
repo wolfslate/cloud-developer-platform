@@ -20,11 +20,12 @@ x-dev-build: &dev-build
 
 services:
   # One-shot: generates every credential with crypto/rand into three volumes
-  # and never overwrites an existing value (plan KTD9).
+  # and never overwrites an existing value (plan KTD9). It reads pg-data only
+  # to refuse regenerating credentials an existing cluster already holds.
   secrets-init:
     build: *dev-build
     image: ${COMPOSE_PROJECT_NAME:-ch-cloud-developer-platform}-dev:local
-    command: ["secretsinit", "/secrets"]
+    command: ["secretsinit", "/secrets", "/pgdata"]
     user: "${UID:-1000}:${GID:-1000}"
     cpus: "0.1"
     mem_limit: 64m
@@ -33,6 +34,7 @@ services:
       - bootstrap-secrets:/secrets/bootstrap
       - node-secrets:/secrets/node
       - ops-secrets:/secrets/ops
+      - pg-data:/pgdata:ro
 
   # Toolchain container. Not started by `up`; used through `docker compose run`.
   # Of the secret volumes it sees only ops-secrets, read-only.
@@ -97,6 +99,9 @@ services:
     labels: *labels
     environment:
       POSTGRES_PASSWORD_FILE: /secrets/bootstrap/postgres-superuser
+      # A subdirectory, so secrets-init can see whether a cluster exists
+      # (the cluster directory itself is 0700, owned by postgres).
+      PGDATA: /var/lib/postgresql/data/pgdata
     volumes:
       - pg-data:/var/lib/postgresql/data
       - bootstrap-secrets:/secrets/bootstrap:ro
@@ -104,7 +109,9 @@ services:
       secrets-init:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "postgres"]
+      # TCP, not the socket: the init-time temporary server listens only on
+      # the socket, so this stays unhealthy until init scripts have finished.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "postgres"]
       interval: 5s
       timeout: 3s
       retries: 24

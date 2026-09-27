@@ -2,11 +2,12 @@ version: "2"
 linters:
   settings:
     errcheck:
-      # Best-effort cleanup and CLI output. Close errors that matter (a file
-      # just written) are checked explicitly where the write happens.
+      # Best-effort closes and CLI output. A close whose error matters (a file
+      # just written) is checked explicitly where the write happens. os.Remove
+      # is not exempt: removal errors must surface (M2 destroy), so ignoring
+      # one takes an explicit `_ =` (plan ID12).
       exclude-functions:
         - (*os.File).Close
-        - os.Remove
         - fmt.Fprint
         - fmt.Fprintf
         - fmt.Fprintln

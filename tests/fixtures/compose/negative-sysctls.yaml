@@ -1,0 +1,8 @@
+# Negative control for scripts/check-compose.sh (run by
+# scripts/check-compose-negctl.sh): sets a kernel parameter on a service.
+# expect-fail: FAIL config: services.registry sets 'sysctls'
+# expect-fail: FAIL registry: got '.* sysctls=\{"net.ipv4.ip_unprivileged_port_start":"0"\} 
+services:
+  registry:
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0

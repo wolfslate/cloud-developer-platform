@@ -15,15 +15,33 @@ import (
 	"testing"
 )
 
+// newRoot lays out <tmp>/secrets/{bootstrap,node,ops} and an empty
+// <tmp>/pgdata volume, and treats every directory as a separate mount (a
+// temp dir cannot hold real mounts; TestIsMountOnPlainDirectory covers the
+// real check).
 func newRoot(t *testing.T) string {
 	t.Helper()
-	root := t.TempDir()
-	for _, d := range []string{"bootstrap", "node", "ops"} {
-		if err := os.Mkdir(filepath.Join(root, d), 0o750); err != nil {
+	base := t.TempDir()
+	root := filepath.Join(base, "secrets")
+	for _, d := range []string{root, filepath.Join(root, "bootstrap"), filepath.Join(root, "node"), filepath.Join(root, "ops"), filepath.Join(base, "pgdata")} {
+		if err := os.Mkdir(d, 0o750); err != nil {
 			t.Fatal(err)
 		}
 	}
+	saved := isMount
+	isMount = func(string) (bool, error) { return true, nil }
+	t.Cleanup(func() { isMount = saved })
 	return root
+}
+
+func pgVolume(root string) string { return filepath.Join(filepath.Dir(root), "pgdata") }
+
+// initCluster makes the pg-data volume look like PostgreSQL has initialised it.
+func initCluster(t *testing.T, root string) {
+	t.Helper()
+	if err := os.Mkdir(filepath.Join(pgVolume(root), "pgdata"), 0o700); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func snapshot(t *testing.T, root string) map[string][]byte {
@@ -57,7 +75,7 @@ var wantFiles = []string{
 
 func TestGeneratesEveryValueOnce(t *testing.T) {
 	root := newRoot(t)
-	if err := initSecrets(root); err != nil {
+	if err := initSecrets(root, pgVolume(root)); err != nil {
 		t.Fatal(err)
 	}
 	first := snapshot(t, root)
@@ -89,7 +107,8 @@ func TestGeneratesEveryValueOnce(t *testing.T) {
 		seen[string(v)] = name
 	}
 
-	if err := initSecrets(root); err != nil {
+	initCluster(t, root)
+	if err := initSecrets(root, pgVolume(root)); err != nil {
 		t.Fatal(err)
 	}
 	second := snapshot(t, root)
@@ -107,7 +126,7 @@ func TestGeneratesEveryValueOnce(t *testing.T) {
 // It must be a SCRAM-SHA-256 verifier of the password in ops/.
 func TestPlatformOpsVerifierMatchesPassword(t *testing.T) {
 	root := newRoot(t)
-	if err := initSecrets(root); err != nil {
+	if err := initSecrets(root, pgVolume(root)); err != nil {
 		t.Fatal(err)
 	}
 	files := snapshot(t, root)
@@ -130,14 +149,14 @@ func TestPlatformOpsVerifierMatchesPassword(t *testing.T) {
 // password itself is never replaced.
 func TestVerifierIsRebuiltFromExistingPassword(t *testing.T) {
 	root := newRoot(t)
-	if err := initSecrets(root); err != nil {
+	if err := initSecrets(root, pgVolume(root)); err != nil {
 		t.Fatal(err)
 	}
 	before := snapshot(t, root)
 	if err := os.Remove(filepath.Join(root, "bootstrap/platform-ops.scram")); err != nil {
 		t.Fatal(err)
 	}
-	if err := initSecrets(root); err != nil {
+	if err := initSecrets(root, pgVolume(root)); err != nil {
 		t.Fatal(err)
 	}
 	after := snapshot(t, root)
@@ -149,16 +168,107 @@ func TestVerifierIsRebuiltFromExistingPassword(t *testing.T) {
 	}
 }
 
-// A volume that is not mounted shows up as a missing directory. Writing into
-// the container's own filesystem would lose the values silently.
+// The dev image pre-creates every mount point, so a volume missing from
+// compose shows up as a plain directory. Writing there would lose the values
+// with the container.
+func TestUnmountedVolumeFails(t *testing.T) {
+	for _, dir := range []string{"bootstrap", "node", "ops", "pgdata"} {
+		t.Run(dir, func(t *testing.T) {
+			root := newRoot(t)
+			isMount = func(p string) (bool, error) { return filepath.Base(p) != dir, nil }
+			err := initSecrets(root, pgVolume(root))
+			if err == nil || !strings.Contains(err.Error(), "not a mounted volume") || !strings.Contains(err.Error(), dir) {
+				t.Fatalf("got %v, want an error naming %s as not a mounted volume", err, dir)
+			}
+			if files := snapshot(t, root); len(files) != 0 {
+				t.Fatalf("wrote %v before refusing", keys(files))
+			}
+		})
+	}
+}
+
 func TestMissingVolumeDirectoryFails(t *testing.T) {
 	root := newRoot(t)
 	if err := os.Remove(filepath.Join(root, "node")); err != nil {
 		t.Fatal(err)
 	}
-	err := initSecrets(root)
+	err := initSecrets(root, pgVolume(root))
 	if err == nil || !strings.Contains(err.Error(), "node") {
 		t.Fatalf("got %v, want an error naming the missing node directory", err)
+	}
+}
+
+// The real check: a plain subdirectory shares its parent's device.
+func TestIsMountOnPlainDirectory(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "plain")
+	if err := os.Mkdir(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	got, err := isMount(dir)
+	if err != nil || got {
+		t.Fatalf("isMount(plain subdirectory) = %v, %v; want false, nil", got, err)
+	}
+	if got, err := isMount("/proc"); err != nil || !got {
+		t.Fatalf("isMount(/proc) = %v, %v; want true, nil", got, err)
+	}
+}
+
+// Once PostgreSQL has initialised its cluster, it holds the superuser
+// password and the platform_ops verifier. New values would not reach it, so
+// secretsinit refuses instead of writing values that silently do not work.
+func TestInitializedClusterRefusesNewDatabaseCredentials(t *testing.T) {
+	for _, lost := range []string{"bootstrap/postgres-superuser", "ops/platform-ops"} {
+		t.Run(lost, func(t *testing.T) {
+			root := newRoot(t)
+			if err := initSecrets(root, pgVolume(root)); err != nil {
+				t.Fatal(err)
+			}
+			initCluster(t, root)
+			if err := os.Remove(filepath.Join(root, lost)); err != nil {
+				t.Fatal(err)
+			}
+			err := initSecrets(root, pgVolume(root))
+			if err == nil || !strings.Contains(err.Error(), lost) || !strings.Contains(err.Error(), "down -v") {
+				t.Fatalf("got %v, want a refusal naming %s and pointing to down -v", err, lost)
+			}
+			if _, err := os.Lstat(filepath.Join(root, lost)); err == nil {
+				t.Fatalf("%s was regenerated", lost)
+			}
+		})
+	}
+}
+
+// With no cluster yet, an existing verifier still pins the password: a new
+// platform_ops password would not match it.
+func TestVerifierWithoutPasswordIsRefused(t *testing.T) {
+	root := newRoot(t)
+	if err := initSecrets(root, pgVolume(root)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(root, "ops/platform-ops")); err != nil {
+		t.Fatal(err)
+	}
+	err := initSecrets(root, pgVolume(root))
+	if err == nil || !strings.Contains(err.Error(), "bootstrap/platform-ops.scram") || !strings.Contains(err.Error(), "ops/platform-ops") {
+		t.Fatalf("got %v, want an error naming both files", err)
+	}
+	if _, err := os.Lstat(filepath.Join(root, "ops/platform-ops")); err == nil {
+		t.Fatal("ops/platform-ops was regenerated")
+	}
+}
+
+func TestVerifierMismatchFails(t *testing.T) {
+	root := newRoot(t)
+	if err := initSecrets(root, pgVolume(root)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "ops/platform-ops"), []byte("a-different-password"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	err := initSecrets(root, pgVolume(root))
+	if err == nil || !strings.Contains(err.Error(), "does not match") ||
+		!strings.Contains(err.Error(), "bootstrap/platform-ops.scram") || !strings.Contains(err.Error(), "ops/platform-ops") {
+		t.Fatalf("got %v, want a mismatch error naming both files", err)
 	}
 }
 
@@ -174,7 +284,7 @@ func TestForeignEntryAtSecretPathIsLeftAlone(t *testing.T) {
 	if err := os.Symlink(target, link); err != nil {
 		t.Fatal(err)
 	}
-	err := initSecrets(root)
+	err := initSecrets(root, pgVolume(root))
 	if err == nil || !strings.Contains(err.Error(), "ops/node-admin-token") {
 		t.Fatalf("got %v, want an error naming ops/node-admin-token", err)
 	}

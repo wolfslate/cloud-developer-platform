@@ -22,7 +22,7 @@ unless you run `make ports` (127.0.0.1 only).
 make build          # dev, registry, postgres and prometheus images
 make up             # generate credentials once, start the stack, mirror the base image
 make toolchain      # print every pinned tool version from inside dev
-make check-compose  # caps, labels, users, privilege, mounts for every service
+make check-compose  # allowlist, caps, track budget, users, privilege, mounts, ports
 make test           # unit tests in dev
 make test-integration
 make build-check    # two ko builds of one commit give one digest; drillbad differs
@@ -30,6 +30,26 @@ make down           # stop; volumes (credentials, data) are kept
 ```
 
 `bin/platform <command>` runs the platform CLI inside `dev`.
+
+`scripts/check-compose-negctl.sh <dir>` proves check-compose can fail: it runs
+it against each fixture in `tests/fixtures/compose/negative-*.yaml` in a
+separate project (stop the main stack first with `make down`).
+
+## Credentials
+
+`secrets-init` generates every credential once, with `crypto/rand`, into the
+`bootstrap-secrets`, `node-secrets` and `ops-secrets` volumes, and never
+overwrites one. Its binary is built into the `dev` image, so after changing
+`cmd/secretsinit` run `make build` before `make up`.
+
+Partial resets are not supported. If a credential volume is lost while the
+database volume survives, `secrets-init` refuses to start (new values would
+not match what PostgreSQL holds) and points to a full reset:
+
+```sh
+docker compose --profile '*' down -v   # removes every volume of this project, including the database
+make up
+```
 
 ## Services
 

@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -20,7 +21,7 @@ func pins(t *testing.T) map[string]string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	got := map[string]string{}
 	s := bufio.NewScanner(f)
 	for s.Scan() {
@@ -89,26 +90,79 @@ func TestPgDumpPackagePin(t *testing.T) {
 	}
 }
 
-// Files the dev user creates in the bind mount belong to the host user, so
-// the host can edit, commit and delete them.
+// dev runs as the host user, so files it creates belong to the host user.
+// HOST_UID comes from the same compose variable as the container's user, so
+// this cannot prove the variable was propagated; check-compose compares the
+// container's user with the host's own `id -u`.
 func TestRunsAsHostUser(t *testing.T) {
 	want := os.Getenv("HOST_UID")
 	if want == "" {
 		t.Fatal("HOST_UID is not set; run through docker compose")
 	}
-	f, err := os.CreateTemp(".", ".owner-check-")
+	if got := strconv.Itoa(os.Geteuid()); got != want {
+		t.Fatalf("effective uid %s, want HOST_UID %s", got, want)
+	}
+	t.Logf("effective uid %d, HOST_UID %s", os.Geteuid(), want)
+
+	// The named-volume mount points sit on a real Linux filesystem, so their
+	// owners are meaningful.
+	for _, dir := range []string{"/home/dev/.cache", "/home/dev/go/pkg/mod"} {
+		if got := uidOf(t, dir); got != want {
+			t.Errorf("%s is owned by uid %s, want %s", dir, got, want)
+		}
+		t.Logf("%s owned by uid %s", dir, uidOf(t, dir))
+	}
+
+	t.Run("bind mount file owner", func(t *testing.T) {
+		if fs := mountFSType(t, "/workspace"); fs == "fuseblk" || fs == "ntfs" || fs == "ntfs3" || fs == "vfat" {
+			t.Skipf("/workspace is %s: the mount options fix every file's owner, so ownership proves nothing here", fs)
+		}
+		f, err := os.CreateTemp(".", ".owner-check-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		name := f.Name()
+		f.Close()
+		defer func() { _ = os.Remove(name) }()
+		if got := uidOf(t, name); got != want {
+			t.Fatalf("file created in the bind mount is owned by uid %s, want host uid %s", got, want)
+		}
+	})
+}
+
+// mountFSType returns the filesystem type of the mount at mountPoint.
+func mountFSType(t *testing.T, mountPoint string) string {
+	t.Helper()
+	for _, m := range mountInfo(t) {
+		if m.point == mountPoint {
+			return m.fsType
+		}
+	}
+	t.Fatalf("%s is not a mount point", mountPoint)
+	return ""
+}
+
+type mount struct{ point, options, fsType string }
+
+// mountInfo parses /proc/self/mountinfo: field 5 is the mount point, field 6
+// its options, and the filesystem type follows the "-" separator.
+func mountInfo(t *testing.T) []mount {
+	t.Helper()
+	b, err := os.ReadFile("/proc/self/mountinfo")
 	if err != nil {
 		t.Fatal(err)
 	}
-	name := f.Name()
-	f.Close()
-	defer os.Remove(name)
-	if got := uidOf(t, name); got != want {
-		t.Fatalf("file created in the bind mount is owned by uid %s, want host uid %s", got, want)
+	var out []mount
+	for _, line := range strings.Split(string(b), "\n") {
+		f := strings.Fields(line)
+		for i := 6; i < len(f)-1; i++ {
+			if f[i] == "-" {
+				out = append(out, mount{point: f[4], options: f[5], fsType: f[i+1]})
+				break
+			}
+		}
 	}
-	if got := strings.TrimSpace(run(t, "id", "-u")); got != want {
-		t.Fatalf("id -u = %s, want %s", got, want)
-	}
+	return out
 }
 
 func uidOf(t *testing.T, path string) string {
@@ -128,18 +182,14 @@ func run(t *testing.T, name string, args ...string) string {
 // dev holds operator credentials only: ops-secrets is mounted read-only, and
 // the bootstrap and node secret volumes are not mounted at all (plan KTD9).
 func TestDevSeesOnlyOpsSecrets(t *testing.T) {
-	mounts, err := os.ReadFile("/proc/self/mountinfo")
-	if err != nil {
-		t.Fatal(err)
-	}
 	mounted := map[string]string{} // mount point -> mount options
-	for _, line := range strings.Split(string(mounts), "\n") {
-		f := strings.Fields(line)
-		if len(f) > 5 && strings.HasPrefix(f[4], "/secrets") {
-			mounted[f[4]] = f[5]
+	for _, m := range mountInfo(t) {
+		if strings.HasPrefix(m.point, "/secrets") {
+			mounted[m.point] = m.options
 		}
 	}
-	if opts, ok := mounted["/secrets/ops"]; !ok || !strings.HasPrefix(opts, "ro") {
+	t.Logf("secret mounts in dev (mount point: options): %v", mounted)
+	if opts, ok := mounted["/secrets/ops"]; !ok || !strings.HasPrefix(opts, "ro,") {
 		t.Fatalf("/secrets/ops mount options %q (mounted=%v), want read-only", opts, ok)
 	}
 	if len(mounted) != 1 {
@@ -155,9 +205,12 @@ func TestDevSeesOnlyOpsSecrets(t *testing.T) {
 		if len(entries) != 0 {
 			t.Errorf("%s is visible in dev with %d entries", dir, len(entries))
 		}
+		t.Logf("%s: %d entries", dir, len(entries))
 	}
-	if err := os.WriteFile("/secrets/ops/write-probe", []byte("x"), 0o600); err == nil {
-		os.Remove("/secrets/ops/write-probe")
+	err := os.WriteFile("/secrets/ops/write-probe", []byte("x"), 0o600)
+	if err == nil {
+		_ = os.Remove("/secrets/ops/write-probe")
 		t.Fatal("dev could write into ops-secrets")
 	}
+	t.Logf("write into /secrets/ops: %v", err)
 }

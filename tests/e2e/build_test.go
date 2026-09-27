@@ -47,17 +47,40 @@ func koBuild(t *testing.T, id string, env ...string) name.Digest {
 	return d
 }
 
-// The second build uses an empty Go build cache, so an equal digest comes
-// from the inputs, not from reusing the first build's objects.
+// The second build uses a fresh Go build cache, so an equal digest comes
+// from the inputs, not from reusing the first build's objects. The cache is
+// checked empty before and filled after, which proves the build used it.
 func TestSameCommitGivesSameDigest(t *testing.T) {
-	t.Logf("commit %s", git(t, "rev-parse", "HEAD"))
+	changed := 0
+	if status := git(t, "status", "--porcelain"); status != "" {
+		changed = strings.Count(status, "\n") + 1
+	}
+	t.Logf("commit %s; git status --porcelain lines: %d", git(t, "rev-parse", "HEAD"), changed)
 	first := koBuild(t, "records")
-	second := koBuild(t, "records", "GOCACHE="+t.TempDir())
+
+	cache := t.TempDir()
+	if n := entries(t, cache); n != 0 {
+		t.Fatalf("fresh GOCACHE %s already holds %d entries", cache, n)
+	}
+	second := koBuild(t, "records", "GOCACHE="+cache)
+	n := entries(t, cache)
+	if n == 0 {
+		t.Fatalf("GOCACHE %s is still empty after the build, so the build did not use it", cache)
+	}
 	t.Logf("build 1: %s", first)
-	t.Logf("build 2 (empty GOCACHE): %s", second)
+	t.Logf("build 2: %s (GOCACHE %s: 0 entries before, %d after)", second, cache, n)
 	if first.DigestStr() != second.DigestStr() {
 		t.Fatalf("digests differ: %s vs %s", first, second)
 	}
+}
+
+func entries(t *testing.T, dir string) int {
+	t.Helper()
+	list, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(list)
 }
 
 func TestDrillbadBuildDiffersAndCarriesItsTag(t *testing.T) {
