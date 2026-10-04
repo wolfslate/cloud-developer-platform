@@ -1,6 +1,7 @@
 name: ch-cloud-developer-platform
 
 # Track budget: about 3 CPUs and 5 GB for the whole stack (plan KTD16).
+# Every memswap_limit equals its mem_limit, so swap adds nothing to a cap.
 # scripts/check-compose.sh asserts every cap, label, user and mount below.
 
 x-labels: &labels
@@ -29,6 +30,7 @@ services:
     user: "${UID:-1000}:${GID:-1000}"
     cpus: "0.1"
     mem_limit: 64m
+    memswap_limit: 64m
     labels: *labels
     volumes:
       - bootstrap-secrets:/secrets/bootstrap
@@ -47,6 +49,7 @@ services:
     init: true
     cpus: "1.25"
     mem_limit: 2g
+    memswap_limit: 2g
     labels: *labels
     environment:
       HOST_UID: "${UID:-1000}"
@@ -72,6 +75,7 @@ services:
     user: "${UID:-1000}:${GID:-1000}"
     cpus: "0.1"
     mem_limit: 128m
+    memswap_limit: 128m
     labels: *labels
     environment:
       REGISTRY_LOG_LEVEL: info
@@ -96,6 +100,7 @@ services:
     group_add: ["${GID:-1000}"]
     cpus: "0.4"
     mem_limit: 512m
+    memswap_limit: 512m
     labels: *labels
     environment:
       POSTGRES_PASSWORD_FILE: /secrets/bootstrap/postgres-superuser
@@ -126,6 +131,7 @@ services:
     user: "${UID:-1000}:${GID:-1000}"
     cpus: "0.25"
     mem_limit: 384m
+    memswap_limit: 384m
     labels: *labels
     volumes:
       - prometheus-data:/prometheus
@@ -142,6 +148,7 @@ services:
     image: grafana/grafana:13.2.3@sha256:b28bae15e219c998fb0e0424ed724930cc61b1f61fb404d47c862f9a23f9e572
     cpus: "0.2"
     mem_limit: 256m
+    memswap_limit: 256m
     labels: *labels
     environment:
       GF_AUTH_ANONYMOUS_ENABLED: "true"

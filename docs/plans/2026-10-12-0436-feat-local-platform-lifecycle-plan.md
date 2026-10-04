@@ -220,6 +220,12 @@ Decisions made during implementation that the KTDs above did not fix. Each one i
 | ID19 | `scripts/check-compose-negctl.sh` runs check-compose once per `tests/fixtures/compose/negative-*.yaml` in project `ch-cdp-negctl`, refuses while the main stack runs, asserts exit 1 and that the FAIL lines are exactly the fixture's `# expect-fail:` patterns, keeps raw output, and checks no container, volume, network or image of that project is left | implementer (autonomous), from review findings | Each check-compose rule gets a rendered negative control. Running both stacks at once would exceed the track budget | KTD16, KTD19 |
 | ID20 | Grafana's admin password is not provisioned from `secrets-init` | implementer (autonomous) | Optional in the review. The login form and basic auth are disabled and check-compose proves `admin:admin` is refused, so the default password is unusable. Revisit if Grafana's API is ever used with credentials | KTD12 |
 
+**M1 (carry-in, U3-U5), implementer (autonomous) unless noted**
+
+| ID | Decision | Reason | Refines |
+|---|---|---|---|
+| ID21 | `check-compose.sh` reads `memory.events` with `docker exec <container> cat /sys/fs/cgroup/memory.events` and reports `max` and `oom_kill`; it fails when a running container's file cannot be read, and only reports (does not fail) non-zero counts. A one-shot container that has exited (`secrets-init`) reports `-` | Inside the container the cgroup v2 namespace shows the container's own cgroup, so no host path or cgroup driver assumption is needed. Non-zero `max` means reclaim at the cap, not a failure; the evidence reads it. First observation: Grafana reports `max` in the thousands at startup under its 256 MB cap, with `oom_kill=0` | M1 carry-in, KTD16 |
+
 ### High-Level Technical Design
 
 Component topology (all on the compose network; arrows are calls):

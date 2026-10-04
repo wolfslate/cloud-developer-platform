@@ -51,7 +51,7 @@ done
 # Only these keys may appear in the rendered config. Anything else (cap_add,
 # security_opt, devices, pid, ipc, userns_mode, sysctls, privileged,
 # network_mode, ports, volume driver_opts, ...) needs a reviewed change here.
-allowed_service_keys=" build command cpus depends_on environment group_add healthcheck image init labels mem_limit networks profiles user volumes working_dir "
+allowed_service_keys=" build command cpus depends_on environment group_add healthcheck image init labels mem_limit memswap_limit networks profiles user volumes working_dir "
 allowed_volume_keys=" labels name "
 allowed_network_keys=" labels name "
 keys=$(docker compose --profile '*' config | awk '
@@ -96,7 +96,7 @@ container_of() {
     --filter "label=com.docker.compose.oneoff=False"
 }
 
-inspect_format='{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}} {{.Config.User}} {{index .Config.Labels "jobs.team"}} {{index .Config.Labels "jobs.repo"}} privileged={{.HostConfig.Privileged}} cap_add={{json .HostConfig.CapAdd}} devices={{json .HostConfig.Devices}} sysctls={{json (index .HostConfig "Sysctls")}} pid={{.HostConfig.PidMode}} ipc={{.HostConfig.IpcMode}} security_opt={{json .HostConfig.SecurityOpt}} userns={{.HostConfig.UsernsMode}} network={{.HostConfig.NetworkMode}} networks={{len .NetworkSettings.Networks}} ports={{len .HostConfig.PortBindings}}'
+inspect_format='{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}} swap={{.HostConfig.MemorySwap}} {{.Config.User}} {{index .Config.Labels "jobs.team"}} {{index .Config.Labels "jobs.repo"}} privileged={{.HostConfig.Privileged}} cap_add={{json .HostConfig.CapAdd}} devices={{json .HostConfig.Devices}} sysctls={{json (index .HostConfig "Sysctls")}} pid={{.HostConfig.PidMode}} ipc={{.HostConfig.IpcMode}} security_opt={{json .HostConfig.SecurityOpt}} userns={{.HostConfig.UsernsMode}} network={{.HostConfig.NetworkMode}} networks={{len .NetworkSettings.Networks}} ports={{len .HostConfig.PortBindings}}'
 mount_format='{{range .Mounts}}{{.Type}}:{{if eq .Type "volume"}}{{.Name}}{{else}}{{.Source}}{{end}}:{{.Destination}}:{{if .RW}}rw{{else}}ro{{end}}{{"\n"}}{{end}}'
 
 # A here-document keeps the loop in this shell, so fail() can set $failed.
@@ -107,7 +107,8 @@ while read -r svc profile start cpus mem user puid mounts; do
     *[!0-9a-zA-Z_-]*) fail "$svc: more than one container: $c"; continue ;;
   esac
   got=$(docker inspect --format "$inspect_format" "$c")
-  want="$cpus $mem $user ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=${project}_default networks=1 ports=0"
+  # Swap capped at the memory limit: MemorySwap counts memory plus swap.
+  want="$cpus $mem swap=$mem $user ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=${project}_default networks=1 ports=0"
   [ "$got" = "$want" ] || fail "$svc: got '$got', want '$want'"
 
   # Volume names lose the project prefix and the repo path becomes "repo";
@@ -121,7 +122,14 @@ while read -r svc profile start cpus mem user puid mounts; do
     uids=$(docker top "$c" -o pid,uid | awk 'NR > 1 { print $2 }' | sort -u | paste -sd, -)
     [ "$uids" = "$puid" ] || fail "$svc: processes run as uid '$uids', want '$puid'"
   fi
-  echo "check-compose: observed $svc (profile $profile): $got; mounts $got_mounts; process uids $uids"
+  # memory.events counts limit hits (max) and OOM kills since the container
+  # started; reported so evidence shows whether a run hit its limit.
+  events=-
+  if [ "$(docker inspect --format '{{.State.Running}}' "$c")" = true ]; then
+    events=$(docker exec "$c" cat /sys/fs/cgroup/memory.events 2>/dev/null | awk '$1 == "max" || $1 == "oom_kill" { printf "%s%s=%s", sep, $1, $2; sep = " " }')
+    [ -n "$events" ] || fail "$svc: cannot read /sys/fs/cgroup/memory.events"
+  fi
+  echo "check-compose: observed $svc (profile $profile): $got; mounts $got_mounts; process uids $uids; memory.events $events"
 done <<EXPECTED
 $expected
 EXPECTED
