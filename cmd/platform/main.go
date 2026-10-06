@@ -8,22 +8,38 @@ import (
 	"os"
 	"runtime"
 	"runtime/debug"
+
+	"ch.local/cloud-developer-platform/internal/contracts"
 )
 
 // Exit codes (plan U7): 0 success, 1 operation failed, 2 invalid input,
 // 3 platform unreachable, 4 locked.
-const exitInvalidInput = 2
+const (
+	exitInvalidInput = 2
+	exitUnreachable  = 3
+)
+
+// app holds what commands reach outside the process, so tests can swap it.
+type app struct {
+	resolver contracts.Resolver
+}
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
+	return app{resolver: newLiveResolver()}.run(args, stdout, stderr)
+}
+
+func (a app) run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: platform <command>\ncommands: version")
+		fmt.Fprintln(stderr, "usage: platform <command>\ncommands: validate, version")
 		return exitInvalidInput
 	}
 	switch args[0] {
+	case "validate":
+		return a.validate(args[1:], stdout, stderr)
 	case "version":
 		fmt.Fprintf(stdout, "platform %s %s\n", revision(), runtime.Version())
 		return 0

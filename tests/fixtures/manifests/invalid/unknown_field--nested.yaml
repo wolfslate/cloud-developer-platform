@@ -1,0 +1,21 @@
+# A field the contract does not define, nested under resources.limits.
+contractVersion: platform.ch/v1
+serviceId: records
+image: registry:5000/ch/records@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+port: 8080
+readinessPath: /readyz
+resources:
+  requests:
+    cpu: 100m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+    gpu: "1"
+env:
+  DATABASE_HOST: postgres
+  DATABASE_NAME: records
+secretRefs:
+  DATABASE_PASSWORD_FILE: secret://records-db-app
+telemetry:
+  metricsPath: /metrics

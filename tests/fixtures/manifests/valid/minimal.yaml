@@ -1,0 +1,11 @@
+# Only the required fields; env and secretRefs are optional.
+contractVersion: platform.ch/v1
+serviceId: m
+image: registry:5000/ch/records@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+port: 1024
+readinessPath: /
+resources:
+  requests: {cpu: "1", memory: 1Mi}
+  limits: {cpu: "1", memory: 1Mi}
+telemetry:
+  metricsPath: /metrics

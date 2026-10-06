@@ -1,0 +1,13 @@
+# Anchors and aliases are not part of the contract.
+contractVersion: platform.ch/v1
+serviceId: records
+image: registry:5000/ch/records@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+port: 8080
+readinessPath: /readyz
+resources:
+  requests: &same
+    cpu: 500m
+    memory: 256Mi
+  limits: *same
+telemetry:
+  metricsPath: /metrics
