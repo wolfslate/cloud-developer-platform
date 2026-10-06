@@ -33,11 +33,12 @@ shell:
 check-compose:
 	./scripts/check-compose.sh
 
+# Unit tests, then the drill's bad build (-tags drillbad) of the record service.
 test:
-	$(DEV) go test -count=1 -v ./...
+	$(DEV) sh -c 'go test -count=1 -v ./... && go test -count=1 -v -tags drillbad ./templates/go-records/internal/api/'
 
 test-integration:
-	$(DEV) go test -count=1 -v -tags integration ./tests/integration/...
+	$(DEV) go test -count=1 -v -tags integration ./tests/integration/... ./templates/...
 
 # Prints every pinned tool version from inside dev.
 toolchain:
@@ -49,7 +50,7 @@ build-check:
 	$(DEV) go test -count=1 -v -tags e2e ./tests/e2e/
 
 lint:
-	$(DEV) sh -c 'out=$$(gofmt -l .); test -z "$$out" || { echo "gofmt needed: $$out"; exit 1; }; go vet -tags integration,e2e ./... && golangci-lint run --build-tags integration,e2e ./...'
+	$(DEV) sh -c 'out=$$(gofmt -l .); test -z "$$out" || { echo "gofmt needed: $$out"; exit 1; }; go vet -tags integration,e2e ./... && go vet -tags drillbad ./templates/... && golangci-lint run --build-tags integration,e2e ./...'
 
 demo incident-drill restore-drill fault-drill helm-check rules-test ci clean purge-backups:
 	@echo "make $@: not implemented in this milestone (M0)" >&2; exit 2

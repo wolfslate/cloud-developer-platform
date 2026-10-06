@@ -178,6 +178,30 @@ func TestOversizedManifestIsRefused(t *testing.T) {
 	}
 }
 
+// acceptAll resolves every reference; it stands in for a registry that has
+// the image the template's placeholder digest will be replaced by.
+type acceptAll struct{}
+
+func (acceptAll) ImageExists(context.Context, string) error  { return nil }
+func (acceptAll) SecretExists(context.Context, string) error { return nil }
+
+// The template's own manifest passes every check except the reference check
+// against a real registry, which its placeholder digest is meant to fail.
+func TestTemplateManifestValidates(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "templates", "go-records", "service.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, problems := Validate(context.Background(), data, acceptAll{})
+	if len(problems) != 0 || m.ServiceID != "records" {
+		t.Fatalf("template manifest: %v", problems)
+	}
+	_, problems = Validate(context.Background(), data, &fakeResolver{})
+	if len(problems) != 1 || problems[0].Code != "image_not_found" {
+		t.Fatalf("template placeholder digest against a registry: %v, want image_not_found", problems)
+	}
+}
+
 func fixture(t *testing.T, dir, name string) []byte {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("..", "..", "tests", "fixtures", "manifests", dir, name))
