@@ -413,13 +413,15 @@ func parseCPU(q Quantity) (int64, bool) {
 	return 0, false
 }
 
+var memoryShift = map[string]uint{"": 0, "Ki": 10, "Mi": 20, "Gi": 30}
+
 func parseMemory(q Quantity) (int64, bool) {
 	m := memoryBytes.FindStringSubmatch(string(q))
 	if m == nil {
 		return 0, false
 	}
 	v, _ := strconv.ParseInt(m[1], 10, 64)
-	v <<= map[string]uint{"": 0, "Ki": 10, "Mi": 20, "Gi": 30}[m[2]]
+	v <<= memoryShift[m[2]]
 	return v, v > 0
 }
 

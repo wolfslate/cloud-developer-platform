@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/prometheus/client_golang/prometheus"
 
@@ -211,10 +212,7 @@ func TestKeyReuseWithDifferentContentConflicts(t *testing.T) {
 
 // holdReceipt opens a transaction that inserts a record and a receipt for
 // key with the hash of body, and returns it uncommitted.
-func (e *env) holdReceipt(key, body string) (context.Context, interface {
-	Commit(context.Context) error
-	Rollback(context.Context) error
-}, int64, []byte) {
+func (e *env) holdReceipt(key, body string) (context.Context, pgx.Tx, int64, []byte) {
 	e.t.Helper()
 	ctx := context.Background()
 	hash, canon := requestHash(e.t, body)
