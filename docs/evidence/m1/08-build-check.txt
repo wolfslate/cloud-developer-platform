@@ -1,0 +1,20 @@
+docker compose run --rm dev go test -count=1 -v -tags e2e ./tests/e2e/
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+=== RUN   TestSameCommitGivesSameDigest
+    build_test.go:58: commit 16994c46ffbb7728c43a2b4d759fc420b1096d4d; git status --porcelain lines: 0
+    build_test.go:70: build 1: registry:5000/ch/records:16994c4@sha256:c5952404a646b33469316df9ab7c5c8a87ab49afaf30f0d11bec4df9bf5f8f85
+    build_test.go:71: build 2: registry:5000/ch/records:16994c4@sha256:c5952404a646b33469316df9ab7c5c8a87ab49afaf30f0d11bec4df9bf5f8f85 (GOCACHE /tmp/TestSameCommitGivesSameDigest150026011/001: 0 entries before, 258 after)
+--- PASS: TestSameCommitGivesSameDigest (43.05s)
+=== RUN   TestDrillbadBuildDiffersAndCarriesItsTag
+    build_test.go:89: records:          registry:5000/ch/records:16994c4@sha256:c5952404a646b33469316df9ab7c5c8a87ab49afaf30f0d11bec4df9bf5f8f85
+    build_test.go:90: records-drillbad: registry:5000/ch/records-drillbad:16994c4@sha256:4bf178ef102ea2684cf94128d9e7feb370f121bc49e40efb495d3e314c8cf9a3
+--- PASS: TestDrillbadBuildDiffersAndCarriesItsTag (2.32s)
+=== RUN   TestPullByDigest
+    build_test.go:126: unknown digest: GET http://registry:5000/v2/ch/records/manifests/sha256:3637df3bd986bab7cacaa45221cb593c21ce8a2c8c7ad1195f818b37d9dde9a0: MANIFEST_UNKNOWN: manifest unknown; unknown manifest name=ch/records revision=sha256:3637df3bd986bab7cacaa45221cb593c21ce8a2c8c7ad1195f818b37d9dde9a0
+--- PASS: TestPullByDigest (0.70s)
+=== RUN   TestBaseIsMirrored
+--- PASS: TestBaseIsMirrored (0.00s)
+PASS
+ok  	ch.local/cloud-developer-platform/tests/e2e	46.080s

@@ -1,0 +1,16 @@
+ch.local/cloud-developer-platform/internal/contracts: no non-test Go files in /workspace/internal/contracts
+# ch.local/cloud-developer-platform/internal/contracts [ch.local/cloud-developer-platform/internal/contracts.test]
+internal/contracts/manifest_test.go:26:71: undefined: ErrUnreachable
+internal/contracts/manifest_test.go:30:44: undefined: ErrNotFound
+internal/contracts/manifest_test.go:37:67: undefined: ErrUnreachable
+internal/contracts/manifest_test.go:41:42: undefined: ErrNotFound
+internal/contracts/manifest_test.go:71:20: undefined: Validate
+internal/contracts/manifest_test.go:112:18: undefined: Validate
+internal/contracts/manifest_test.go:120:17: undefined: Validate
+internal/contracts/manifest_test.go:138:18: undefined: Validate
+internal/contracts/manifest_test.go:151:17: undefined: Validate
+internal/contracts/manifest_test.go:161:91: undefined: MaxManifestBytes
+internal/contracts/manifest_test.go:161:91: too many errors
+FAIL	ch.local/cloud-developer-platform/internal/contracts [build failed]
+FAIL	ch.local/cloud-developer-platform/cmd/platform [build failed]
+FAIL

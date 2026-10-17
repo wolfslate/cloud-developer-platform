@@ -1,0 +1,19 @@
+check-compose: host id -u 1000, id -g 1000 (expected user 1000:1000 and process uid 1000 for host-user services)
+ Volume "ch-cdp-negctl_gocache"  Creating
+ Volume "ch-cdp-negctl_gocache"  Created
+ Volume "ch-cdp-negctl_gomodcache"  Creating
+ Volume "ch-cdp-negctl_gomodcache"  Created
+ Container ch-cdp-negctl-secrets-init-1  Created
+ Container ch-cdp-negctl-secrets-init-1  Starting
+ Container ch-cdp-negctl-secrets-init-1  Started
+check-compose: observed secrets-init (profile -): 100000000 67108864 swap=67108864 1000:1000 ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0; mounts volume:bootstrap-secrets:/secrets/bootstrap:rw,volume:node-secrets:/secrets/node:rw,volume:ops-secrets:/secrets/ops:rw,volume:pg-data:/pgdata:ro; process uids -; memory.events -
+check-compose: FAIL dev: got '3000000000 2147483648 swap=2147483648 1000:1000 ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0', want '1250000000 2147483648 swap=2147483648 1000:1000 ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0'
+check-compose: observed dev (profile tools): 3000000000 2147483648 swap=2147483648 1000:1000 ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0; mounts bind:repo:/workspace:rw,volume:gocache:/home/dev/.cache:rw,volume:gomodcache:/home/dev/go/pkg/mod:rw,volume:ops-secrets:/secrets/ops:ro; process uids 1000; memory.events max=0 oom_kill=0
+check-compose: observed registry (profile -): 100000000 134217728 swap=134217728 1000:1000 ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0; mounts volume:registry-data:/var/lib/registry:rw; process uids 1000; memory.events max=0 oom_kill=0
+check-compose: observed postgres (profile -): 400000000 536870912 swap=536870912 postgres ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0; mounts volume:bootstrap-secrets:/secrets/bootstrap:ro,volume:pg-data:/var/lib/postgresql/data:rw; process uids 999; memory.events max=0 oom_kill=0
+check-compose: observed prometheus (profile -): 250000000 402653184 swap=402653184 1000:1000 ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0; mounts volume:prometheus-data:/prometheus:rw; process uids 1000; memory.events max=0 oom_kill=0
+check-compose: observed grafana (profile -): 200000000 268435456 swap=268435456 472 ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0; mounts volume:grafana-data:/var/lib/grafana:rw; process uids 472; memory.events max=2563 oom_kill=0
+check-compose: FAIL budget: 5 running jobs.team=ch containers cap 3950000000 nano-CPUs and 3489660928 bytes, over 3000000000 and 5368709120
+check-compose: observed track total: 5 running jobs.team=ch containers, 3950000000 nano-CPUs, 3489660928 bytes memory (budget 3000000000, 5368709120)
+check-compose: observed ports with compose.ports.yaml: grafana 127.0.0.1 3000 3000,prometheus 127.0.0.1 9090 9090
+check-compose: observed grafana anonymous /api/org=200, admin:admin /api/admin/settings=403, POST /login={"statusCode":400,"messageId":"auth.client.notConfigured","message":"BadRequest"}
