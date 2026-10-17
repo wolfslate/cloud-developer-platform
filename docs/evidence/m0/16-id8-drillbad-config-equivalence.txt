@@ -1,0 +1,32 @@
+Plan ID8 check: the shipped drillbad route (scripts/ko-build.sh adds -tags=drillbad through GOFLAGS) gives the same image as a .ko.yaml build entry carrying -tags=drillbad in flags.
+Both builds: same tree, same SOURCE_DATE_EPOCH and KO_DATA_DATE_EPOCH (commit time), same KO_DOCKER_REPO; the config-entry build used --push=false (the digest is computed from content either way).
+Tree state: one modified file, docs/plans/...-plan.md (an uncommitted team-lead edit to KTD16, not a build input). Both binaries therefore carry the same vcs.modified=true stamp, and the script tagged its push ae6e514-dirty.
+
+commit: ae6e5144d81a08f1b77a92f18c9da93ab3c964a4; git status --porcelain lines: 1
+$ scripts/ko-build.sh records-drillbad   # the shipped route: GOFLAGS=-tags=drillbad
+registry:5000/ch/records-drillbad:ae6e514-dirty@sha256:91edbf48d229f2f9f417dbfea3bb0ac5483bfb75a1a164198c65dc3b8f69e907
+$ ko build with a .ko.yaml whose build entry carries -tags=drillbad in flags (no GOFLAGS), same repo and epochs:
+    # ko builds for service images (plan KTD6). Run through scripts/ko-build.sh,
+    # which sets the registry, SOURCE_DATE_EPOCH and the drillbad variant.
+    #
+    # Base: gcr.io/distroless/static-debian12:nonroot, mirrored into the local
+    # registry by scripts/mirror-base.sh at this same index digest.
+    defaultBaseImage: registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+    defaultPlatforms:
+      - linux/amd64
+    
+    # ko keys build configs by main package, so the records-drillbad variant of
+    # this same package cannot be a second entry here; ko-build.sh adds its tag.
+    builds:
+      - id: records-drillbad
+        main: ./templates/go-records/cmd/records
+        env:
+          - CGO_ENABLED=0
+        flags:
+          - -trimpath
+          - -tags=drillbad
+        ldflags:
+          - -s
+          - -w
+registry:5000/ch/records-drillbad:config-entry-check@sha256:91edbf48d229f2f9f417dbfea3bb0ac5483bfb75a1a164198c65dc3b8f69e907
+same digest: sha256:91edbf48d229f2f9f417dbfea3bb0ac5483bfb75a1a164198c65dc3b8f69e907
