@@ -61,6 +61,7 @@ services:
       - gomodcache:/home/dev/go/pkg/mod
       - gocache:/home/dev/.cache
       - ops-secrets:/secrets/ops:ro
+      - backups:/backups
     depends_on:
       secrets-init:
         condition: service_completed_successfully
@@ -221,6 +222,11 @@ volumes:
     labels: *labels
   node-state:
     labels: *labels
+  # Backups outlive the stack (KTD15): created by `make up` with the repo's
+  # labels, kept by `make clean`, removed only by `make purge-backups`.
+  backups:
+    external: true
+    name: ${COMPOSE_PROJECT_NAME:-ch-cloud-developer-platform}-backups
   prometheus-data:
     labels: *labels
   grafana-data:

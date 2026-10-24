@@ -293,9 +293,11 @@ func (rt *RealRuntime) Destroy(ctx context.Context, svc *Service, step *DestroyS
 		if p := rt.proxies[svc.ID]; p != nil {
 			p.Set(nil)
 		}
+		// The serving release drains like any other stop, so requests in
+		// flight finish before the process goes.
 		for _, r := range svc.Releases {
 			if r.Slot == slot {
-				if err := rt.Stop(ctx, r, false); err != nil {
+				if err := rt.Stop(ctx, r, r.ReleaseID == svc.Serving); err != nil {
 					return err
 				}
 			}

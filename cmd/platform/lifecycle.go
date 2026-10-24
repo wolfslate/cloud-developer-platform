@@ -82,17 +82,43 @@ func (a app) deploy(args []string, stdout, stderr io.Writer) int {
 func (a app) simpleOp(kind string, args []string, stdout, stderr io.Writer) int {
 	fs := flags(kind, stderr)
 	timeout := fs.Duration("timeout", 180*time.Second, "how long to wait for the operation")
+	all := fs.Bool("all", false, "destroy every service the node holds state for")
 	pos, err := parseArgs(fs, args)
-	if err != nil || len(pos) != 1 {
-		fmt.Fprintf(stderr, "usage: platform %s <service> [--timeout 180s]\n", kind)
+	allServices := *all && kind == "destroy" && len(pos) == 0
+	if err != nil || (len(pos) != 1 && !allServices) {
+		fmt.Fprintf(stderr, "usage: platform %s <service> [--timeout 180s] (destroy also takes --all)\n", kind)
 		return exitInvalidInput
 	}
-	var op operation
-	err = a.node.do(http.MethodPost, "/v1/services/"+pos[0]+"/"+kind, nil, &op)
-	if err == nil {
-		op, err = a.node.await(op, *timeout, stderr)
+	services := pos
+	if *all {
+		var inv struct {
+			Services []struct {
+				ID string `json:"id"`
+			} `json:"services"`
+		}
+		if err := a.node.do(http.MethodGet, "/v1/inventory", nil, &inv); err != nil {
+			fmt.Fprintf(stderr, "platform destroy --all: %v\n", err)
+			return exitFor(err)
+		}
+		for _, s := range inv.Services {
+			services = append(services, s.ID)
+		}
+		if len(services) == 0 {
+			fmt.Fprintln(stdout, "destroy --all: the node holds no services")
+		}
 	}
-	return finish(op, err, stdout, stderr)
+	code := 0
+	for _, service := range services {
+		var op operation
+		err = a.node.do(http.MethodPost, "/v1/services/"+service+"/"+kind, nil, &op)
+		if err == nil {
+			op, err = a.node.await(op, *timeout, stderr)
+		}
+		if c := finish(op, err, stdout, stderr); c != 0 && code == 0 {
+			code = c
+		}
+	}
+	return code
 }
 
 func (a app) secret(args []string, stdout, stderr io.Writer) int {

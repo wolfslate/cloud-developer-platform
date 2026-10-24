@@ -52,6 +52,10 @@ for name in $selected; do
   else
     files=compose.yaml:$f ports=compose.ports.yaml
   fi
+  # The stack mounts the project's external backups volume; this run owns
+  # the one named after its own project.
+  docker volume inspect "$neg-backups" >/dev/null 2>&1 || docker volume create --label jobs.team=ch \
+    --label jobs.repo=cloud-developer-platform --label jobs.retained=backups "$neg-backups" >/dev/null
   rc=0
   COMPOSE_PROJECT_NAME=$neg COMPOSE_FILE=$files CHECK_COMPOSE_PORTS_FILE=$ports \
     scripts/check-compose.sh > "$outdir/$base.raw.txt" 2>&1 || rc=$?
@@ -76,11 +80,12 @@ PATTERNS
   docker compose -p "$neg" --profile '*' down -v --remove-orphans > "$outdir/$base.down.txt" 2>&1
 done
 
+docker volume rm "$neg-backups" >/dev/null 2>&1 || true
 images=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep "^$neg-" || true)
 echo "negctl: project $neg"
 [ -z "$images" ] || docker rmi $images > /dev/null
 left="containers=$(docker ps -aq --filter "label=com.docker.compose.project=$neg" | wc -l)"
-left="$left volumes=$(docker volume ls -q --filter "label=com.docker.compose.project=$neg" | wc -l)"
+left="$left volumes=$(docker volume ls -q --filter "label=com.docker.compose.project=$neg" | wc -l | tr -d ' ')$(docker volume inspect "$neg-backups" >/dev/null 2>&1 && echo "+backups")"
 left="$left networks=$(docker network ls -q --filter "label=com.docker.compose.project=$neg" | wc -l)"
 left="$left images=$(docker images --format '{{.Repository}}' | grep -c "^$neg-" || true)"
 echo "negctl: left after cleanup: $left"

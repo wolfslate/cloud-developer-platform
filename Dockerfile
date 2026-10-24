@@ -78,9 +78,9 @@ RUN printf '%s\n' '#!/bin/sh' 'set -e' \
 # 0750: only the owner and the group (which postgres joins) can list them.
 RUN groupadd --gid "${GID}" dev \
     && useradd --uid "${UID}" --gid "${GID}" --home-dir /home/dev --create-home dev \
-    && mkdir -p /home/dev/go/pkg/mod /home/dev/.cache /workspace \
+    && mkdir -p /home/dev/go/pkg/mod /home/dev/.cache /workspace /backups \
          /secrets/bootstrap /secrets/node /secrets/ops \
-    && chown -R "${UID}:${GID}" /home/dev /workspace /secrets \
+    && chown -R "${UID}:${GID}" /home/dev /workspace /secrets /backups \
     && chmod 0750 /secrets/bootstrap /secrets/node /secrets/ops
 
 ENV HOME=/home/dev \

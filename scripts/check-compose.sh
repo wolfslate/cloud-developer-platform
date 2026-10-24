@@ -39,7 +39,7 @@ fail() { echo "check-compose: FAIL $*" >&2; failed=1; }
 #   groups:  HostConfig.GroupAdd as JSON (null for none)
 #   mounts:  every mount, sorted: volume:<name>:<dest>:rw|ro or bind:repo:<dest>:rw
 expected="secrets-init - once 100000000 67108864 $uid:$gid - null volume:bootstrap-secrets:/secrets/bootstrap:rw,volume:node-secrets:/secrets/node:rw,volume:ops-secrets:/secrets/ops:rw,volume:pg-data:/pgdata:ro
-dev tools run 1250000000 2147483648 $uid:$gid $uid null bind:repo:/workspace:rw,volume:gocache:/home/dev/.cache:rw,volume:gomodcache:/home/dev/go/pkg/mod:rw,volume:ops-secrets:/secrets/ops:ro
+dev tools run 1250000000 2147483648 $uid:$gid $uid null bind:repo:/workspace:rw,volume:${project}-backups:/backups:rw,volume:gocache:/home/dev/.cache:rw,volume:gomodcache:/home/dev/go/pkg/mod:rw,volume:ops-secrets:/secrets/ops:ro
 registry - up 100000000 134217728 $uid:$gid $uid null volume:registry-data:/var/lib/registry:rw
 node - up 500000000 671088640 $uid:$gid $uid null volume:bootstrap-secrets:/secrets/bootstrap:ro,volume:node-secrets:/secrets/node:rw,volume:node-state:/var/lib/node:rw,volume:ops-secrets:/secrets/ops:ro
 postgres - up 400000000 536870912 postgres 999 [\"$gid\"] volume:bootstrap-secrets:/secrets/bootstrap:ro,volume:pg-data:/var/lib/postgresql/data:rw
@@ -60,7 +60,7 @@ done
 # security_opt, devices, pid, ipc, userns_mode, sysctls, privileged,
 # network_mode, ports, volume driver_opts, ...) needs a reviewed change here.
 allowed_service_keys=" build command cpus depends_on environment group_add healthcheck image init labels mem_limit memswap_limit networks profiles user volumes working_dir "
-allowed_volume_keys=" labels name "
+allowed_volume_keys=" external labels name "
 allowed_network_keys=" labels name "
 # Build options run at build time with the daemon's privileges (network,
 # privileged, entitlements, ssh, secrets), so they are allowlisted too.
@@ -190,7 +190,9 @@ TOTALS
   || fail "budget: $n running jobs.team=ch containers cap $cpu nano-CPUs and $mem bytes, over $cpu_budget and $mem_budget"
 echo "check-compose: observed track total: $n running jobs.team=ch containers, $cpu nano-CPUs, $mem bytes memory (budget $cpu_budget, $mem_budget)"
 
-for name in $(docker volume ls -q --filter "label=com.docker.compose.project=$project"); do
+# The external backups volume carries the repo's labels but no compose
+# project label, so it is checked by name.
+for name in $(docker volume ls -q --filter "label=com.docker.compose.project=$project") "${project}-backups"; do
   got=$(docker volume inspect --format '{{index .Labels "jobs.team"}} {{index .Labels "jobs.repo"}} {{.Driver}} {{json .Options}}' "$name")
   # driver_opts could bind any host path behind a volume name.
   [ "$got" = "ch cloud-developer-platform local null" ] || fail "volume $name: got '$got', want 'ch cloud-developer-platform local null'"

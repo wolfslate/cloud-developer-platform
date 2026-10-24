@@ -11,6 +11,7 @@ import (
 )
 
 const (
+	createdMarker  = ".platform-created"
 	modulePath     = "ch.local/cloud-developer-platform"
 	templateDir    = "templates/go-records"
 	placeholderImg = "registry:5000/ch/records@sha256:0000000000000000000000000000000000000000000000000000000000000000"
@@ -73,20 +74,29 @@ func (a app) create(args []string, stdout, stderr io.Writer) int {
 			text = strings.Replace(text, "secret://records-db-app", "secret://"+id+"-db-app", 1)
 			text = strings.Replace(text, placeholderImg, strings.Replace(placeholderImg, "/ch/records@", "/ch/"+id+"@", 1), 1)
 		}
-		f, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-		if err != nil {
-			return err
-		}
-		_, err = f.WriteString(text)
-		if cerr := f.Close(); err == nil {
-			err = cerr
-		}
-		return err
+		return writeNewFile(target, text)
 	})
+	if err == nil {
+		// Proof of ownership for anything that later removes the copy.
+		err = writeNewFile(filepath.Join(dst, createdMarker), id+"\n")
+	}
 	if err != nil {
 		fmt.Fprintf(stderr, "platform create: %v (partial copy left at %s)\n", err, dst)
 		return exitFailed
 	}
 	fmt.Fprintf(stdout, "created %s from %s; next: platform build %s\n", dst, templateDir, id)
 	return 0
+}
+
+// writeNewFile creates path, failing if anything is already there.
+func writeNewFile(path, text string) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteString(text)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
 }

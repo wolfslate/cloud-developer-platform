@@ -7,17 +7,24 @@ export GID := $(shell id -g)
 COMPOSE := docker compose
 DEV := $(COMPOSE) run --rm dev
 
-.PHONY: build up ports down shell check-compose test test-integration toolchain build-check lint \
-        demo incident-drill restore-drill fault-drill helm-check rules-test ci clean purge-backups
+.PHONY: build up ports down shell check-compose test test-integration toolchain build-check lint backups-volume \
+        demo failure-deploys interrupted-destroy clean purge-backups fresh-clone \
+        incident-drill restore-drill fault-drill helm-check rules-test ci
 
 build:
 	$(COMPOSE) --profile tools build
 
 # Generates credentials (once), starts the stack, waits for health checks and
 # mirrors the pinned base image into the local registry (skipped when present).
-up:
+up: backups-volume
 	$(COMPOSE) up -d --wait
 	$(DEV) scripts/mirror-base.sh
+
+# The external backups volume (KTD15), created once with the repo's labels.
+BACKUPS := $${COMPOSE_PROJECT_NAME:-ch-cloud-developer-platform}-backups
+backups-volume:
+	@docker volume inspect $(BACKUPS) >/dev/null 2>&1 || docker volume create \
+	  --label jobs.team=ch --label jobs.repo=cloud-developer-platform --label jobs.retained=backups $(BACKUPS) >/dev/null
 
 # Same stack with Grafana and Prometheus published on 127.0.0.1 only.
 ports:
@@ -27,30 +34,63 @@ ports:
 down:
 	$(COMPOSE) --profile tools down
 
-shell:
+shell: backups-volume
 	$(DEV) bash
 
-check-compose:
+check-compose: backups-volume
 	./scripts/check-compose.sh
 
 # Unit tests, then the drill's bad build (-tags drillbad) of the record service.
-test:
+test: backups-volume
 	$(DEV) sh -c 'go test -count=1 -v ./... && go test -count=1 -v -tags drillbad ./templates/go-records/internal/api/'
 
-test-integration:
+test-integration: backups-volume
 	$(DEV) go test -count=1 -v -tags integration ./tests/integration/... ./templates/...
 
 # Prints every pinned tool version from inside dev.
-toolchain:
+toolchain: backups-volume
 	$(DEV) go test -count=1 -v ./tests/toolchain/
 
 # Two ko builds of the same commit give one digest; the drillbad build differs;
 # images pull by digest from the local registry. Needs `make up`.
-build-check:
+build-check: backups-volume
 	$(DEV) go test -count=1 -v -tags e2e ./tests/e2e/
 
-lint:
+lint: backups-volume
 	$(DEV) sh -c 'out=$$(gofmt -l .); test -z "$$out" || { echo "gofmt needed: $$out"; exit 1; }; go vet -tags integration,e2e ./... && go vet -tags drillbad ./templates/... && golangci-lint run --build-tags integration,e2e ./...'
 
-demo incident-drill restore-drill fault-drill helm-check rules-test ci clean purge-backups:
-	@echo "make $@: not implemented in this milestone (M0)" >&2; exit 2
+# create, build, validate, deploy, second deploy, rollback, destroy under the
+# node's run lease; log in runs/<run-id>/demo.log (U9).
+demo: up
+	./scripts/one-runner.sh
+	$(DEV) scripts/demo.sh
+
+# A deploy each of a bad image, a missing secret and a failing readiness
+# check, with a probe client that must see no failed request (M2 exit).
+failure-deploys: up
+	./scripts/one-runner.sh
+	$(DEV) go test -count=1 -v -tags e2e -run TestFailedDeploysKeepServing ./tests/e2e/
+
+# A destroy interrupted by killing the node finishes on rerun (AE6).
+interrupted-destroy: up
+	./scripts/one-runner.sh
+	./scripts/interrupted-destroy.sh
+
+# Destroy, inventory, down -v; the backups volume is retained (KTD15).
+clean:
+	./scripts/clean.sh
+
+# Removes the retained backups volume, only if its labels say it is this
+# repo's backups volume.
+purge-backups:
+	@test "$$(docker volume inspect --format '{{index .Labels "jobs.repo"}} {{index .Labels "jobs.retained"}}' $(BACKUPS) 2>/dev/null)" = "cloud-developer-platform backups" \
+	  || { echo "purge-backups: $(BACKUPS) is not this repo's backups volume; not removing it" >&2; exit 1; }
+	docker volume rm $(BACKUPS)
+
+# make demo and make clean from a fresh clone of HEAD under project
+# ch-cdp-fresh (KTD19).
+fresh-clone:
+	./scripts/fresh-clone.sh
+
+incident-drill restore-drill fault-drill helm-check rules-test ci:
+	@echo "make $@: not implemented in this milestone (M2)" >&2; exit 2
