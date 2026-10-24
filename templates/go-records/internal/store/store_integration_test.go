@@ -44,11 +44,14 @@ func newEnv(t *testing.T) *env {
 	if _, err := store.Migrate(context.Background(), db.Conn(t)); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
-	pool := db.Pool(t)
-	srv := httptest.NewServer(api.New(store.New(pool), prometheus.NewRegistry()).Handler())
+	// The API has its own pool, so its sessions can be told apart from the
+	// test's in pg_stat_activity.
+	srv := httptest.NewServer(api.New(store.New(db.Pool(t, apiApp)), prometheus.NewRegistry()).Handler())
 	t.Cleanup(srv.Close)
-	return &env{t: t, db: db, pool: pool, url: srv.URL, proxy: testutil.NewDropProxy(t, srv.Listener.Addr().String())}
+	return &env{t: t, db: db, pool: db.Pool(t, "records-test"), url: srv.URL, proxy: testutil.NewDropProxy(t, srv.Listener.Addr().String())}
 }
+
+const apiApp = "records-under-test"
 
 // client never reuses a connection. Go's transport retries a request that
 // carries an Idempotency-Key on its own when a reused connection fails, which
@@ -106,6 +109,10 @@ type row struct {
 	payload  string
 	hash     string
 	response []byte
+}
+
+func (r row) String() string {
+	return fmt.Sprintf("{id:%d payload:%s hash:%s response:%q}", r.id, r.payload, r.hash, r.response)
 }
 
 func (e *env) row(key string) row {
@@ -193,7 +200,7 @@ func TestKeyReuseWithDifferentContentConflicts(t *testing.T) {
 	before, beforeCounts := e.row(key), e.counts()
 	second := post(e.url, key, `{"n": 2}`)
 	after, afterCounts := e.row(key), e.counts()
-	diag := fmt.Sprintf("key %s; first %v; second %v; row before %+v after %+v; counts before %+v after %+v", key, first, second, before, after, beforeCounts, afterCounts)
+	diag := fmt.Sprintf("key %s; first %v; second %v; row before %v after %v; counts before %+v after %+v", key, first, second, before, after, beforeCounts, afterCounts)
 	var errBody struct {
 		Error string `json:"error"`
 	}
@@ -231,29 +238,46 @@ func (e *env) holdReceipt(key, body string) (context.Context, pgx.Tx, int64, []b
 	return ctx, tx, id, resp
 }
 
-// waiters counts sessions on this database blocked on a lock.
-func (e *env) waiters() int {
+// waitForLockedAPI polls until one of the API's sessions waits on another
+// transaction (the receipt holder), so the test checks the request's own
+// wait, not any lock in the database. It gives up after 5 s.
+func (e *env) waitForLockedAPI() (string, bool) {
 	e.t.Helper()
-	var n int
-	if err := e.pool.QueryRow(context.Background(),
-		`SELECT count(*) FROM pg_stat_activity WHERE datname = $1 AND wait_event_type = 'Lock'`, e.db.Name).Scan(&n); err != nil {
-		e.t.Fatal(err)
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		var query string
+		err := e.pool.QueryRow(context.Background(), `SELECT query FROM pg_stat_activity
+			WHERE datname = $1 AND application_name = $2 AND wait_event_type = 'Lock' AND wait_event = 'transactionid'`,
+			e.db.Name, apiApp).Scan(&query)
+		if err == nil {
+			return query, true
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
-	return n
+	return "", false
 }
 
 // A request whose key is held by an open transaction waits on the receipt's
 // unique index; it is not raced. The test forces the interleaving and
 // checks the request is blocked on a lock before releasing it.
 func TestCompetingWriteWaitsForReceiptHolder(t *testing.T) {
-	for _, outcome := range []string{"commit", "rollback"} {
+	for _, outcome := range []string{"commit", "commit-different-body", "rollback"} {
 		t.Run(outcome, func(t *testing.T) {
 			e := newEnv(t)
 			key, body := "held-"+outcome, `{"n": 3}`
-			ctx, tx, heldID, heldResp := e.holdReceipt(key, body)
+			heldBody := body
+			if outcome == "commit-different-body" {
+				heldBody = `{"n": 33}`
+			}
+			ctx, tx, heldID, heldResp := e.holdReceipt(key, heldBody)
 			done := make(chan response, 1)
 			go func() { done <- post(e.url, key, body) }()
 
+			query, waiting := e.waitForLockedAPI()
+			if !waiting {
+				_ = tx.Rollback(ctx)
+				t.Fatalf("key %s: the API never waited on the receipt holder (counts %+v)", key, e.counts())
+			}
 			time.Sleep(500 * time.Millisecond)
 			select {
 			case r := <-done:
@@ -261,17 +285,12 @@ func TestCompetingWriteWaitsForReceiptHolder(t *testing.T) {
 				t.Fatalf("key %s: the request returned while the receipt was held: %v", key, r)
 			default:
 			}
-			waiting := e.waiters()
-			if waiting < 1 {
-				_ = tx.Rollback(ctx)
-				t.Fatalf("key %s: no session waits on a lock after 500 ms (counts %+v)", key, e.counts())
-			}
 
 			var err error
-			if outcome == "commit" {
-				err = tx.Commit(ctx)
-			} else {
+			if outcome == "rollback" {
 				err = tx.Rollback(ctx)
+			} else {
+				err = tx.Commit(ctx)
 			}
 			if err != nil {
 				t.Fatal(err)
@@ -284,6 +303,13 @@ func TestCompetingWriteWaitsForReceiptHolder(t *testing.T) {
 				if got.status != http.StatusCreated || got.replay != "true" || !bytes.Equal(got.body, heldResp) {
 					t.Fatalf("after the holder committed, the request did not replay its receipt: %s", diag)
 				}
+			case "commit-different-body":
+				if got.status != http.StatusConflict || !bytes.Contains(got.body, []byte(`"idempotency_conflict"`)) {
+					t.Fatalf("after the holder committed a different body, the request was not a conflict: %s", diag)
+				}
+				if r := e.row(key); r.id != heldID || !bytes.Equal(r.response, heldResp) {
+					t.Fatalf("the holder's receipt changed: %v; %s", r, diag)
+				}
 			case "rollback":
 				if got.status != http.StatusCreated || got.replay != "" || receiptID(t, got.body) == heldID {
 					t.Fatalf("after the holder rolled back, the request did not create its own record: %s", diag)
@@ -292,9 +318,47 @@ func TestCompetingWriteWaitsForReceiptHolder(t *testing.T) {
 			if c != (counts{1, 1, 0}) {
 				t.Fatalf("rows: %s", diag)
 			}
-			t.Logf("key %s: request still waiting after 500 ms with %d session(s) blocked on a lock; holder %s; request -> %v; records=1 receipts=1 orphans=0", key, waiting, outcome, got)
+			t.Logf("key %s: API session waited on the holder (query %q) and was still waiting 500 ms later; holder %s; request -> %v; records=1 receipts=1 orphans=0",
+				key, strings.Join(strings.Fields(query), " "), outcome, got)
 		})
 	}
+}
+
+// The database connection dies between the record insert and the receipt
+// insert (the backend terminates itself from a test-only trigger). The client
+// gets 503 database_unavailable with Retry-After, and nothing is stored.
+func TestConnectionLossMidWriteIs503(t *testing.T) {
+	e := newEnv(t)
+	if _, err := e.pool.Exec(context.Background(), `
+		CREATE FUNCTION terminate_self() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			PERFORM pg_terminate_backend(pg_backend_pid());
+			RETURN NEW;
+		END $$;
+		CREATE TRIGGER terminate_self BEFORE INSERT ON receipts FOR EACH ROW
+			WHEN (NEW.idempotency_key LIKE 'kill-conn-%') EXECUTE FUNCTION terminate_self();`); err != nil {
+		t.Fatal(err)
+	}
+	req, err := http.NewRequest(http.MethodPost, e.url+"/v1/records", strings.NewReader(`{"n": 6}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Idempotency-Key", "kill-conn-1")
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	c := e.counts()
+	diag := fmt.Sprintf("response %d Retry-After=%q %s; counts %+v", resp.StatusCode, resp.Header.Get("Retry-After"), bytes.TrimSpace(body), c)
+	if resp.StatusCode != http.StatusServiceUnavailable || resp.Header.Get("Retry-After") == "" || !bytes.Contains(body, []byte(`"database_unavailable"`)) || c != (counts{0, 0, 0}) {
+		t.Fatalf("connection loss mid-write: %s", diag)
+	}
+	if ok := post(e.url, "after-kill", `{"n": 7}`); ok.status != http.StatusCreated {
+		t.Fatalf("the pool did not recover: %v", ok)
+	}
+	t.Logf("key kill-conn-1: backend terminated between the inserts -> %s; next write %s", diag, "201")
 }
 
 // A failure between the record insert and the receipt insert leaves
@@ -353,7 +417,7 @@ func schemaSnapshot(t *testing.T, pool *pgxpool.Pool) string {
 
 func TestMigrateTwiceChangesNothing(t *testing.T) {
 	db := testutil.NewDatabase(t)
-	pool := db.Pool(t)
+	pool := db.Pool(t, "records-test")
 	first, err := store.Migrate(context.Background(), db.Conn(t))
 	if err != nil || len(first) != 1 || first[0] != 1 {
 		t.Fatalf("first migrate applied %v, %v", first, err)
@@ -371,7 +435,7 @@ func TestMigrateTwiceChangesNothing(t *testing.T) {
 
 func TestReadinessAgainstARealDatabase(t *testing.T) {
 	db := testutil.NewDatabase(t)
-	s := store.New(db.Pool(t))
+	s := store.New(db.Pool(t, "records-test"))
 	ctx := context.Background()
 	if err := s.Ready(ctx); !errors.Is(err, store.ErrSchemaMismatch) {
 		t.Fatalf("unmigrated database: %v, want ErrSchemaMismatch", err)

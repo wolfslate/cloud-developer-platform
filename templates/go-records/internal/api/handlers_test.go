@@ -330,3 +330,26 @@ func TestMetrics(t *testing.T) {
 		}
 	}
 }
+
+// Unknown paths and wrong methods answer in the same JSON shape as every
+// other error, on both listeners.
+func TestRoutingErrorsAreJSON(t *testing.T) {
+	h := newHarness(t)
+	for _, c := range []struct {
+		handler      http.Handler
+		method, path string
+		status       int
+		code, allow  string
+	}{
+		{h.public, http.MethodGet, "/nope", 404, "not_found", ""},
+		{h.public, http.MethodDelete, "/v1/records", 405, "method_not_allowed", "POST"},
+		{h.public, http.MethodPost, "/readyz", 405, "method_not_allowed", "GET, HEAD"},
+		{h.admin, http.MethodGet, "/admin/write-gate", 405, "method_not_allowed", "POST"},
+		{h.admin, http.MethodGet, "/v1/records/42", 404, "not_found", ""},
+	} {
+		rec := h.do(c.handler, c.method, c.path, "", "")
+		if rec.Code != c.status || rec.Header().Get("Content-Type") != "application/json" || errorCode(t, rec) != c.code || rec.Header().Get("Allow") != c.allow {
+			t.Errorf("%s %s: %d %q Allow=%q %s", c.method, c.path, rec.Code, rec.Header().Get("Content-Type"), rec.Header().Get("Allow"), rec.Body)
+		}
+	}
+}

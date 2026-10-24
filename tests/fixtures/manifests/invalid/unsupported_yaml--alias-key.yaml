@@ -1,0 +1,21 @@
+# An alias used as a key: the name it resolves to is not the text a reader sees.
+contractVersion: platform.ch/v1
+serviceId: records
+image: registry:5000/ch/records@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+port: 8080
+readinessPath: /readyz
+resources:
+  requests:
+    cpu: 100m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+env:
+  &k DATABASE_HOST: postgres
+  DATABASE_NAME: records
+  *k : other
+secretRefs:
+  DATABASE_PASSWORD_FILE: secret://records-db-app
+telemetry:
+  metricsPath: /metrics

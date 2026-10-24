@@ -3,7 +3,7 @@
 # a host directory. The mount still reports as a volume, so only the config
 # allowlist and the volume driver check can see it.
 # expect-fail: FAIL config: volumes.gocache sets 'driver_opts'
-# expect-fail: FAIL volume ch-cdp-negctl_gocache: got 'ch cloud-developer-platform local \{
+# expect-fail: FAIL volume ch-cdp-negctl-[0-9]+_gocache: got 'ch cloud-developer-platform local \{
 volumes:
   gocache:
     driver_opts:

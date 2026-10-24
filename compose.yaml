@@ -147,8 +147,10 @@ services:
     # grafana/grafana:13.2.3
     image: grafana/grafana:13.2.3@sha256:b28bae15e219c998fb0e0424ed724930cc61b1f61fb404d47c862f9a23f9e572
     cpus: "0.2"
-    mem_limit: 256m
-    memswap_limit: 256m
+    # 384 MB, not 256: at 256 MB with swap capped it reached its cap at
+    # startup (memory.events max > 1000; plan KTD16, CH/BLOCKERS.md B5).
+    mem_limit: 384m
+    memswap_limit: 384m
     labels: *labels
     environment:
       GF_AUTH_ANONYMOUS_ENABLED: "true"

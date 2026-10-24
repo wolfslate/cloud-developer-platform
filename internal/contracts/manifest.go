@@ -14,11 +14,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"reflect"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -76,6 +79,9 @@ type Problem struct {
 	Hint    string
 }
 
+// String renders the problem on one line. Path, Message and Hint are
+// escaped, because a path is built from manifest keys and a hostile key could
+// otherwise move the cursor or forge an output line.
 func (p Problem) String() string {
 	var b strings.Builder
 	if p.Line > 0 {
@@ -83,9 +89,32 @@ func (p Problem) String() string {
 	}
 	b.WriteString(p.Code)
 	if p.Path != "" {
-		fmt.Fprintf(&b, " at %s", p.Path)
+		fmt.Fprintf(&b, " at %s", escapeText(p.Path))
 	}
-	fmt.Fprintf(&b, ": %s; hint: %s", p.Message, p.Hint)
+	fmt.Fprintf(&b, ": %s; hint: %s", escapeText(p.Message), escapeText(p.Hint))
+	return b.String()
+}
+
+// escapeText replaces every other (C*: controls, format characters such as
+// bidi overrides, surrogates, private use) and separator (Z*, including
+// U+2028 and U+2029, except the plain space) character and every invalid
+// UTF-8 byte with a \u{XXXX} escape, and the backslash with \\.
+func escapeText(s string) string {
+	var b strings.Builder
+	for i, r := range s {
+		switch {
+		case r == utf8.RuneError && !strings.HasPrefix(s[i:], "\uFFFD"):
+			b.WriteString(`\u{FFFD}`)
+		case r == '\\':
+			b.WriteString(`\\`)
+		case r == ' ':
+			b.WriteRune(r)
+		case unicode.In(r, unicode.C, unicode.Z):
+			fmt.Fprintf(&b, `\u{%04X}`, r)
+		default:
+			b.WriteRune(r)
+		}
+	}
 	return b.String()
 }
 
@@ -148,9 +177,11 @@ func parse(data []byte) (*Manifest, map[string]int, Problems) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	var doc yaml.Node
 	if err := dec.Decode(&doc); err != nil {
-		msg := err.Error()
+		msg := "the manifest is not valid YAML"
 		if errors.Is(err, io.EOF) {
 			msg = "the manifest is empty"
+		} else if m := yamlErrorLine.FindStringSubmatch(err.Error()); m != nil {
+			msg += " (the parser stopped at line " + m[1] + ")"
 		}
 		return nil, nil, Problems{{Code: "parse_error", Message: msg, Hint: "the manifest must be one YAML mapping"}}
 	}
@@ -170,7 +201,8 @@ func parse(data []byte) (*Manifest, map[string]int, Problems) {
 	}
 	var m Manifest
 	if err := root.Decode(&m); err != nil {
-		return nil, nil, Problems{{Code: "invalid_type", Path: "(document)", Line: root.Line, Message: err.Error(), Hint: "check the value types against the contract"}}
+		// The decoder's own text can quote a value, so it is not shown.
+		return nil, nil, Problems{{Code: "invalid_type", Path: "(document)", Line: root.Line, Message: "a value does not match its declared type", Hint: "check the value types against the contract"}}
 	}
 	if problems := checkPolicy(&m, s.lines); len(problems) > 0 {
 		return nil, nil, sorted(problems)
@@ -184,15 +216,23 @@ func findUnsupported(n *yaml.Node, path string) (Problem, bool) {
 	switch {
 	case n.Kind == yaml.AliasNode:
 		return Problem{Code: "unsupported_yaml", Path: orRoot(path), Line: n.Line, Message: "YAML aliases are not part of the manifest contract", Hint: "write the value out in full"}, true
-	case strings.HasPrefix(n.Tag, "!") && !strings.HasPrefix(n.Tag, "!!"):
-		return Problem{Code: "unsupported_yaml", Path: orRoot(path), Line: n.Line, Message: fmt.Sprintf("custom YAML tag %q", n.Tag), Hint: "remove the tag"}, true
+	case n.Style&yaml.TaggedStyle != 0 || !allowedTags[n.Tag]:
+		return Problem{Code: "unsupported_yaml", Path: orRoot(path), Line: n.Line, Message: "explicit or custom YAML tags are not part of the manifest contract", Hint: "remove the tag; values are plain strings, integers and mappings"}, true
 	}
 	for i := 0; i < len(n.Content); i++ {
 		child, childPath := n.Content[i], path
 		if n.Kind == yaml.MappingNode {
 			if i%2 == 0 {
-				if child.Value == "<<" && child.Tag == "!!merge" {
+				// Keys must be plain strings: an alias, a merge key or a
+				// tagged key (!!binary) could resolve to a name that is not
+				// the text a reader sees.
+				switch {
+				case child.Kind == yaml.AliasNode:
+					return Problem{Code: "unsupported_yaml", Path: orRoot(path), Line: child.Line, Message: "a key is a YAML alias", Hint: "write every key out in full"}, true
+				case child.Tag == "!!merge":
 					return Problem{Code: "unsupported_yaml", Path: join(path, "<<"), Line: child.Line, Message: "YAML merge keys are not part of the manifest contract", Hint: "write the fields out in full"}, true
+				case child.Kind != yaml.ScalarNode || child.Tag != "!!str" || child.Style&yaml.TaggedStyle != 0:
+					return Problem{Code: "unsupported_yaml", Path: orRoot(path), Line: child.Line, Message: "a key is not a plain string", Hint: "write every key as plain text"}, true
 				}
 				continue
 			}
@@ -203,6 +243,24 @@ func findUnsupported(n *yaml.Node, path string) (Problem, bool) {
 		}
 	}
 	return Problem{}, false
+}
+
+// allowedTags are the YAML core tags a manifest may resolve to; anything
+// else (!!binary, !!set, verbatim or %TAG tags) is refused.
+var allowedTags = map[string]bool{
+	"!!str": true, "!!int": true, "!!bool": true, "!!null": true, "!!float": true,
+	"!!timestamp": true, "!!map": true, "!!seq": true, "!!merge": true,
+}
+
+var (
+	yamlErrorLine = regexp.MustCompile(`^yaml: line ([0-9]+):`)
+	plainInteger  = regexp.MustCompile(`^(0|[1-9][0-9]{0,17})$`)
+)
+
+// isPlainInteger reports a scalar written as plain decimal digits: no
+// quotes, no tag, and none of YAML 1.1's octal, hex or underscore forms.
+func isPlainInteger(n *yaml.Node) bool {
+	return n.Kind == yaml.ScalarNode && n.Tag == "!!int" && n.Style == 0 && plainInteger.MatchString(n.Value)
 }
 
 // schemaWalk compares the YAML tree with the Go type: every key must be a
@@ -223,7 +281,7 @@ func (s *schemaWalk) walk(n *yaml.Node, typ reflect.Type, path string) {
 	s.lines[path] = n.Line
 	switch {
 	case typ == quantityType:
-		if n.Kind != yaml.ScalarNode || (n.Tag != "!!str" && n.Tag != "!!int") {
+		if n.Kind != yaml.ScalarNode || (n.Tag != "!!str" && !isPlainInteger(n)) {
 			s.add("invalid_type", path, n.Line, "expected a quantity such as 500m or 256Mi", "write the quantity as a string")
 		}
 	case typ.Kind() == reflect.String:
@@ -231,8 +289,8 @@ func (s *schemaWalk) walk(n *yaml.Node, typ reflect.Type, path string) {
 			s.add("invalid_type", path, n.Line, fmt.Sprintf("expected a string, got %s", describe(n)), "quote the value")
 		}
 	case typ.Kind() == reflect.Int:
-		if n.Kind != yaml.ScalarNode || n.Tag != "!!int" {
-			s.add("invalid_type", path, n.Line, fmt.Sprintf("expected an integer, got %s", describe(n)), "write the number without quotes")
+		if !isPlainInteger(n) {
+			s.add("invalid_type", path, n.Line, fmt.Sprintf("expected a plain decimal integer, got %s", describe(n)), "write the number in decimal digits, without quotes, sign or leading zero")
 		}
 	case typ.Kind() == reflect.Map:
 		if n.Kind != yaml.MappingNode {
@@ -244,7 +302,7 @@ func (s *schemaWalk) walk(n *yaml.Node, typ reflect.Type, path string) {
 			key, value := n.Content[i], n.Content[i+1]
 			childPath := join(path, key.Value)
 			if seen[key.Value] {
-				s.add("duplicate_key", childPath, key.Line, fmt.Sprintf("key %q appears more than once", key.Value), "keep one entry")
+				s.add("duplicate_key", childPath, key.Line, "the key appears more than once", "keep one entry")
 				continue
 			}
 			seen[key.Value] = true
@@ -270,9 +328,9 @@ func (s *schemaWalk) walk(n *yaml.Node, typ reflect.Type, path string) {
 			f, known := fields[key.Value]
 			switch {
 			case seen[key.Value]:
-				s.add("duplicate_key", childPath, key.Line, fmt.Sprintf("field %q appears more than once", key.Value), "keep one entry")
+				s.add("duplicate_key", childPath, key.Line, "the field appears more than once", "keep one entry")
 			case !known:
-				s.add("unknown_field", childPath, key.Line, fmt.Sprintf("field %q is not part of %s", key.Value, ContractVersion), "allowed fields here: "+strings.Join(names, ", "))
+				s.add("unknown_field", childPath, key.Line, "the field is not part of "+ContractVersion, "allowed fields here: "+strings.Join(names, ", "))
 			default:
 				s.walk(value, f.Type, childPath)
 			}
@@ -307,22 +365,22 @@ func checkPolicy(m *Manifest, lines map[string]int) Problems {
 		ps = append(ps, Problem{Code: code, Path: path, Line: lines[path], Message: msg, Hint: hint})
 	}
 	if m.ContractVersion != ContractVersion {
-		add("unsupported_contract_version", "contractVersion", fmt.Sprintf("contract version %q is not supported", m.ContractVersion), "use "+ContractVersion)
+		add("unsupported_contract_version", "contractVersion", "the contract version is not supported", "use "+ContractVersion)
 	}
 	if !serviceIDPattern.MatchString(m.ServiceID) {
-		add("invalid_service_id", "serviceId", fmt.Sprintf("service ID %q is not a lower-case DNS label of at most 40 characters", m.ServiceID), "use lower-case letters, digits and '-', starting with a letter")
+		add("invalid_service_id", "serviceId", "the service ID is not a lower-case DNS label of at most 40 characters", "use lower-case letters, digits and '-', starting with a letter")
 	}
 	if code, msg, hint := checkImage(m.Image); code != "" {
 		add(code, "image", msg, hint)
 	}
 	if m.Port < 1024 || m.Port > 65535 {
-		add("invalid_port", "port", fmt.Sprintf("port %d is outside 1024-65535", m.Port), "use an unprivileged port such as 8080")
+		add("invalid_port", "port", "the port is outside 1024-65535", "use an unprivileged port such as 8080")
 	}
 	if !httpPathPattern.MatchString(m.ReadinessPath) {
-		add("invalid_readiness_path", "readinessPath", fmt.Sprintf("readiness path %q is not an absolute HTTP path", m.ReadinessPath), "start with '/', no query string, fragment or spaces")
+		add("invalid_readiness_path", "readinessPath", "the readiness path is not an absolute HTTP path", "start with '/', no query string, fragment or spaces")
 	}
 	if !httpPathPattern.MatchString(m.Telemetry.MetricsPath) {
-		add("invalid_metrics_path", "telemetry.metricsPath", fmt.Sprintf("metrics path %q is not an absolute HTTP path", m.Telemetry.MetricsPath), "start with '/', no query string, fragment or spaces")
+		add("invalid_metrics_path", "telemetry.metricsPath", "the metrics path is not an absolute HTTP path", "start with '/', no query string, fragment or spaces")
 	}
 	for _, r := range []struct {
 		name  string
@@ -337,13 +395,13 @@ func checkPolicy(m *Manifest, lines map[string]int) Problems {
 		reqV, reqOK := r.parse(req)
 		limV, limOK := r.parse(lim)
 		if !reqOK {
-			add("invalid_quantity", reqPath, fmt.Sprintf("%q is not a positive %s quantity", req, r.name), r.hint)
+			add("invalid_quantity", reqPath, fmt.Sprintf("not a positive %s quantity within range", r.name), r.hint)
 		}
 		if !limOK {
-			add("invalid_quantity", limPath, fmt.Sprintf("%q is not a positive %s quantity", lim, r.name), r.hint)
+			add("invalid_quantity", limPath, fmt.Sprintf("not a positive %s quantity within range", r.name), r.hint)
 		}
 		if reqOK && limOK && reqV > limV {
-			add("request_above_limit", reqPath, fmt.Sprintf("request %s is above limit %s", req, lim), "lower the request or raise the limit")
+			add("request_above_limit", reqPath, "the request is above the limit", "lower the request or raise the limit")
 		}
 	}
 	for _, name := range sortedKeys(m.Env) {
@@ -351,24 +409,24 @@ func checkPolicy(m *Manifest, lines map[string]int) Problems {
 		_, inSecretRefs := m.SecretRefs[name]
 		switch {
 		case inSecretRefs:
-			add("env_conflict", path, fmt.Sprintf("%s is set in both env and secretRefs", name), "keep it in one place")
+			add("env_conflict", path, "the name is set in both env and secretRefs", "keep it in one place")
 		case !envNamePattern.MatchString(name):
-			add("invalid_env_name", path, fmt.Sprintf("%q is not an upper-case environment variable name", name), "use A-Z, 0-9 and '_', not starting with a digit")
+			add("invalid_env_name", path, "not an upper-case environment variable name", "use A-Z, 0-9 and '_', not starting with a digit")
 		case credentialName.MatchString(name):
-			add("inline_secret", path, fmt.Sprintf("%s looks like a credential and must not hold a plaintext value", name), "move it to secretRefs as secret://<name>")
+			add("inline_secret", path, "the name looks like a credential, so env must not hold its value", "move it to secretRefs as secret://<name>")
 		case strings.HasPrefix(value, "secret://"):
 			add("inline_secret", path, "a secret reference belongs in secretRefs, not env", "move it to secretRefs")
 		case urlCredentials.MatchString(value) || strings.Contains(value, "-----BEGIN"):
-			add("inline_secret", path, fmt.Sprintf("the value of %s contains credentials", name), "keep credentials in a secret and reference it from secretRefs")
+			add("inline_secret", path, "the value contains credentials", "keep credentials in a secret and reference it from secretRefs")
 		}
 	}
 	for _, name := range sortedKeys(m.SecretRefs) {
 		path := "secretRefs." + name
 		switch {
 		case !envNamePattern.MatchString(name):
-			add("invalid_env_name", path, fmt.Sprintf("%q is not an upper-case environment variable name", name), "use A-Z, 0-9 and '_', not starting with a digit")
+			add("invalid_env_name", path, "not an upper-case environment variable name", "use A-Z, 0-9 and '_', not starting with a digit")
 		case !secretRefPattern.MatchString(m.SecretRefs[name]):
-			add("invalid_secret_ref", path, fmt.Sprintf("%q is not a secret reference", m.SecretRefs[name]), "use secret://<name> with a lower-case name")
+			add("invalid_secret_ref", path, "the value is not a secret:// reference", "use secret://<name> with a lower-case name")
 		}
 	}
 	return ps
@@ -380,14 +438,16 @@ func checkImage(image string) (code, msg, hint string) {
 	lastSlash := strings.LastIndex(repo, "/")
 	tagged := strings.Contains(repo[lastSlash+1:], ":")
 	switch {
+	case strings.Count(image, "@") > 1:
+		return "invalid_image", "the image reference has more than one '@' (credentials are not allowed)", "use <repository>@sha256:<64 hex>"
 	case tagged:
-		return "image_tag_not_allowed", fmt.Sprintf("image %q uses a tag", image), "reference the image by digest only: <repository>@sha256:<64 hex>"
+		return "image_tag_not_allowed", "the image reference uses a tag", "reference the image by digest only: <repository>@sha256:<64 hex>"
 	case !hasDigest:
-		return "missing_image_digest", fmt.Sprintf("image %q has no digest", image), "append @sha256:<64 hex> (platform build writes it)"
+		return "missing_image_digest", "the image reference has no digest", "append @sha256:<64 hex> (platform build writes it)"
 	case !repoPattern.MatchString(repo):
-		return "invalid_image", fmt.Sprintf("%q is not a repository reference", repo), "use host[:port]/path, lower case"
+		return "invalid_image", "the repository part is not host[:port]/path in lower case (credentials are not allowed)", "use host[:port]/path, lower case"
 	case !digestPattern.MatchString(digest):
-		return "invalid_image_digest", fmt.Sprintf("digest %q is not sha256 followed by 64 hex characters", digest), "copy the full digest from the build output"
+		return "invalid_image_digest", "the digest is not sha256 followed by 64 lower-case hex characters", "copy the full digest from the build output"
 	}
 	return "", "", ""
 }
@@ -421,7 +481,11 @@ func parseMemory(q Quantity) (int64, bool) {
 		return 0, false
 	}
 	v, _ := strconv.ParseInt(m[1], 10, 64)
-	v <<= memoryShift[m[2]]
+	shift := memoryShift[m[2]]
+	if v > math.MaxInt64>>shift {
+		return 0, false
+	}
+	v <<= shift
 	return v, v > 0
 }
 
@@ -433,7 +497,7 @@ func checkReferences(ctx context.Context, m *Manifest, lines map[string]int, r R
 		if errors.Is(err, ErrNotFound) {
 			ps = append(ps, Problem{Code: "image_not_found", Path: "image", Line: lines["image"], Message: "the registry has no manifest for this digest", Hint: "build and push the image (platform build) or fix the digest"})
 		} else {
-			ps = append(ps, Problem{Code: "registry_unreachable", Path: "image", Line: lines["image"], Message: "could not check the image: " + err.Error(), Hint: "start the stack (make up) and retry; validation never passes without the check"})
+			ps = append(ps, Problem{Code: "registry_unreachable", Path: "image", Line: lines["image"], Message: "could not reach the registry to check the image", Hint: "start the stack (make up) and retry; validation never passes without the check"})
 		}
 	}
 	for _, name := range sortedKeys(m.SecretRefs) {
@@ -444,10 +508,10 @@ func checkReferences(ctx context.Context, m *Manifest, lines map[string]int, r R
 			continue
 		}
 		if errors.Is(err, ErrNotFound) {
-			ps = append(ps, Problem{Code: "secret_not_found", Path: path, Line: lines[path], Message: fmt.Sprintf("the node has no secret %q", secret), Hint: "use a secret the platform generated, or fix the name"})
+			ps = append(ps, Problem{Code: "secret_not_found", Path: path, Line: lines[path], Message: "the node has no secret with the referenced name", Hint: "use a secret the platform generated, or fix the name"})
 			continue
 		}
-		ps = append(ps, Problem{Code: "node_unreachable", Path: path, Line: lines[path], Message: "could not check the secret: " + err.Error(), Hint: "start the local node and retry; validation never passes without the check"})
+		ps = append(ps, Problem{Code: "node_unreachable", Path: path, Line: lines[path], Message: "could not reach the node to check the secret", Hint: "start the local node and retry; validation never passes without the check"})
 		break
 	}
 	return sorted(ps)

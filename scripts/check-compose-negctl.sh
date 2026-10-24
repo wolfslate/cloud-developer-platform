@@ -12,7 +12,9 @@ set -eu
 outdir=${1:?usage: $0 <output dir>}
 mkdir -p "$outdir"
 main=ch-cloud-developer-platform
-neg=ch-cdp-negctl
+# A project name of its own per run, so leftovers of an earlier run can
+# never be mistaken for, or removed as, this run's.
+neg=ch-cdp-negctl-$$
 UID=$(id -u) GID=$(id -g)
 export UID GID
 
@@ -25,8 +27,15 @@ fi
 # negative-volume-bind-opts.yaml binds this directory (inside the repo, the
 # one host path the workspace allows) behind a named volume.
 mkdir -p runs/negctl-bind
+# The control set is pinned by name: a fixture that is deleted, renamed or
+# added without being listed here fails the run.
+fixtures="build-key cap-add extra-bind group-add labels memory-events-unreadable no-mem-limit oom over-budget ports-all-interfaces swap-uncapped sysctls unlisted-service user volume-bind-opts"
 failed=0
-for f in tests/fixtures/compose/negative-*.yaml; do
+present=$(ls tests/fixtures/compose/ | sed -n 's/^negative-\(.*\)\.yaml$/\1/p' | sort | paste -sd' ' -)
+[ "$present" = "$fixtures" ] || { echo "negctl: fixtures on disk '$present' differ from the pinned list '$fixtures'" >&2; failed=1; }
+for name in $fixtures; do
+  f=tests/fixtures/compose/negative-$name.yaml
+  [ -f "$f" ] || { echo "negctl: missing fixture $f" >&2; failed=1; continue; }
   base=$(basename "$f" .yaml)
   expected=$(grep -c '^# expect-fail: ' "$f" || true)
   if grep -q '^# replaces: compose.ports.yaml' "$f"; then
@@ -59,6 +68,7 @@ PATTERNS
 done
 
 images=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep "^$neg-" || true)
+echo "negctl: project $neg"
 [ -z "$images" ] || docker rmi $images > /dev/null
 left="containers=$(docker ps -aq --filter "label=com.docker.compose.project=$neg" | wc -l)"
 left="$left volumes=$(docker volume ls -q --filter "label=com.docker.compose.project=$neg" | wc -l)"

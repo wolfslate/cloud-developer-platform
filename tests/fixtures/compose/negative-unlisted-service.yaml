@@ -1,0 +1,11 @@
+# Negative control for scripts/check-compose.sh (run by
+# scripts/check-compose-negctl.sh): a service in a profile check-compose has
+# no row for. It is never started; the missing row alone must fail.
+# expect-fail: FAIL service extra has no row in check-compose.sh
+services:
+  extra:
+    image: registry:3.1.2
+    profiles: [restore]
+    labels:
+      jobs.team: ch
+      jobs.repo: cloud-developer-platform

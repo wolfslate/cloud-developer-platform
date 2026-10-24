@@ -30,6 +30,9 @@ var migrationFiles embed.FS
 // SchemaVersion is the schema this binary needs: its highest migration.
 const SchemaVersion = 1
 
+// commitTimeout bounds a commit that runs detached from the request.
+const commitTimeout = 5 * time.Second
+
 var (
 	// ErrConflict: the idempotency key was used with a different request.
 	ErrConflict = errors.New("idempotency key reused with a different request")
@@ -79,15 +82,15 @@ func New(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
 func (s *Store) Create(ctx context.Context, req CreateRequest) (CreateResult, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return CreateResult{}, fmt.Errorf("begin: %v: %w", err, ErrUnavailable)
+		return CreateResult{}, classify("begin", err)
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
 
 	rec := Record{Payload: req.Payload, SchemaVersion: SchemaVersion}
 	if err := tx.QueryRow(ctx,
 		`INSERT INTO records (payload, schema_version) VALUES ($1, $2) RETURNING id, created_at`,
 		string(req.Payload), SchemaVersion).Scan(&rec.ID, &rec.CreatedAt); err != nil {
-		return CreateResult{}, fmt.Errorf("insert record: %w", err)
+		return CreateResult{}, classify("insert record", err)
 	}
 	response, err := req.Render(rec)
 	if err != nil {
@@ -98,24 +101,28 @@ func (s *Store) Create(ctx context.Context, req CreateRequest) (CreateResult, er
 		 ON CONFLICT (idempotency_key) DO NOTHING`,
 		req.Key, req.Hash, rec.ID, response)
 	if err != nil {
-		return CreateResult{}, fmt.Errorf("insert receipt: %w", err)
+		return CreateResult{}, classify("insert receipt", err)
 	}
 	if tag.RowsAffected() == 1 {
-		if err := tx.Commit(ctx); err != nil {
-			return CreateResult{}, fmt.Errorf("commit: %w", err)
+		// The commit is not tied to the client: a client that goes away
+		// mid-commit must not leave the outcome to a race with cancellation.
+		commitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), commitTimeout)
+		defer cancel()
+		if err := tx.Commit(commitCtx); err != nil {
+			return CreateResult{}, classify("commit", err)
 		}
 		return CreateResult{Response: response}, nil
 	}
 
 	// The key already has a committed receipt: discard this record.
 	if err := tx.Rollback(ctx); err != nil {
-		return CreateResult{}, fmt.Errorf("rollback: %w", err)
+		return CreateResult{}, classify("rollback", err)
 	}
 	var storedHash string
 	var stored []byte
 	if err := s.pool.QueryRow(ctx,
 		`SELECT request_hash, response FROM receipts WHERE idempotency_key = $1`, req.Key).Scan(&storedHash, &stored); err != nil {
-		return CreateResult{}, fmt.Errorf("read receipt: %w", err)
+		return CreateResult{}, classify("read receipt", err)
 	}
 	if storedHash != req.Hash {
 		return CreateResult{}, ErrConflict
@@ -134,7 +141,7 @@ func (s *Store) Get(ctx context.Context, id int64) (Record, error) {
 	case errors.Is(err, pgx.ErrNoRows):
 		return Record{}, ErrNotFound
 	case err != nil:
-		return Record{}, unavailable("read record", err)
+		return Record{}, classify("read record", err)
 	}
 	r.Payload = []byte(payload)
 	return r, nil
@@ -157,14 +164,17 @@ func (s *Store) Ready(ctx context.Context) error {
 	return nil
 }
 
-// unavailable marks errors that come from reaching the database rather than
-// from the query, so callers can answer 503.
-func unavailable(op string, err error) error {
+// classify marks errors that mean the database could not be reached, so
+// callers answer 503: any error that is not a PostgreSQL error (network,
+// closed connection, deadline), and PostgreSQL errors of class 08
+// (connection exception) and 57 (operator intervention: shutdown, restart,
+// cancel). Other PostgreSQL errors are failures of the statement itself.
+func classify(op string, err error) error {
 	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
+	if errors.As(err, &pgErr) && !strings.HasPrefix(pgErr.Code, "08") && !strings.HasPrefix(pgErr.Code, "57") {
 		return fmt.Errorf("%s: %w", op, err)
 	}
-	return fmt.Errorf("%s: %v: %w", op, err, ErrUnavailable)
+	return fmt.Errorf("%s: %w: %w", op, err, ErrUnavailable)
 }
 
 // Migrate applies the embedded migrations above the database's version, in

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://ch.local/cloud-developer-platform/schema/service-manifest.v1.json",
   "title": "Service manifest, contract platform.ch/v1",
-  "description": "Published shape of the manifest. internal/contracts (Validate) is authoritative and also applies the policy and reference checks in docs/decisions/0001-service-manifest-v1.md; a schema test keeps this file and the Go types in step.",
+  "description": "Published shape of the manifest. internal/contracts (Validate) is authoritative and also applies the policy and reference checks in docs/decisions/0001-service-manifest-v1.md; a schema test keeps this file and the Go types in step. The patterns below are copies: Go RE2 in internal/contracts is the authority, and they are tested there against an adversarial corpus (line breaks, NUL, U+0085, U+2028/9).",
   "type": "object",
   "additionalProperties": false,
   "required": ["contractVersion", "serviceId", "image", "port", "readinessPath", "resources", "telemetry"],

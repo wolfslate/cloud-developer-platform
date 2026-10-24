@@ -36,13 +36,20 @@ fail() { echo "check-compose: FAIL $*" >&2; failed=1; }
 #   start:   up (long-running), run (no long-running command of its own;
 #            started with `run ... sleep`), once (one-shot, inspected exited)
 #   uid:     uid its processes must run as ("-" for one-shot)
+#   groups:  HostConfig.GroupAdd as JSON (null for none)
 #   mounts:  every mount, sorted: volume:<name>:<dest>:rw|ro or bind:repo:<dest>:rw
-expected="secrets-init - once 100000000 67108864 $uid:$gid - volume:bootstrap-secrets:/secrets/bootstrap:rw,volume:node-secrets:/secrets/node:rw,volume:ops-secrets:/secrets/ops:rw,volume:pg-data:/pgdata:ro
-dev tools run 1250000000 2147483648 $uid:$gid $uid bind:repo:/workspace:rw,volume:gocache:/home/dev/.cache:rw,volume:gomodcache:/home/dev/go/pkg/mod:rw,volume:ops-secrets:/secrets/ops:ro
-registry - up 100000000 134217728 $uid:$gid $uid volume:registry-data:/var/lib/registry:rw
-postgres - up 400000000 536870912 postgres 999 volume:bootstrap-secrets:/secrets/bootstrap:ro,volume:pg-data:/var/lib/postgresql/data:rw
-prometheus - up 250000000 402653184 $uid:$gid $uid volume:prometheus-data:/prometheus:rw
-grafana - up 200000000 268435456 472 472 volume:grafana-data:/var/lib/grafana:rw"
+expected="secrets-init - once 100000000 67108864 $uid:$gid - null volume:bootstrap-secrets:/secrets/bootstrap:rw,volume:node-secrets:/secrets/node:rw,volume:ops-secrets:/secrets/ops:rw,volume:pg-data:/pgdata:ro
+dev tools run 1250000000 2147483648 $uid:$gid $uid null bind:repo:/workspace:rw,volume:gocache:/home/dev/.cache:rw,volume:gomodcache:/home/dev/go/pkg/mod:rw,volume:ops-secrets:/secrets/ops:ro
+registry - up 100000000 134217728 $uid:$gid $uid null volume:registry-data:/var/lib/registry:rw
+postgres - up 400000000 536870912 postgres 999 [\"$gid\"] volume:bootstrap-secrets:/secrets/bootstrap:ro,volume:pg-data:/var/lib/postgresql/data:rw
+prometheus - up 250000000 402653184 $uid:$gid $uid null volume:prometheus-data:/prometheus:rw
+grafana - up 200000000 402653184 472 472 null volume:grafana-data:/var/lib/grafana:rw"
+
+# A running container whose memory.events counts `max` (it reached its cap
+# and was reclaimed) fails unless it has a waiver here, one per line:
+#   service|reason|retire when
+# OOM (memory.events oom, oom_kill, State.OOMKilled) is never waived.
+max_waivers="grafana|at startup its anonymous memory is about 245 MiB of its 384 MiB cap and page cache (mostly inactive) fills the rest, which the kernel reclaims at the cap with oom=0 (measured 2026-10-12)|retire when a fresh Grafana start shows memory.events max=0, or when Grafana's cap or image changes"
 
 for s in $(docker compose --profile '*' config --services); do
   echo "$expected" | grep -q "^$s " || fail "service $s has no row in check-compose.sh"
@@ -54,15 +61,20 @@ done
 allowed_service_keys=" build command cpus depends_on environment group_add healthcheck image init labels mem_limit memswap_limit networks profiles user volumes working_dir "
 allowed_volume_keys=" labels name "
 allowed_network_keys=" labels name "
+# Build options run at build time with the daemon's privileges (network,
+# privileged, entitlements, ssh, secrets), so they are allowlisted too.
+allowed_build_keys=" build.args build.context build.dockerfile build.labels build.target "
 keys=$(docker compose --profile '*' config | awk '
   /^[^ ]/ { section = $1; sub(/:$/, "", section); next }
   /^  [^ ]/ { name = $1; sub(/:$/, "", name); next }
-  /^    [^ ]/ { key = $1; sub(/:.*/, "", key); print section, name, key }')
+  /^    [^ ]/ { key = $1; sub(/:.*/, "", key); print section, name, key; next }
+  /^      [^ -]/ && section == "services" && key == "build" { sub_key = $1; sub(/:.*/, "", sub_key); print section, name, "build." sub_key }')
 while read -r section name key; do
-  case $section in
-    services) allowed=$allowed_service_keys ;;
-    volumes) allowed=$allowed_volume_keys ;;
-    networks) allowed=$allowed_network_keys ;;
+  case $section:$key in
+    services:build.*) allowed=$allowed_build_keys ;;
+    services:*) allowed=$allowed_service_keys ;;
+    volumes:*) allowed=$allowed_volume_keys ;;
+    networks:*) allowed=$allowed_network_keys ;;
     *) continue ;;
   esac
   case $allowed in *" $key "*) ;; *) fail "config: $section.$name sets '$key', which is not allowlisted" ;; esac
@@ -96,19 +108,22 @@ container_of() {
     --filter "label=com.docker.compose.oneoff=False"
 }
 
-inspect_format='{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}} swap={{.HostConfig.MemorySwap}} {{.Config.User}} {{index .Config.Labels "jobs.team"}} {{index .Config.Labels "jobs.repo"}} privileged={{.HostConfig.Privileged}} cap_add={{json .HostConfig.CapAdd}} devices={{json .HostConfig.Devices}} sysctls={{json (index .HostConfig "Sysctls")}} pid={{.HostConfig.PidMode}} ipc={{.HostConfig.IpcMode}} security_opt={{json .HostConfig.SecurityOpt}} userns={{.HostConfig.UsernsMode}} network={{.HostConfig.NetworkMode}} networks={{len .NetworkSettings.Networks}} ports={{len .HostConfig.PortBindings}}'
+inspect_format='{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}} swap={{.HostConfig.MemorySwap}} {{.Config.User}} group_add={{json .HostConfig.GroupAdd}} {{index .Config.Labels "jobs.team"}} {{index .Config.Labels "jobs.repo"}} privileged={{.HostConfig.Privileged}} cap_add={{json .HostConfig.CapAdd}} devices={{json .HostConfig.Devices}} sysctls={{json (index .HostConfig "Sysctls")}} pid={{.HostConfig.PidMode}} ipc={{.HostConfig.IpcMode}} security_opt={{json .HostConfig.SecurityOpt}} userns={{.HostConfig.UsernsMode}} network={{.HostConfig.NetworkMode}} networks={{len .NetworkSettings.Networks}} ports={{len .HostConfig.PortBindings}}'
 mount_format='{{range .Mounts}}{{.Type}}:{{if eq .Type "volume"}}{{.Name}}{{else}}{{.Source}}{{end}}:{{.Destination}}:{{if .RW}}rw{{else}}ro{{end}}{{"\n"}}{{end}}'
 
 # A here-document keeps the loop in this shell, so fail() can set $failed.
-while read -r svc profile start cpus mem user puid mounts; do
+inspected=0 rows=0
+while read -r svc profile start cpus mem user puid groups mounts; do
+  rows=$((rows + 1))
   c=$(container_of "$svc")
   case $c in
     "") fail "$svc: no container found"; continue ;;
     *[!0-9a-zA-Z_-]*) fail "$svc: more than one container: $c"; continue ;;
   esac
-  got=$(docker inspect --format "$inspect_format" "$c")
+  got=$(docker inspect --format "$inspect_format" "$c") || { fail "$svc: docker inspect failed"; continue; }
+  inspected=$((inspected + 1))
   # Swap capped at the memory limit: MemorySwap counts memory plus swap.
-  want="$cpus $mem swap=$mem $user ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=${project}_default networks=1 ports=0"
+  want="$cpus $mem swap=$mem $user group_add=$groups ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=${project}_default networks=1 ports=0"
   [ "$got" = "$want" ] || fail "$svc: got '$got', want '$want'"
 
   # Volume names lose the project prefix and the repo path becomes "repo";
@@ -122,25 +137,48 @@ while read -r svc profile start cpus mem user puid mounts; do
     uids=$(docker top "$c" -o pid,uid | awk 'NR > 1 { print $2 }' | sort -u | paste -sd, -)
     [ "$uids" = "$puid" ] || fail "$svc: processes run as uid '$uids', want '$puid'"
   fi
-  # memory.events counts limit hits (max) and OOM kills since the container
-  # started; reported so evidence shows whether a run hit its limit.
+  # OOM at the cap fails; reaching the cap (memory.events max) fails unless
+  # waived. memory.events counts since the container started.
+  state=$(docker inspect --format '{{.State.Running}} {{.State.OOMKilled}}' "$c") || { fail "$svc: docker inspect failed"; continue; }
+  [ "${state#* }" = false ] || fail "$svc: State.OOMKilled=true (the main process was killed at the memory cap)"
   events=-
-  if [ "$(docker inspect --format '{{.State.Running}}' "$c")" = true ]; then
-    events=$(docker exec "$c" cat /sys/fs/cgroup/memory.events 2>/dev/null | awk '$1 == "max" || $1 == "oom_kill" { printf "%s%s=%s", sep, $1, $2; sep = " " }')
-    [ -n "$events" ] || fail "$svc: cannot read /sys/fs/cgroup/memory.events"
+  if [ "${state% *}" = true ]; then
+    events=$(docker exec "$c" cat /sys/fs/cgroup/memory.events 2>/dev/null \
+      | awk '$1 == "max" || $1 == "oom" || $1 == "oom_kill" { v[$1] = $2; n++ } END { if (n == 3) printf "max=%s oom=%s oom_kill=%s", v["max"], v["oom"], v["oom_kill"] }') || events=""
+    if [ -z "$events" ]; then
+      fail "$svc: cannot read /sys/fs/cgroup/memory.events"
+      events=unreadable
+    else
+      set -- $events
+      max=${1#max=} oom=${2#oom=} oom_kill=${3#oom_kill=}
+      [ "$oom" = 0 ] && [ "$oom_kill" = 0 ] || fail "$svc: OOM at the memory cap: memory.events oom=$oom oom_kill=$oom_kill"
+      if [ "$max" != 0 ]; then
+        waiver=$(echo "$max_waivers" | grep "^$svc|" || true)
+        if [ -n "$waiver" ]; then
+          events="$events (waived: $waiver)"
+        else
+          fail "$svc: memory.events max=$max (it reached its memory cap) and has no waiver"
+        fi
+      fi
+    fi
   fi
   echo "check-compose: observed $svc (profile $profile): $got; mounts $got_mounts; process uids $uids; memory.events $events"
 done <<EXPECTED
 $expected
 EXPECTED
+[ "$inspected" -gt 0 ] && [ "$inspected" = "$rows" ] || fail "inspected $inspected of $rows services"
 
 # The whole track, not one service at a time: every running jobs.team=ch
 # container (this stack, the containers started above, anything else of the
 # track) must have caps, and together they must fit the track budget.
 cpu_budget=3000000000 mem_budget=5368709120 # 3 CPUs, 5 GiB
-totals=$(docker ps -q --filter label=jobs.team=ch | xargs -r docker inspect --format '{{.Name}} {{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}' | awk '
-  $2 == 0 || $3 == 0 { print "uncapped", $1 }
-  { cpu += $2; mem += $3; n++ }
+ids=$(docker ps -q --filter label=jobs.team=ch)
+[ -n "$ids" ] || fail "budget: no running jobs.team=ch container was found"
+# shellcheck disable=SC2086
+caps=$(docker inspect --format '{{.Name}} {{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}' $ids) || fail "budget: docker inspect failed"
+totals=$(echo "$caps" | awk '
+  NF == 3 && ($2 == 0 || $3 == 0) { print "uncapped", $1 }
+  NF == 3 { cpu += $2; mem += $3; n++ }
   END { printf "total %d %.0f %.0f\n", n, cpu, mem }')
 echo "$totals" | grep '^uncapped' | while read -r _ name; do echo "check-compose: FAIL budget: $name has no CPU or memory cap" >&2; done
 echo "$totals" | grep -q '^uncapped' && failed=1

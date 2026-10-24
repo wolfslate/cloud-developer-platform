@@ -32,6 +32,13 @@ import (
 // MaxBodyBytes caps a write's body.
 const MaxBodyBytes = 64 << 10
 
+// Deadlines for the store, so a stuck lock or database cannot pin a request,
+// its in-flight count and a pool connection indefinitely.
+const (
+	createTimeout = 5 * time.Second
+	readTimeout   = 2 * time.Second
+)
+
 const createPath = "/v1/records"
 
 var idempotencyKey = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,128}$`)
@@ -94,7 +101,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, map[string]bool{"ok": true}) })
 	mux.HandleFunc("GET /readyz", s.ready)
 	mux.Handle("GET /metrics", promhttp.HandlerFor(s.registry, promhttp.HandlerOpts{}))
-	return s.instrument(mux)
+	return s.instrument(jsonRouting(mux))
 }
 
 // AdminHandler is the admin listener's handler.
@@ -104,8 +111,38 @@ func (s *Server) AdminHandler() http.Handler {
 	mux.HandleFunc("GET /admin/inflight", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"inflight": s.inflight.Load(), "writeGateOpen": s.gateOpen.Load()})
 	})
-	return mux
+	return jsonRouting(mux)
 }
+
+// jsonRouting answers unknown paths (404) and wrong methods (405, with the
+// mux's Allow header) in the same JSON error shape as every handler.
+func jsonRouting(mux *http.ServeMux) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h, pattern := mux.Handler(r)
+		if pattern != "" {
+			mux.ServeHTTP(w, r)
+			return
+		}
+		probe := &routeProbe{header: http.Header{}, status: http.StatusNotFound}
+		h.ServeHTTP(probe, r)
+		if probe.status == http.StatusMethodNotAllowed {
+			w.Header().Set("Allow", probe.header.Get("Allow"))
+			writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "this path does not accept "+r.Method)
+			return
+		}
+		writeError(w, http.StatusNotFound, "not_found", "no such endpoint")
+	})
+}
+
+// routeProbe captures what the mux's own 404/405 handler would send.
+type routeProbe struct {
+	header http.Header
+	status int
+}
+
+func (p *routeProbe) Header() http.Header         { return p.header }
+func (p *routeProbe) Write(b []byte) (int, error) { return len(b), nil }
+func (p *routeProbe) WriteHeader(code int)        { p.status = code }
 
 // instrument counts requests and latency per route pattern.
 func (s *Server) instrument(next http.Handler) http.Handler {
@@ -177,7 +214,9 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	hash := requestHash(r.Method, createPath, payload)
-	result, err := s.store.Create(r.Context(), store.CreateRequest{
+	ctx, cancel := context.WithTimeout(r.Context(), createTimeout)
+	defer cancel()
+	result, err := s.store.Create(ctx, store.CreateRequest{
 		Key: key, Hash: hash, Payload: payload,
 		Render: func(rec store.Record) ([]byte, error) {
 			return json.Marshal(receiptBody{
@@ -228,7 +267,9 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "injected_fault", "drill fault")
 		return
 	}
-	rec, err := s.store.Get(r.Context(), id)
+	ctx, cancel := context.WithTimeout(r.Context(), readTimeout)
+	defer cancel()
+	rec, err := s.store.Get(ctx, id)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "no record with this ID")

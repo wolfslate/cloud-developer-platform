@@ -1,0 +1,21 @@
+# A !!binary key (base64 for DATABASE_NAME) would override the visible entry.
+contractVersion: platform.ch/v1
+serviceId: records
+image: registry:5000/ch/records@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+port: 8080
+readinessPath: /readyz
+resources:
+  requests:
+    cpu: 100m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+env:
+  DATABASE_HOST: postgres
+  DATABASE_NAME: records
+  !!binary REFUQUJBU0VfTkFNRQ==: other
+secretRefs:
+  DATABASE_PASSWORD_FILE: secret://records-db-app
+telemetry:
+  metricsPath: /metrics

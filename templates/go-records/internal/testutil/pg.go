@@ -77,14 +77,17 @@ func NewDatabase(t *testing.T) *Database {
 	return &Database{Name: name, Config: opsConfig(t, name)}
 }
 
-// Pool opens a pool on the database, closed when the test ends.
-func (d *Database) Pool(t *testing.T) *pgxpool.Pool {
+// Pool opens a pool on the database, closed when the test ends. Its
+// sessions carry application name app, so a test can find them in
+// pg_stat_activity.
+func (d *Database) Pool(t *testing.T, app string) *pgxpool.Pool {
 	t.Helper()
 	cfg, err := pgxpool.ParseConfig("")
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg.ConnConfig = d.Config.Copy()
+	cfg.ConnConfig.RuntimeParams["application_name"] = app
 	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)

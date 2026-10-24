@@ -2,7 +2,7 @@
 # scripts/check-compose-negctl.sh): removes one service's memory cap (and its
 # swap cap, which Docker refuses without a memory limit).
 # expect-fail: FAIL registry: got '100000000 0 swap=0 
-# expect-fail: FAIL budget: /ch-cdp-negctl-registry-1 has no CPU or memory cap
+# expect-fail: FAIL budget: /ch-cdp-negctl-[0-9]+-registry-1 has no CPU or memory cap
 services:
   registry:
     mem_limit: !reset null

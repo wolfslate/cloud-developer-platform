@@ -121,8 +121,8 @@ func serve() error {
 	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}), poolCollector{pool})
 	srv := api.New(store.New(pool), reg)
 
-	public := &http.Server{Addr: env("LISTEN_ADDR", ":8080"), Handler: srv.Handler(), ReadHeaderTimeout: 5 * time.Second}
-	admin := &http.Server{Addr: env("ADMIN_ADDR", "127.0.0.1:8081"), Handler: srv.AdminHandler(), ReadHeaderTimeout: 5 * time.Second}
+	public := newServer(env("LISTEN_ADDR", ":8080"), srv.Handler())
+	admin := newServer(env("ADMIN_ADDR", "127.0.0.1:8081"), srv.AdminHandler())
 	errs := make(chan error, 2)
 	for _, s := range []*http.Server{public, admin} {
 		go func() {
@@ -144,6 +144,19 @@ func serve() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return errors.Join(public.Shutdown(ctx), admin.Shutdown(ctx))
+}
+
+// newServer bounds every phase of a connection, so a slow or stalled client
+// cannot hold a request open past the handlers' own deadlines.
+func newServer(addr string, h http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           h,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
 }
 
 func env(name, fallback string) string {
