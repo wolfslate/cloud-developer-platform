@@ -140,7 +140,7 @@ while read -r svc profile start cpus mem user puid groups mounts; do
   # OOM at the cap fails; reaching the cap (memory.events max) fails unless
   # waived. memory.events counts since the container started.
   state=$(docker inspect --format '{{.State.Running}} {{.State.OOMKilled}}' "$c") || { fail "$svc: docker inspect failed"; continue; }
-  [ "${state#* }" = false ] || fail "$svc: State.OOMKilled=true (the main process was killed at the memory cap)"
+  [ "${state#* }" = false ] || fail "$svc: State.OOMKilled=true (the kernel OOM-killed a process in the container)"
   events=-
   if [ "${state% *}" = true ]; then
     events=$(docker exec "$c" cat /sys/fs/cgroup/memory.events 2>/dev/null \

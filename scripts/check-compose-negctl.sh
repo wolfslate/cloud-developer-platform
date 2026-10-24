@@ -1,5 +1,6 @@
 #!/usr/bin/env sh
-# Usage: scripts/check-compose-negctl.sh <output dir>
+# Usage: scripts/check-compose-negctl.sh <output dir> [fixture...]
+# With fixture names (as in the pinned list), only those controls run.
 # Proves scripts/check-compose.sh can fail: runs it once per fixture in
 # tests/fixtures/compose/negative-*.yaml, in a separate compose project, and
 # asserts it exits 1, that each of the fixture's "# expect-fail:" patterns
@@ -33,7 +34,15 @@ fixtures="build-key cap-add extra-bind group-add labels memory-events-unreadable
 failed=0
 present=$(ls tests/fixtures/compose/ | sed -n 's/^negative-\(.*\)\.yaml$/\1/p' | sort | paste -sd' ' -)
 [ "$present" = "$fixtures" ] || { echo "negctl: fixtures on disk '$present' differ from the pinned list '$fixtures'" >&2; failed=1; }
-for name in $fixtures; do
+selected=$fixtures
+if [ $# -gt 1 ]; then
+  shift
+  selected=$*
+  for name in $selected; do
+    case " $fixtures " in *" $name "*) ;; *) echo "negctl: $name is not in the pinned list" >&2; exit 1 ;; esac
+  done
+fi
+for name in $selected; do
   f=tests/fixtures/compose/negative-$name.yaml
   [ -f "$f" ] || { echo "negctl: missing fixture $f" >&2; failed=1; continue; }
   base=$(basename "$f" .yaml)
