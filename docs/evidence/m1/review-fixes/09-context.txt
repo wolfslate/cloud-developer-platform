@@ -1,0 +1,7 @@
+commit: 7e46e0eb7d67fb1f2249f12b999f81130d4acd60
+git status --porcelain lines: 0
+diff from a1b23e7:
+ scripts/check-compose-negctl.sh          | 13 +++++++++++--
+ scripts/check-compose.sh                 |  2 +-
+ tests/fixtures/compose/negative-oom.yaml |  6 ++++--
+ 3 files changed, 16 insertions(+), 5 deletions(-)
