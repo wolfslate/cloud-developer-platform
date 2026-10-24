@@ -9,6 +9,8 @@ FROM golang:1.27.2-trixie@sha256:e58d6f83b3416618d8bcac2b3dde1b7f7e3c4a77d25e886
 FROM prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e AS prometheus-base
 # registry:3.1.2 (CNCF Distribution)
 FROM registry:3.1.2@sha256:ddf754342cfc8acc51a56d5d0ab6af06826461864460636d8bd5c546dab2a7b8 AS registry-base
+# debian:trixie-slim (the node's base: a shell and cat for check-compose)
+FROM debian:trixie-slim@sha256:a29215f6a35e51e22adffa17f89e9d2ef06214e64a2bad10d765c46aea49f11f AS node-base
 # postgres:17.11-trixie
 FROM postgres:17.11-trixie@sha256:2d2b8998d31037bf721cfdf764d76ba74171b4fab3431b7f72c27c56ddbdf9e3 AS postgres-base
 
@@ -17,6 +19,7 @@ FROM go AS secretsinit-build
 WORKDIR /src
 COPY go.* ./
 COPY cmd/secretsinit ./cmd/secretsinit
+COPY internal/scram ./internal/scram
 RUN CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -o /out/secretsinit ./cmd/secretsinit
 
 FROM go AS dev
@@ -104,6 +107,26 @@ ARG GID=1000
 USER root
 RUN chown "${UID}:${GID}" /prometheus
 USER ${UID}:${GID}
+
+# The local node: one static Go binary. It runs release binaries (static, by
+# KTD1) from its state volume as its own user.
+FROM go AS node-build
+WORKDIR /src
+COPY go.* ./
+RUN --mount=type=cache,target=/root/go/pkg/mod GOTOOLCHAIN=local go mod download
+COPY cmd/node ./cmd/node
+COPY internal ./internal
+RUN --mount=type=cache,target=/root/go/pkg/mod CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -o /out/node ./cmd/node
+
+FROM node-base AS node
+ARG UID=1000
+ARG GID=1000
+COPY --from=node-build /out/node /usr/local/bin/node
+RUN mkdir -p /var/lib/node /secrets/bootstrap /secrets/node /secrets/ops \
+    && chown -R "${UID}:${GID}" /var/lib/node /secrets \
+    && chmod 0750 /var/lib/node /secrets/bootstrap /secrets/node /secrets/ops
+USER ${UID}:${GID}
+ENTRYPOINT ["/usr/local/bin/node"]
 
 # Only `dev` gets the repo bind mount, so the init script is baked in.
 FROM postgres-base AS postgres

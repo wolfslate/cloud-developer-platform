@@ -1,0 +1,13 @@
+# Every value comes from the service manifest through
+# internal/contracts.HelmValues; these placeholders only document the shape
+# and fail values.schema.json on purpose if rendered as they are.
+serviceId: ""
+image: ""
+port: 8080
+readinessPath: /readyz
+metricsPath: /metrics
+resources:
+  requests: {cpu: "", memory: ""}
+  limits: {cpu: "", memory: ""}
+env: {}
+secretRefs: {}

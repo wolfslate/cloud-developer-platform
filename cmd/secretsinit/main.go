@@ -13,22 +13,17 @@
 package main
 
 import (
-	"crypto/hmac"
-	"crypto/pbkdf2"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strconv"
-	"strings"
 	"syscall"
-)
 
-const scramIterations = 4096
+	"ch.local/cloud-developer-platform/internal/scram"
+)
 
 // clusterDir is PostgreSQL's data directory inside the pg-data volume
 // (PGDATA in compose.yaml). It exists once the cluster has been initialised.
@@ -86,7 +81,7 @@ func initSecrets(root, pgVolume string) error {
 		if err != nil {
 			return "", err
 		}
-		return scramVerifier(string(pw))
+		return scram.Verifier(string(pw))
 	})
 }
 
@@ -118,7 +113,7 @@ func checkConsistent(root, pgVolume string) error {
 	if !havePassword {
 		return fmt.Errorf("bootstrap/platform-ops.scram exists but ops/platform-ops is missing; a new password would not match the verifier; %s", resetHint)
 	}
-	ok, err := verifyScram(string(verifier), string(password))
+	ok, err := scram.Verify(string(verifier), string(password))
 	if err != nil {
 		return fmt.Errorf("bootstrap/platform-ops.scram: %w", err)
 	}
@@ -221,60 +216,4 @@ func randomValue() (string, error) {
 		return "", err
 	}
 	return base64.RawURLEncoding.EncodeToString(b), nil
-}
-
-// scramVerifier returns the SCRAM-SHA-256 verifier PostgreSQL stores for a
-// password (RFC 5802, RFC 7677). The values are base64url, so SASLprep leaves
-// them unchanged.
-func scramVerifier(password string) (string, error) {
-	salt := make([]byte, 16)
-	if _, err := rand.Read(salt); err != nil {
-		return "", err
-	}
-	storedKey, serverKey, err := scramKeys(password, salt, scramIterations)
-	if err != nil {
-		return "", err
-	}
-	b64 := base64.StdEncoding.EncodeToString
-	return fmt.Sprintf("SCRAM-SHA-256$%d:%s$%s:%s", scramIterations, b64(salt), b64(storedKey), b64(serverKey)), nil
-}
-
-// verifyScram reports whether verifier was made from password.
-func verifyScram(verifier, password string) (bool, error) {
-	rest, ok := strings.CutPrefix(verifier, "SCRAM-SHA-256$")
-	params, keys, ok2 := strings.Cut(rest, "$")
-	iterText, saltText, ok3 := strings.Cut(params, ":")
-	storedText, serverText, ok4 := strings.Cut(keys, ":")
-	if !ok || !ok2 || !ok3 || !ok4 {
-		return false, errors.New("not a SCRAM-SHA-256 verifier")
-	}
-	iter, err := strconv.Atoi(iterText)
-	if err != nil || iter < 1 {
-		return false, fmt.Errorf("bad iteration count %q", iterText)
-	}
-	salt, err := base64.StdEncoding.DecodeString(saltText)
-	if err != nil {
-		return false, fmt.Errorf("bad salt: %w", err)
-	}
-	storedKey, serverKey, err := scramKeys(password, salt, iter)
-	if err != nil {
-		return false, err
-	}
-	b64 := base64.StdEncoding.EncodeToString
-	return hmac.Equal([]byte(b64(storedKey)), []byte(storedText)) && hmac.Equal([]byte(b64(serverKey)), []byte(serverText)), nil
-}
-
-func scramKeys(password string, salt []byte, iter int) (storedKey, serverKey []byte, err error) {
-	salted, err := pbkdf2.Key(sha256.New, password, salt, iter, sha256.Size)
-	if err != nil {
-		return nil, nil, err
-	}
-	stored := sha256.Sum256(hmacSHA256(salted, "Client Key"))
-	return stored[:], hmacSHA256(salted, "Server Key"), nil
-}
-
-func hmacSHA256(key []byte, msg string) []byte {
-	h := hmac.New(sha256.New, key)
-	h.Write([]byte(msg))
-	return h.Sum(nil)
 }

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: records-service
+description: Deployment contract for a platform.ch/v1 service. Rendered and schema-checked on every local deploy; not installed on a cluster in this release (CH/BLOCKERS.md B1).
+type: application
+version: 0.1.0
+appVersion: "1"

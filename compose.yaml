@@ -88,6 +88,43 @@ services:
       timeout: 3s
       retries: 12
 
+  # The local node (plan KTD1): runs service releases as its own child
+  # processes, gates traffic on readiness, serves the admin API on 7070 and
+  # one proxy port per service. No host ports; reached on the compose
+  # network only.
+  node:
+    build:
+      context: .
+      target: node
+      args: *build-args
+      labels: *labels
+    image: ${COMPOSE_PROJECT_NAME:-ch-cloud-developer-platform}-node:local
+    user: "${UID:-1000}:${GID:-1000}"
+    cpus: "0.5"
+    mem_limit: 640m
+    memswap_limit: 640m
+    labels: *labels
+    environment:
+      NODE_SERVICES: records=8080,records-restore=8081
+      PGHOST: postgres
+    volumes:
+      - node-state:/var/lib/node
+      - bootstrap-secrets:/secrets/bootstrap:ro
+      - node-secrets:/secrets/node
+      - ops-secrets:/secrets/ops:ro
+    depends_on:
+      secrets-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      registry:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/node", "healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
   # Runs as the image's own postgres user (uid 999). It joins the host GID so
   # it can read the 0640 password file secrets-init wrote.
   postgres:
@@ -181,6 +218,8 @@ volumes:
   registry-data:
     labels: *labels
   pg-data:
+    labels: *labels
+  node-state:
     labels: *labels
   prometheus-data:
     labels: *labels

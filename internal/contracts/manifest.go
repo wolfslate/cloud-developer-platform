@@ -168,6 +168,15 @@ func Validate(ctx context.Context, data []byte, r Resolver) (*Manifest, Problems
 	return m, nil
 }
 
+// Check parses a manifest and applies every check that needs no outside
+// call (schema and policy). The local node uses it to re-validate a deploy:
+// whether the image and secrets exist is part of the deploy itself there,
+// where a missing one becomes a recorded failed release.
+func Check(data []byte) (*Manifest, Problems) {
+	m, _, problems := parse(data)
+	return m, problems
+}
+
 // parse decodes and checks everything that needs no outside call. lines maps
 // field paths to their line numbers.
 func parse(data []byte) (*Manifest, map[string]int, Problems) {
@@ -458,6 +467,12 @@ func (r ResourceList) get(name string) Quantity {
 	}
 	return r.Memory
 }
+
+// MilliCPU returns a CPU quantity in millicores.
+func (q Quantity) MilliCPU() (int64, bool) { return parseCPU(q) }
+
+// Bytes returns a memory quantity in bytes.
+func (q Quantity) Bytes() (int64, bool) { return parseMemory(q) }
 
 func parseCPU(q Quantity) (int64, bool) {
 	if m := cpuMilli.FindStringSubmatch(string(q)); m != nil {

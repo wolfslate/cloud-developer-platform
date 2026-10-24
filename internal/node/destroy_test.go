@@ -1,0 +1,102 @@
+package node
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+)
+
+func destroyOp(t *testing.T, e *Engine) *Operation {
+	t.Helper()
+	return run(t, e, func() (*Operation, error) { return e.Destroy("records", "") })
+}
+
+func TestDestroyRemovesEverythingOnceAndRerunIsANoOp(t *testing.T) {
+	e, rt, store := newTestEngine(t)
+	deploy(t, e, manifest(goodDigest, "info"))
+	deploy(t, e, manifest(good2Digest, "info"))
+	rt.calls = nil
+	op := destroyOp(t, e)
+	if op.State != OpSucceeded {
+		t.Fatalf("destroy: %+v", op)
+	}
+	if svc, _ := store.Load("records"); svc != nil {
+		t.Fatalf("state survives destroy: %s", phases(svc))
+	}
+	inv, err := e.LoadInventory("records")
+	if err != nil || inv == nil {
+		t.Fatalf("inventory %v %v", inv, err)
+	}
+	seen := map[string]bool{}
+	var got []string
+	for _, s := range inv.Steps {
+		key := s.Kind + " " + s.Name
+		if seen[key] || s.State != StepDone {
+			t.Fatalf("inventory entry %+v (seen before: %v)", s, seen[key])
+		}
+		seen[key] = true
+		got = append(got, key)
+	}
+	want := "process records/a,process records/b,rootfs records/r1,rootfs records/r2," +
+		"registry-manifest registry:5000/ch/records@" + goodDigest + ",registry-manifest registry:5000/ch/records@" + good2Digest + ",database records"
+	if strings.Join(got, ",") != want {
+		t.Fatalf("inventory %v\nwant %s", got, want)
+	}
+	rt.calls = nil
+	if op := destroyOp(t, e); op.State != OpSucceeded || len(rt.calls) != 0 {
+		t.Fatalf("rerun of a completed destroy: %+v, calls %v", op, rt.calls)
+	}
+}
+
+// Covers AE6: an interrupted destroy completes on rerun, repeating no step
+// that finished, and the inventory lists every object once.
+func TestInterruptedDestroyCompletesOnRerun(t *testing.T) {
+	e, rt, store := newTestEngine(t)
+	deploy(t, e, manifest(goodDigest, "info"))
+	rt.failOnce["rootfs records/r1"] = true
+	rt.calls = nil
+	op := destroyOp(t, e)
+	svc, _ := store.Load("records")
+	if op.State != OpFailed || op.ErrorCode != ReasonDestroyIncomplete || svc == nil || svc.Destroy == nil {
+		t.Fatalf("interrupted destroy: %+v; state %+v", op, svc)
+	}
+	var states []string
+	for _, s := range svc.Destroy.Steps {
+		states = append(states, s.Kind+":"+s.State)
+	}
+	if !strings.Contains(strings.Join(states, " "), "rootfs:"+StepFailed) {
+		t.Fatalf("step states %v", states)
+	}
+	if op := deploy(t, e, manifest(goodDigest, "info")); op.ErrorCode != ReasonServiceDestroying {
+		t.Fatalf("deploy during a destroy: %+v", op)
+	}
+
+	rt2 := newFakeRuntime()
+	e2 := NewEngine(store, rt2, time.Second)
+	if err := e2.Reconcile(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	e2.Wait()
+	if len(rt2.calls) != 0 {
+		t.Fatalf("reconcile relaunched a service being destroyed: %v", rt2.calls)
+	}
+	op = destroyOp(t, e2)
+	if op.State != OpSucceeded {
+		t.Fatalf("rerun: %+v", op)
+	}
+	for _, c := range rt2.calls {
+		if strings.HasPrefix(c, "destroy process") {
+			t.Fatalf("rerun repeated a finished step: %v", rt2.calls)
+		}
+	}
+	inv, _ := e2.LoadInventory("records")
+	if inv == nil || len(inv.Steps) != 5 {
+		t.Fatalf("inventory %+v", inv)
+	}
+	for _, s := range inv.Steps {
+		if s.State != StepDone {
+			t.Fatalf("inventory step %+v", s)
+		}
+	}
+}
