@@ -292,8 +292,8 @@ func (e *Engine) Rollback(service, runID string) (*Operation, error) {
 		}
 		versions, verr := e.rt.SecretVersions(ctx, secretNames(target.Manifest))
 		rel := e.newRelease(svc, "rollback", target.ReleaseID)
-		rel.Manifest, rel.ManifestHash, rel.ImageDigest = target.Manifest, target.ManifestHash, target.ImageDigest
-		rel.RenderedHash, rel.ConfigRevision, rel.SecretVersions = target.RenderedHash, target.ConfigRevision, versions
+		rel.copyContent(target)
+		rel.SecretVersions = versions
 		e.setRelease(op, rel.ReleaseID)
 		svc.Op = e.snapshot(op)
 		if err := e.store.Save(svc); err != nil {
@@ -350,8 +350,8 @@ func (e *Engine) Rotate(service, secret, runID string) (*Operation, error) {
 		}
 		versions[secret]++
 		rel := e.newRelease(svc, "rotation", cur.ReleaseID)
-		rel.Manifest, rel.ManifestHash, rel.ImageDigest = cur.Manifest, cur.ManifestHash, cur.ImageDigest
-		rel.RenderedHash, rel.ConfigRevision, rel.SecretVersions, rel.DBUser = cur.RenderedHash, cur.ConfigRevision, versions, member
+		rel.copyContent(cur)
+		rel.SecretVersions, rel.DBUser = versions, member
 		e.setRelease(op, rel.ReleaseID)
 		svc.Op = e.snapshot(op)
 		if err := e.store.Save(svc); err != nil {

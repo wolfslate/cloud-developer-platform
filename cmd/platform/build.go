@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -23,8 +22,7 @@ var imageLine = regexp.MustCompile(`(?m)^image: .*$`)
 // (ID17). --variant drillbad builds the incident drill's bad revision into
 // its own repository and writes service.drillbad.yaml instead.
 func (a app) build(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("build", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	fs := flags("build", stderr)
 	variant := fs.String("variant", "", "drillbad for the incident drill's bad revision")
 	pos, err := parseArgs(fs, args)
 	if err != nil || len(pos) != 1 || !serviceIDPattern.MatchString(pos[0]) || (*variant != "" && *variant != "drillbad") {

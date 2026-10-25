@@ -39,6 +39,13 @@ func (r *Release) setPhase(phase, at string) {
 	r.Timestamps[phase] = at
 }
 
+// copyContent gives r the content of src: what runs and with which
+// configuration (rollback and rotation reuse it).
+func (r *Release) copyContent(src *Release) {
+	r.Manifest, r.ManifestHash, r.ImageDigest = src.Manifest, src.ManifestHash, src.ImageDigest
+	r.RenderedHash, r.ConfigRevision = src.RenderedHash, src.ConfigRevision
+}
+
 func (r *Release) reachedServing() bool { return r.Timestamps[contracts.PhaseServing] != "" }
 
 // content identifies what a release runs (KTD4): digest and configuration.
@@ -221,8 +228,6 @@ func syncDir(dir string) error {
 	defer d.Close()
 	return d.Sync()
 }
-
-var errNotExist = fs.ErrNotExist
 
 func writeJSONFile(path string, v any) error {
 	b, err := json.MarshalIndent(v, "", "  ")

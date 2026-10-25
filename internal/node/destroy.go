@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"path/filepath"
 	"sort"
@@ -132,7 +133,7 @@ func planDestroy(svc *Service) []*DestroyStep {
 func (e *Engine) LoadInventory(service string) (*Inventory, error) {
 	var inv Inventory
 	err := readJSONFile(filepath.Join(e.store.dir, "inventory", service+".json"), &inv)
-	if errors.Is(err, errNotExist) {
+	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
 	return &inv, err

@@ -3,7 +3,6 @@ package main
 import (
 	"bufio"
 	"encoding/json"
-	"flag"
 	"fmt"
 	"io"
 	"net/http"
@@ -46,8 +45,7 @@ type hostObject struct {
 // away), or merges a saved node view with the host's listings taken before
 // and after `docker compose down -v` (--merge), offline.
 func (a app) inventory(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("inventory", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	fs := flags("inventory", stderr)
 	save := fs.String("save", "", "write the node's inventory to this file")
 	merge := fs.Bool("merge", false, "merge saved listings instead of asking the node")
 	nodeFile := fs.String("node", "", "saved node inventory (with --merge)")
