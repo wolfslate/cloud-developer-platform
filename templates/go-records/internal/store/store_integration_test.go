@@ -471,3 +471,34 @@ func TestReadinessAgainstARealDatabase(t *testing.T) {
 	}
 	t.Log("readiness: unmigrated -> schema mismatch; migrated -> ready; nothing listening -> unavailable")
 }
+
+// A write that waits for a receipt holder past its deadline answers 503
+// write_timeout, not database_unavailable, and stores nothing of its own;
+// the retry after the holder commits replays the holder's receipt.
+func TestLockWaitPastTheDeadlineIsWriteTimeout(t *testing.T) {
+	e := newEnv(t)
+	key, body := "held-too-long", `{"n": 8}`
+	ctx, tx, heldID, heldResp := e.holdReceipt(key, body)
+	start := time.Now()
+	got := post(e.url, key, body)
+	took := time.Since(start)
+	var errBody struct {
+		Error string `json:"error"`
+	}
+	_ = json.Unmarshal(got.body, &errBody)
+	if got.status != http.StatusServiceUnavailable || errBody.Error != "write_timeout" || took < 4*time.Second {
+		_ = tx.Rollback(ctx)
+		t.Fatalf("key %s: %v after %v, want 503 write_timeout after the 5 s deadline", key, got, took)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if c := e.counts(); c != (counts{1, 1, 0}) {
+		t.Fatalf("the timed-out write left rows: %+v", c)
+	}
+	retry := post(e.url, key, body)
+	if retry.status != http.StatusCreated || retry.replay != "true" || !bytes.Equal(retry.body, heldResp) {
+		t.Fatalf("retry after the holder committed: %v (holder record %d)", retry, heldID)
+	}
+	t.Logf("key %s: waited %v on the holder -> %v; after the holder committed the retry replayed its receipt; records=1 receipts=1 orphans=0", key, took.Round(time.Millisecond), got)
+}

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"sort"
+	"strings"
 )
 
 // Destroy step states.
@@ -123,10 +124,25 @@ func planDestroy(svc *Service) []*DestroyStep {
 	}
 	sort.Strings(images)
 	for _, img := range images {
-		steps = append(steps, &DestroyStep{Kind: "registry-manifest", Name: img, State: StepPending})
+		step := &DestroyStep{Kind: "registry-manifest", Name: img, State: StepPending}
+		if !ownRepository(svc.ID, img) {
+			// Only the service's own repositories are provably its images;
+			// anything else (a deploy that named the shared base image) stays.
+			step.State, step.Detail = StepKept, "the image is not in the service's repository; left in place"
+		}
+		steps = append(steps, step)
 	}
 	steps = append(steps, &DestroyStep{Kind: "database", Name: svc.ID, State: StepPending})
 	return steps
+}
+
+// ownRepository reports whether image is in ch/<service> or
+// ch/<service>-drillbad, the repositories platform build pushes the
+// service's images to.
+func ownRepository(service, image string) bool {
+	repo, _, _ := strings.Cut(image, "@")
+	path := repo[strings.Index(repo, "/")+1:]
+	return path == "ch/"+service || path == "ch/"+service+"-drillbad"
 }
 
 // LoadInventory returns the inventory of a completed destroy, or nil.

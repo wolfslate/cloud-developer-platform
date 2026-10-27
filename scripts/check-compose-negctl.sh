@@ -30,7 +30,7 @@ fi
 mkdir -p runs/negctl-bind
 # The control set is pinned by name: a fixture that is deleted, renamed or
 # added without being listed here fails the run.
-fixtures="build-key cap-add extra-bind group-add labels memory-events-unreadable no-mem-limit oom over-budget ports-all-interfaces swap-uncapped sysctls unlisted-service user volume-bind-opts"
+fixtures="build-key cap-add extra-bind group-add labels memory-events-unreadable no-mem-limit oom over-budget ports-all-interfaces swap-uncapped sysctls unlisted-service user volume-bind-opts waiver-anon-bound"
 failed=0
 present=$(ls tests/fixtures/compose/ | sed -n 's/^negative-\(.*\)\.yaml$/\1/p' | sort | paste -sd' ' -)
 [ "$present" = "$fixtures" ] || { echo "negctl: fixtures on disk '$present' differ from the pinned list '$fixtures'" >&2; failed=1; }
@@ -85,7 +85,7 @@ images=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep "^$neg-" || tr
 echo "negctl: project $neg"
 [ -z "$images" ] || docker rmi $images > /dev/null
 left="containers=$(docker ps -aq --filter "label=com.docker.compose.project=$neg" | wc -l)"
-left="$left volumes=$(docker volume ls -q --filter "label=com.docker.compose.project=$neg" | wc -l | tr -d ' ')$(docker volume inspect "$neg-backups" >/dev/null 2>&1 && echo "+backups")"
+left="$left volumes=$(docker volume ls -q --filter "label=com.docker.compose.project=$neg" | wc -l | tr -d ' ')$(docker volume inspect "$neg-backups" >/dev/null 2>&1 && echo "+backups" || true)"
 left="$left networks=$(docker network ls -q --filter "label=com.docker.compose.project=$neg" | wc -l)"
 left="$left images=$(docker images --format '{{.Repository}}' | grep -c "^$neg-" || true)"
 echo "negctl: left after cleanup: $left"

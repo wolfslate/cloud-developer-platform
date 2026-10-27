@@ -42,7 +42,7 @@ The manifest is read as a YAML node tree and compared with the Go types before i
 - every key must be a field (`unknown_field`) and appear once (`duplicate_key`); required fields must be present (`missing_field`);
 - scalars must have the YAML type the field needs (`invalid_type`): strings must be strings (`port: "8080"` and `DEBUG: true` both fail), and integers must be plain decimal digits, so YAML 1.1 forms such as `017620` (octal) or `0x1F90` cannot turn into 8080 silently.
 
-Messages name the field path and the rule and never repeat a value, since a wrongly placed value may be a credential; the YAML parser's and the resolvers' own error text is never shown (it can quote values). `TestNoProblemEchoesAValue` plants a canary in every field. Printed problems escape every control, format and separator character in the path, message and hint, so a hostile key cannot move the cursor or forge an output line. Go RE2 is the authority for every pattern; the JSON Schema copies them.
+Messages name the field path and the rule and never repeat a value, since a wrongly placed value may be a credential; the YAML parser's and the resolvers' own error text is never shown (it can quote values). `TestNoProblemEchoesAValue` plants a canary in every field. A key's own text is part of a problem's path (an unknown field `replicas` is reported at `replicas`), since the path is how the field is found; it is the one manifest-derived text that appears. Printed problems escape every control, format and separator character in the path, message and hint, so a hostile key cannot move the cursor or forge an output line. Go RE2 is the authority for every pattern; the JSON Schema copies them.
 
 ### Codes
 

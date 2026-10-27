@@ -100,3 +100,34 @@ func TestInterruptedDestroyCompletesOnRerun(t *testing.T) {
 		}
 	}
 }
+
+// A release can reference an image outside the service's own repositories
+// (a failed deploy of the shared base image). Destroy keeps it: the node can
+// prove only ch/<service> and ch/<service>-drillbad belong to the service.
+func TestDestroyKeepsImagesOutsideTheServiceRepositories(t *testing.T) {
+	e, rt, _ := newTestEngine(t)
+	deploy(t, e, manifest(goodDigest, "info"))
+	foreign := manifest(badDigest, "info")
+	foreign.Image = "registry:5000/ch/base@" + badDigest
+	rt.badImages[badDigest] = true
+	deploy(t, e, foreign)
+	rt.calls = nil
+	if op := destroyOp(t, e); op.State != OpSucceeded {
+		t.Fatalf("destroy: %+v", op)
+	}
+	for _, c := range rt.calls {
+		if strings.Contains(c, "ch/base@") {
+			t.Fatalf("destroy touched the shared base image: %v", rt.calls)
+		}
+	}
+	inv, _ := e.LoadInventory("records")
+	found := false
+	for _, s := range inv.Steps {
+		if s.Kind == "registry-manifest" && strings.Contains(s.Name, "ch/base@") {
+			found = s.State == StepKept && strings.Contains(s.Detail, "not in the service's repository")
+		}
+	}
+	if !found {
+		t.Fatalf("the base image is not listed as retained: %+v", inv.Steps)
+	}
+}

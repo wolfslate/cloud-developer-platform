@@ -323,6 +323,14 @@ func (s *Secrets) EnsureDatabase(ctx context.Context, service string) error {
 		if _, err := conn.Exec(ctx, "GRANT "+id(group)+" TO "+id(m)); err != nil {
 			return err
 		}
+		// Bound what one application session can wait for or run
+		// (CLAUDE.md, PostgreSQL privilege hygiene): a lock wait gives up
+		// before the service's own 5 s write deadline.
+		for _, set := range []string{"lock_timeout = '4s'", "statement_timeout = '10s'"} {
+			if _, err := conn.Exec(ctx, "ALTER ROLE "+id(m)+" SET "+set); err != nil {
+				return err
+			}
+		}
 	}
 	ok, err := exists(`SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)`, db)
 	if err != nil {

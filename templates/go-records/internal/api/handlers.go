@@ -229,6 +229,12 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, store.ErrConflict):
 		writeError(w, http.StatusConflict, "idempotency_conflict", "this Idempotency-Key was used with a different request")
 		return
+	case errors.Is(err, store.ErrTimeout):
+		// Typically another request with the same key still holds it; the
+		// client should retry, and will get that request's receipt.
+		w.Header().Set("Retry-After", "1")
+		writeError(w, http.StatusServiceUnavailable, "write_timeout", "the write did not finish in time; retry with the same Idempotency-Key")
+		return
 	case err != nil:
 		storeError(w, r, err)
 		return

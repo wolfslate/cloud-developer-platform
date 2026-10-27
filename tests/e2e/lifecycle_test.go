@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -16,6 +17,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -164,6 +167,7 @@ func TestFailedDeploysKeepServing(t *testing.T) {
 		}
 	}
 	good := state(t, runID).Service.Serving
+	checkDatabaseHygiene(t)
 	req, _ := http.NewRequest(http.MethodPost, proxyURL+"/v1/records", strings.NewReader(`{"probe":true}`))
 	req.Header.Set("Idempotency-Key", runID)
 	resp, err := http.DefaultClient.Do(req)
@@ -249,4 +253,49 @@ func TestFailedDeploysKeepServing(t *testing.T) {
 	if code, out := platform(t, runID, "destroy", service); code != 0 {
 		t.Fatalf("destroy: %s", out)
 	}
+}
+
+// checkDatabaseHygiene asserts the node's role setup on the live database
+// (CLAUDE.md, PostgreSQL privilege hygiene): nobody but the owner may create
+// temporary objects, and the application's login roles carry lock and
+// statement timeouts. It connects as platform_ops, the only role dev has.
+func checkDatabaseHygiene(t *testing.T) {
+	t.Helper()
+	pw, err := os.ReadFile("/secrets/ops/platform-ops")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := pgx.ParseConfig("host=postgres user=platform_ops dbname=records sslmode=disable connect_timeout=5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Password = strings.TrimSpace(string(pw))
+	ctx := context.Background()
+	conn, err := pgx.ConnectConfig(ctx, cfg)
+	if err != nil {
+		t.Fatalf("platform_ops cannot connect to the service database: %v", err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	var appTemp, opsTemp, publicTemp bool
+	if err := conn.QueryRow(ctx, `SELECT has_database_privilege('records_app_a', 'records', 'TEMPORARY'),
+		has_database_privilege('platform_ops', 'records', 'TEMPORARY'),
+		EXISTS (SELECT 1 FROM pg_database d, aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) a
+		        WHERE d.datname = 'records' AND a.grantee = 0 AND a.privilege_type = 'TEMPORARY')`).Scan(&appTemp, &opsTemp, &publicTemp); err != nil {
+		t.Fatal(err)
+	}
+	if appTemp || opsTemp || publicTemp {
+		t.Errorf("TEMPORARY on database records: records_app_a=%v platform_ops=%v PUBLIC=%v, want all false", appTemp, opsTemp, publicTemp)
+	}
+	for _, role := range []string{"records_app_a", "records_app_b"} {
+		var config []string
+		if err := conn.QueryRow(ctx, `SELECT coalesce(rolconfig, '{}') FROM pg_roles WHERE rolname = $1`, role).Scan(&config); err != nil {
+			t.Fatal(err)
+		}
+		got := strings.Join(config, ",")
+		if !strings.Contains(got, "lock_timeout=4s") || !strings.Contains(got, "statement_timeout=10s") {
+			t.Errorf("%s settings %q, want lock_timeout=4s and statement_timeout=10s", role, got)
+		}
+		t.Logf("%s settings: %s", role, got)
+	}
+	t.Logf("TEMPORARY on database records: records_app_a=%v platform_ops=%v PUBLIC=%v", appTemp, opsTemp, publicTemp)
 }

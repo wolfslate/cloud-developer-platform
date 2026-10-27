@@ -1,0 +1,9 @@
+# Negative control for scripts/check-compose.sh (run by
+# scripts/check-compose-negctl.sh): Grafana keeps its cap and image, so its
+# waiver applies, but its health check starts (once) a process holding about
+# 110 MB of anonymous memory, which takes anon past 80% of the cap.
+# expect-fail: FAIL grafana: memory.stat anon=[0-9]+ is (8[1-9]|9[0-9])% of its cap, over the waiver's 80% bound
+services:
+  grafana:
+    healthcheck:
+      test: ["CMD-SHELL", "[ -f /tmp/anon-held ] || { touch /tmp/anon-held; awk 'BEGIN { s = sprintf(\"%115343360s\", \"\"); system(\"sleep 3600\") }' >/dev/null 2>&1 & }; sleep 2; wget -q -O /dev/null http://127.0.0.1:3000/api/health"]

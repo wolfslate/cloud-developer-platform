@@ -48,9 +48,13 @@ grafana - up 200000000 402653184 472 472 null volume:grafana-data:/var/lib/grafa
 
 # A running container whose memory.events counts `max` (it reached its cap
 # and was reclaimed) fails unless it has a waiver here, one per line:
-#   service|reason|retire when
+#   service|cap bytes|image|measured anonymous memory|reason|retire when
+# A waiver holds only for the cap and image it was measured at (it lapses
+# when either changes), and only while memory.stat `anon` stays at or below
+# 80% of the cap, which check-compose reads for every waived service.
 # OOM (memory.events oom, oom_kill, State.OOMKilled) is never waived.
-max_waivers="grafana|at startup its anonymous memory is about 245 MiB of its 384 MiB cap and page cache (mostly inactive) fills the rest, which the kernel reclaims at the cap with oom=0 (measured 2026-10-12)|retire when a fresh Grafana start shows memory.events max=0, or when Grafana's cap or image changes"
+max_waivers="grafana|402653184|grafana/grafana:13.2.3@sha256:b28bae15e219c998fb0e0424ed724930cc61b1f61fb404d47c862f9a23f9e572|anon 187-231 MiB (49-60% of the cap) over 5 minutes after a fresh start on 2026-10-12, while max rose to 17131 within the first minute|page cache fills the rest of the cap and the kernel reclaims it (oom=0)|retire when a fresh start keeps memory.events max at 0 over an hour"
+anon_bound_pct=80
 
 for s in $(docker compose --profile '*' config --services); do
   echo "$expected" | grep -q "^$s " || fail "service $s has no row in check-compose.sh"
@@ -109,7 +113,7 @@ container_of() {
     --filter "label=com.docker.compose.oneoff=False"
 }
 
-inspect_format='{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}} swap={{.HostConfig.MemorySwap}} {{.Config.User}} group_add={{json .HostConfig.GroupAdd}} {{index .Config.Labels "jobs.team"}} {{index .Config.Labels "jobs.repo"}} privileged={{.HostConfig.Privileged}} cap_add={{json .HostConfig.CapAdd}} devices={{json .HostConfig.Devices}} sysctls={{json (index .HostConfig "Sysctls")}} pid={{.HostConfig.PidMode}} ipc={{.HostConfig.IpcMode}} security_opt={{json .HostConfig.SecurityOpt}} userns={{.HostConfig.UsernsMode}} network={{.HostConfig.NetworkMode}} networks={{len .NetworkSettings.Networks}} ports={{len .HostConfig.PortBindings}}'
+inspect_format='{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}} swap={{.HostConfig.MemorySwap}} {{.Config.User}} group_add={{json .HostConfig.GroupAdd}} {{index .Config.Labels "jobs.team"}} {{index .Config.Labels "jobs.repo"}} privileged={{.HostConfig.Privileged}} cap_add={{json .HostConfig.CapAdd}} devices={{json .HostConfig.Devices}} sysctls={{json (index .HostConfig "Sysctls")}} pid={{.HostConfig.PidMode}} ipc={{.HostConfig.IpcMode}} security_opt={{json .HostConfig.SecurityOpt}} userns={{.HostConfig.UsernsMode}} network={{.HostConfig.NetworkMode}} networks={{len .NetworkSettings.Networks}} ports={{len .HostConfig.PortBindings}} restarts={{.RestartCount}}'
 mount_format='{{range .Mounts}}{{.Type}}:{{if eq .Type "volume"}}{{.Name}}{{else}}{{.Source}}{{end}}:{{.Destination}}:{{if .RW}}rw{{else}}ro{{end}}{{"\n"}}{{end}}'
 
 # A here-document keeps the loop in this shell, so fail() can set $failed.
@@ -124,7 +128,7 @@ while read -r svc profile start cpus mem user puid groups mounts; do
   got=$(docker inspect --format "$inspect_format" "$c") || { fail "$svc: docker inspect failed"; continue; }
   inspected=$((inspected + 1))
   # Swap capped at the memory limit: MemorySwap counts memory plus swap.
-  want="$cpus $mem swap=$mem $user group_add=$groups ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=${project}_default networks=1 ports=0"
+  want="$cpus $mem swap=$mem $user group_add=$groups ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=${project}_default networks=1 ports=0 restarts=0"
   [ "$got" = "$want" ] || fail "$svc: got '$got', want '$want'"
 
   # Volume names lose the project prefix and the repo path becomes "repo";
@@ -139,7 +143,8 @@ while read -r svc profile start cpus mem user puid groups mounts; do
     [ "$uids" = "$puid" ] || fail "$svc: processes run as uid '$uids', want '$puid'"
   fi
   # OOM at the cap fails; reaching the cap (memory.events max) fails unless
-  # waived. memory.events counts since the container started.
+  # waived. memory.events counts since the container's cgroup was created,
+  # so restarts=0 (above) is what makes "no events" cover the whole run.
   state=$(docker inspect --format '{{.State.Running}} {{.State.OOMKilled}}' "$c") || { fail "$svc: docker inspect failed"; continue; }
   [ "${state#* }" = false ] || fail "$svc: State.OOMKilled=true (the kernel OOM-killed a process in the container)"
   events=-
@@ -153,13 +158,26 @@ while read -r svc profile start cpus mem user puid groups mounts; do
       set -- $events
       max=${1#max=} oom=${2#oom=} oom_kill=${3#oom_kill=}
       [ "$oom" = 0 ] && [ "$oom_kill" = 0 ] || fail "$svc: OOM at the memory cap: memory.events oom=$oom oom_kill=$oom_kill"
-      if [ "$max" != 0 ]; then
-        waiver=$(echo "$max_waivers" | grep "^$svc|" || true)
-        if [ -n "$waiver" ]; then
-          events="$events (waived: $waiver)"
+      waiver=$(echo "$max_waivers" | grep "^$svc|" || true)
+      if [ -n "$waiver" ]; then
+        wcap=$(echo "$waiver" | cut -d'|' -f2) wimage=$(echo "$waiver" | cut -d'|' -f3)
+        cimage=$(docker inspect --format '{{.Config.Image}}' "$c")
+        if [ "$wcap" != "$mem" ] || [ "$wimage" != "$cimage" ]; then
+          events="$events (waiver lapsed: measured at cap $wcap image $wimage; the container has cap $mem image $cimage)"
+          waiver=""
         else
-          fail "$svc: memory.events max=$max (it reached its memory cap) and has no waiver"
+          anon=$(docker exec "$c" cat /sys/fs/cgroup/memory.stat 2>/dev/null | awk '$1 == "anon" { print $2 }') || anon=""
+          if [ -z "$anon" ]; then
+            fail "$svc: cannot read memory.stat anon for its waiver"
+          else
+            pct=$((anon * 100 / mem))
+            [ "$pct" -le "$anon_bound_pct" ] || fail "$svc: memory.stat anon=$anon is $pct% of its cap, over the waiver's $anon_bound_pct% bound"
+            events="$events anon=$anon ($pct% of the cap; waiver: $(echo "$waiver" | cut -d'|' -f4-))"
+          fi
         fi
+      fi
+      if [ "$max" != 0 ] && [ -z "$waiver" ]; then
+        fail "$svc: memory.events max=$max (it reached its memory cap) and has no waiver"
       fi
     fi
   fi

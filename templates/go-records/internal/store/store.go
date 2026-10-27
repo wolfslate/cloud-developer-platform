@@ -42,6 +42,9 @@ var (
 	ErrUnavailable = errors.New("database unavailable")
 	// ErrSchemaMismatch: the database is not at SchemaVersion.
 	ErrSchemaMismatch = errors.New("schema version mismatch")
+	// ErrTimeout: the write ran out of time, usually waiting for another
+	// transaction that holds the same idempotency key.
+	ErrTimeout = errors.New("write timed out")
 )
 
 // Record is one stored record.
@@ -84,7 +87,13 @@ func (s *Store) Create(ctx context.Context, req CreateRequest) (CreateResult, er
 	if err != nil {
 		return CreateResult{}, classify("begin", err)
 	}
-	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	defer func() {
+		// Bounded and detached, like the commit: a request that hit its
+		// deadline still gets its transaction rolled back.
+		rbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), commitTimeout)
+		defer cancel()
+		_ = tx.Rollback(rbCtx)
+	}()
 
 	rec := Record{Payload: req.Payload, SchemaVersion: SchemaVersion}
 	if err := tx.QueryRow(ctx,
@@ -164,14 +173,21 @@ func (s *Store) Ready(ctx context.Context) error {
 	return nil
 }
 
-// classify marks errors that mean the database could not be reached, so
-// callers answer 503: any error that is not a PostgreSQL error (network,
-// closed connection, deadline), and PostgreSQL errors of class 08
-// (connection exception) and 57 (operator intervention: shutdown, restart,
-// cancel). Other PostgreSQL errors are failures of the statement itself.
+// classify marks errors that callers answer with 503: time limits
+// (ErrTimeout), and errors that mean the database could not be reached
+// (ErrUnavailable): any error that is not a PostgreSQL error (network,
+// closed connection) and PostgreSQL errors of class 08 (connection
+// exception) and 57 (operator intervention: shutdown, restart). Other
+// PostgreSQL errors are failures of the statement itself.
 func classify(op string, err error) error {
 	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && !strings.HasPrefix(pgErr.Code, "08") && !strings.HasPrefix(pgErr.Code, "57") {
+	isPg := errors.As(err, &pgErr)
+	// The request's deadline, the role's lock_timeout (55P03) or its
+	// statement_timeout (57014): the write ran out of time.
+	if errors.Is(err, context.DeadlineExceeded) || (isPg && (pgErr.Code == "55P03" || pgErr.Code == "57014")) {
+		return fmt.Errorf("%s: %w: %w", op, err, ErrTimeout)
+	}
+	if isPg && !strings.HasPrefix(pgErr.Code, "08") && !strings.HasPrefix(pgErr.Code, "57") {
 		return fmt.Errorf("%s: %w", op, err)
 	}
 	return fmt.Errorf("%s: %w: %w", op, err, ErrUnavailable)
