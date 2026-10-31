@@ -6,12 +6,12 @@
 set -u
 m=$(mktemp --suffix=.yaml) err=$(mktemp)
 trap 'rm -f "$m" "$err"' EXIT
-# The build must succeed and print a digest reference: a failed build is
-# never treated as an empty reference.
+# The build must succeed and print a digest reference (ko prints
+# repo[:tag]@sha256:...): a failed build is never treated as an empty one.
 rc=0
 ref=$(scripts/ko-build.sh records 2>"$err") || rc=$?
 case $rc:$ref in
-  0:registry:5000/ch/records@sha256:*) ;;
+  0:registry:5000/ch/records@sha256:*|0:registry:5000/ch/records:*@sha256:*) ;;
   *) echo "ko build failed (exit status $rc, printed '$ref'):"; tail -n 5 "$err"; exit 1 ;;
 esac
 echo "pushed image: $ref"
