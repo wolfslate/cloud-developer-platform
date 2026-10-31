@@ -1,0 +1,30 @@
+docker compose run --rm dev go test -count=1 -v -tags e2e ./tests/e2e/
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+=== RUN   TestSameCommitGivesSameDigest
+    build_test.go:58: commit 6c0988188979a7d4d980dd20b371cd0dc906d06f; git status --porcelain lines: 0
+    build_test.go:70: build 1: registry:5000/ch/records:6c09881@sha256:4bda0e5cd29ec7ee7a56219364b84073a09b2a0e443d2673360757a95e11fcbc
+    build_test.go:71: build 2: registry:5000/ch/records:6c09881@sha256:4bda0e5cd29ec7ee7a56219364b84073a09b2a0e443d2673360757a95e11fcbc (GOCACHE /tmp/TestSameCommitGivesSameDigest1994686242/001: 0 entries before, 258 after)
+--- PASS: TestSameCommitGivesSameDigest (35.60s)
+=== RUN   TestDrillbadBuildDiffersAndCarriesItsTag
+    build_test.go:89: records:          registry:5000/ch/records:6c09881@sha256:4bda0e5cd29ec7ee7a56219364b84073a09b2a0e443d2673360757a95e11fcbc
+    build_test.go:90: records-drillbad: registry:5000/ch/records-drillbad:6c09881@sha256:d530df05e9e4cfef7f746a2c6bdaabecfe9e73c7e5675c02f952348861d9d0b7
+--- PASS: TestDrillbadBuildDiffersAndCarriesItsTag (2.31s)
+=== RUN   TestPullByDigest
+    build_test.go:126: unknown digest: GET http://registry:5000/v2/ch/records/manifests/sha256:3637df3bd986bab7cacaa45221cb593c21ce8a2c8c7ad1195f818b37d9dde9a0: MANIFEST_UNKNOWN: manifest unknown; unknown manifest name=ch/records revision=sha256:3637df3bd986bab7cacaa45221cb593c21ce8a2c8c7ad1195f818b37d9dde9a0
+--- PASS: TestPullByDigest (0.72s)
+=== RUN   TestBaseIsMirrored
+--- PASS: TestBaseIsMirrored (0.00s)
+=== RUN   TestFailedDeploysKeepServing
+    lifecycle_test.go:170: records_app_a settings: lock_timeout=4s,statement_timeout=10s
+    lifecycle_test.go:170: records_app_b settings: lock_timeout=4s,statement_timeout=10s
+    lifecycle_test.go:170: TEMPORARY on database records: records_app_a=false platform_ops=false PUBLIC=false
+    lifecycle_test.go:183: serving records/r1; probe reading /v1/records/1 through http://node:8080 every 50 ms
+    lifecycle_test.go:238: bad image: exit 1; op op-7 failed image_pull; release records/r2 failed(image_pull); serving records/r1; probe so far ok=24 failed=0
+    lifecycle_test.go:238: missing secret: exit 1; op op-8 failed secret_missing; release records/r3 failed(secret_missing); serving records/r1; probe so far ok=34 failed=0
+    lifecycle_test.go:238: failed readiness: exit 1; op op-9 failed readiness_timeout; release records/r4 failed(readiness_timeout); serving records/r1; probe so far ok=252 failed=0
+    lifecycle_test.go:249: probe: 252 requests answered 200, 0 failed
+--- PASS: TestFailedDeploysKeepServing (23.45s)
+PASS
+ok  	ch.local/cloud-developer-platform/tests/e2e	62.096s

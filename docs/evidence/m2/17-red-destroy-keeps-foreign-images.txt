@@ -1,0 +1,7 @@
+2026/10/12 11:05:55 WARN operation failed op=op-2 kind=deploy service=records code=image_pull error="image_pull: manifest unknown"
+2026/10/12 11:05:55 INFO service destroyed service=records steps=7
+--- FAIL: TestDestroyKeepsImagesOutsideTheServiceRepositories (0.03s)
+    destroy_test.go:120: destroy touched the shared base image: [destroy process records/a destroy process records/b destroy rootfs records/r1 destroy rootfs records/r2 destroy registry-manifest registry:5000/ch/base@sha256:3333333333333333333333333333333333333333333333333333333333333333 destroy registry-manifest registry:5000/ch/records@sha256:1111111111111111111111111111111111111111111111111111111111111111 destroy database records]
+FAIL
+FAIL	ch.local/cloud-developer-platform/internal/node	0.031s
+FAIL

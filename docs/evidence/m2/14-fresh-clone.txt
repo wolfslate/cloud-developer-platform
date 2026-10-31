@@ -1,0 +1,14 @@
+./scripts/fresh-clone.sh
+fresh-clone: main project ch-cloud-developer-platform stopped (volumes kept); no container of this repo running
+fresh-clone: clone HEAD 6c0988188979a7d4d980dd20b371cd0dc906d06f; source HEAD 6c0988188979a7d4d980dd20b371cd0dc906d06f
+fresh-clone: clone git status --porcelain lines: 0
+fresh-clone: clone filesystem: ext2/ext3
+fresh-clone: every script in bin/ and scripts/ is executable in the clone
+fresh-clone: make build -> exit status 0
+fresh-clone: make up -> exit status 0
+fresh-clone: make demo -> exit status 0
+fresh-clone: projects with running containers after the demo: ch-cdp-fresh
+fresh-clone: make clean -> exit status 0
+fresh-clone: make purge-backups -> exit status 0
+fresh-clone: left of ch-cdp-fresh: containers=0 volumes=0 networks=0 images=0 backups=0
+fresh-clone: fresh-clone exit status 0

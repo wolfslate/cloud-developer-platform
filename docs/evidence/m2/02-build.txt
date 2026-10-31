@@ -1,0 +1,333 @@
+docker compose --profile tools build
+#0 building with "default" instance using docker driver
+
+#1 [prometheus internal] load build definition from Dockerfile
+#1 transferring dockerfile: 6.58kB done
+#1 DONE 0.0s
+
+#2 [registry internal] load build definition from Dockerfile
+#2 transferring dockerfile: 6.58kB done
+#2 DONE 0.0s
+
+#3 [secrets-init internal] load build definition from Dockerfile
+#3 transferring dockerfile: 6.58kB done
+#3 DONE 0.0s
+
+#4 [secrets-init] resolve image config for docker-image://docker.io/docker/dockerfile:1
+#4 DONE 1.2s
+
+#5 [registry] docker-image://docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
+#5 resolve docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e done
+#5 CACHED
+
+#6 [secrets-init internal] load metadata for docker.io/prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e
+#6 DONE 0.0s
+
+#7 [secrets-init internal] load metadata for docker.io/library/golang:1.27.2-trixie@sha256:e58d6f83b3416618d8bcac2b3dde1b7f7e3c4a77d25e88637f8bbae81536c48d
+#7 DONE 0.0s
+
+#8 [registry internal] load metadata for docker.io/library/registry:3.1.2@sha256:ddf754342cfc8acc51a56d5d0ab6af06826461864460636d8bd5c546dab2a7b8
+#8 DONE 0.0s
+
+#9 [prometheus internal] load .dockerignore
+#9 transferring context: 68B done
+#9 DONE 0.0s
+
+#10 [secrets-init internal] load .dockerignore
+#10 transferring context: 68B done
+#10 DONE 0.0s
+
+#11 [registry internal] load .dockerignore
+#11 transferring context: 68B done
+#11 DONE 0.0s
+
+#12 [prometheus prometheus-base 1/1] FROM docker.io/prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e
+#12 resolve docker.io/prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e done
+#12 DONE 0.0s
+
+#13 [registry registry-base 1/1] FROM docker.io/library/registry:3.1.2@sha256:ddf754342cfc8acc51a56d5d0ab6af06826461864460636d8bd5c546dab2a7b8
+#13 resolve docker.io/library/registry:3.1.2@sha256:ddf754342cfc8acc51a56d5d0ab6af06826461864460636d8bd5c546dab2a7b8 done
+#13 DONE 0.0s
+
+#14 [secrets-init go 1/1] FROM docker.io/library/golang:1.27.2-trixie@sha256:e58d6f83b3416618d8bcac2b3dde1b7f7e3c4a77d25e88637f8bbae81536c48d
+#14 resolve docker.io/library/golang:1.27.2-trixie@sha256:e58d6f83b3416618d8bcac2b3dde1b7f7e3c4a77d25e88637f8bbae81536c48d done
+#14 DONE 0.0s
+
+#15 [prometheus prometheus 1/1] RUN chown "1000:1000" /prometheus
+#15 CACHED
+
+#16 [registry registry 1/1] RUN mkdir -p /var/lib/registry && chown "1000:1000" /var/lib/registry
+#16 CACHED
+
+#17 [secrets-init internal] load build context
+#17 transferring context: 7.17kB 0.0s done
+#17 DONE 0.0s
+
+#18 [secrets-init secretsinit-build 2/5] COPY go.* ./
+#18 CACHED
+
+#19 [secrets-init secretsinit-build 4/5] COPY internal/scram ./internal/scram
+#19 CACHED
+
+#20 [secrets-init dev 6/7] RUN groupadd --gid "1000" dev     && useradd --uid "1000" --gid "1000" --home-dir /home/dev --create-home dev     && mkdir -p /home/dev/go/pkg/mod /home/dev/.cache /workspace /backups          /secrets/bootstrap /secrets/node /secrets/ops     && chown -R "1000:1000" /home/dev /workspace /secrets /backups     && chmod 0750 /secrets/bootstrap /secrets/node /secrets/ops
+#20 CACHED
+
+#21 [secrets-init secretsinit-build 3/5] COPY cmd/secretsinit ./cmd/secretsinit
+#21 CACHED
+
+#22 [secrets-init secretsinit-build 5/5] RUN CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -o /out/secretsinit ./cmd/secretsinit
+#22 CACHED
+
+#23 [secrets-init secretsinit-build 1/5] WORKDIR /src
+#23 CACHED
+
+#24 [secrets-init dev 2/7] RUN set -eu;     fetch() {       url=$1 sum=$2; shift 2;       curl -fsSL --retry 3 -o /tmp/t.tgz "$url";       echo "$sum  /tmp/t.tgz" | sha256sum -c -;       tar -xzf /tmp/t.tgz -C /usr/local/bin --no-same-owner --strip-components="$STRIP" "$@";       rm /tmp/t.tgz;     };     gh=https://github.com;     STRIP=0 fetch "$gh/ko-build/ko/releases/download/v0.19.1/ko_0.19.1_Linux_x86_64.tar.gz" "635ac6ea3fd376c935fee597fbb29ab2c2449f49ef1655085fe3aa9c25fed7a5" ko;     STRIP=0 fetch "$gh/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Linux_x86_64.tar.gz" "0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0" crane;     STRIP=1 fetch "https://get.helm.sh/helm-v4.3.0-linux-amd64.tar.gz" "86584a54def73570558f66f5111cc53dfed56689637ae32c1201205d494f54fb" linux-amd64/helm;     STRIP=0 fetch "$gh/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz" "9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883" kubeconform;     STRIP=1 fetch "$gh/golangci/golangci-lint/releases/download/v2.14.0/golangci-lint-2.14.0-linux-amd64.tar.gz" "ab90aeb7b066f92a33415b638a50fe5344bbb75a0d32ad30cc248d88f81032ab" "golangci-lint-2.14.0-linux-amd64/golangci-lint";     STRIP=0 fetch "$gh/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz" "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8" actionlint
+#24 CACHED
+
+#25 [secrets-init dev 4/7] COPY --from=secretsinit-build /out/secretsinit /usr/local/bin/secretsinit
+#25 CACHED
+
+#26 [secrets-init dev 1/7] RUN apt-get update     && apt-get install -y --no-install-recommends postgresql-client-17="17.11-0+deb13u1"     && rm -rf /var/lib/apt/lists/*
+#26 CACHED
+
+#27 [secrets-init dev 5/7] RUN printf '%s\n' '#!/bin/sh' 'set -e'       'go build -C /workspace -o /tmp/platform ./cmd/platform'       'exec /tmp/platform "$@"' > /usr/local/bin/platform     && chmod 0755 /usr/local/bin/platform
+#27 CACHED
+
+#28 [secrets-init dev 3/7] COPY --from=prometheus-base /bin/promtool /usr/local/bin/promtool
+#28 CACHED
+
+#29 [secrets-init dev 7/7] WORKDIR /workspace
+#29 CACHED
+
+#30 [registry] exporting to image
+#30 exporting layers done
+#30 exporting manifest sha256:37354e7d0697e71708be6fd0c02f00c355ee6a4806233485a1487c7c3cd79d17 done
+#30 exporting config sha256:ac5b89acc86b6cf8a8c7b49025f2706658edebb63239547c4aa6abc7cad1b55e done
+#30 exporting attestation manifest sha256:029874fdbc29ae7abc5627aa9669f318cd37e5227d5125f6bb0658e6eebbaf52 0.0s done
+#30 exporting manifest list sha256:edc15a3ad9f3c3314900612de9704b540be4831a9025c772224d769a8e652984 done
+#30 naming to docker.io/library/ch-cloud-developer-platform-registry:local done
+#30 unpacking to docker.io/library/ch-cloud-developer-platform-registry:local done
+#30 DONE 0.0s
+
+#31 [prometheus] exporting to image
+#31 exporting layers done
+#31 exporting manifest sha256:e351492d736c3d68cfe6536cc5551725801ca0f1daa582506cf9ed00d40143b6 done
+#31 exporting config sha256:1df2bcbcda8126383f9f3bbf87921ff442c2e5cfa066288353b187f73249528e done
+#31 exporting attestation manifest sha256:6a2cf48395a4168e2da10375768390b25ee153b8cf7b53d67441e4683287a961 0.0s done
+#31 exporting manifest list sha256:bc2db8418c2a6b0cb46f9bea22f8c707ed908a3d4e2e906bcfcee06e4d649993 done
+#31 naming to docker.io/library/ch-cloud-developer-platform-prometheus:local done
+#31 unpacking to docker.io/library/ch-cloud-developer-platform-prometheus:local done
+#31 DONE 0.0s
+
+#32 [secrets-init] exporting to image
+#32 exporting layers done
+#32 exporting manifest sha256:739dc15beb44b805d4be68d440af52c0eab2001ae736e0315e8b8a72b4cb5d77 done
+#32 exporting config sha256:2bda0f5e3912b5b446384c9f9d3afc780788920d14a01a1c770c04ae948bc271 done
+#32 exporting attestation manifest sha256:e0b8370a26845cad8399f511c53ca61aa41ba5b65fad8f5ce44fefd3d8c1b934 done
+#32 exporting manifest list sha256:8085eda05df6c624a9e90c3155614902744809685be94b23cac3eed4312cf767 done
+#32 naming to docker.io/library/ch-cloud-developer-platform-dev:local done
+#32 unpacking to docker.io/library/ch-cloud-developer-platform-dev:local
+#32 unpacking to docker.io/library/ch-cloud-developer-platform-dev:local done
+#32 DONE 0.0s
+
+#33 [registry] resolving provenance for metadata file
+#33 DONE 0.0s
+
+#34 [prometheus] resolving provenance for metadata file
+#34 DONE 0.0s
+
+#35 [secrets-init] resolving provenance for metadata file
+#35 DONE 0.0s
+
+#36 [dev internal] load build definition from Dockerfile
+#36 transferring dockerfile: 6.58kB done
+#36 DONE 0.0s
+
+#37 [postgres internal] load build definition from Dockerfile
+#37 transferring dockerfile: 6.58kB done
+#37 DONE 0.0s
+
+#4 [postgres] resolve image config for docker-image://docker.io/docker/dockerfile:1
+#4 DONE 1.6s
+
+#5 [dev] docker-image://docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
+#5 resolve docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e done
+#5 CACHED
+
+#7 [dev internal] load metadata for docker.io/library/golang:1.27.2-trixie@sha256:e58d6f83b3416618d8bcac2b3dde1b7f7e3c4a77d25e88637f8bbae81536c48d
+#7 DONE 0.0s
+
+#38 [postgres internal] load metadata for docker.io/library/postgres:17.11-trixie@sha256:2d2b8998d31037bf721cfdf764d76ba74171b4fab3431b7f72c27c56ddbdf9e3
+#38 DONE 0.0s
+
+#6 [dev internal] load metadata for docker.io/prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e
+#6 DONE 0.0s
+
+#39 [dev internal] load .dockerignore
+#39 transferring context: 68B done
+#39 DONE 0.0s
+
+#40 [postgres internal] load .dockerignore
+#40 transferring context: 68B done
+#40 DONE 0.0s
+
+#41 [postgres internal] load build context
+#41 transferring context: 1.45kB done
+#41 DONE 0.0s
+
+#42 [postgres postgres-base 1/1] FROM docker.io/library/postgres:17.11-trixie@sha256:2d2b8998d31037bf721cfdf764d76ba74171b4fab3431b7f72c27c56ddbdf9e3
+#42 resolve docker.io/library/postgres:17.11-trixie@sha256:2d2b8998d31037bf721cfdf764d76ba74171b4fab3431b7f72c27c56ddbdf9e3 0.0s done
+#42 DONE 0.0s
+
+#14 [dev go 1/1] FROM docker.io/library/golang:1.27.2-trixie@sha256:e58d6f83b3416618d8bcac2b3dde1b7f7e3c4a77d25e88637f8bbae81536c48d
+#14 resolve docker.io/library/golang:1.27.2-trixie@sha256:e58d6f83b3416618d8bcac2b3dde1b7f7e3c4a77d25e88637f8bbae81536c48d 0.0s done
+#14 DONE 0.0s
+
+#12 [dev prometheus-base 1/1] FROM docker.io/prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e
+#12 resolve docker.io/prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e 0.0s done
+#12 DONE 0.0s
+
+#43 [postgres postgres 1/1] COPY --chmod=0755 deploy/compose/postgres-init/ /docker-entrypoint-initdb.d/
+#43 CACHED
+
+#44 [dev internal] load build context
+#44 transferring context: 260B 0.0s done
+#44 DONE 0.0s
+
+#45 [dev dev 5/7] RUN printf '%s\n' '#!/bin/sh' 'set -e'       'go build -C /workspace -o /tmp/platform ./cmd/platform'       'exec /tmp/platform "$@"' > /usr/local/bin/platform     && chmod 0755 /usr/local/bin/platform
+#45 CACHED
+
+#46 [dev secretsinit-build 3/5] COPY cmd/secretsinit ./cmd/secretsinit
+#46 CACHED
+
+#47 [dev dev 6/7] RUN groupadd --gid "1000" dev     && useradd --uid "1000" --gid "1000" --home-dir /home/dev --create-home dev     && mkdir -p /home/dev/go/pkg/mod /home/dev/.cache /workspace /backups          /secrets/bootstrap /secrets/node /secrets/ops     && chown -R "1000:1000" /home/dev /workspace /secrets /backups     && chmod 0750 /secrets/bootstrap /secrets/node /secrets/ops
+#47 CACHED
+
+#26 [dev dev 1/7] RUN apt-get update     && apt-get install -y --no-install-recommends postgresql-client-17="17.11-0+deb13u1"     && rm -rf /var/lib/apt/lists/*
+#26 CACHED
+
+#48 [dev dev 4/7] COPY --from=secretsinit-build /out/secretsinit /usr/local/bin/secretsinit
+#48 CACHED
+
+#49 [dev secretsinit-build 4/5] COPY internal/scram ./internal/scram
+#49 CACHED
+
+#23 [dev secretsinit-build 1/5] WORKDIR /src
+#23 CACHED
+
+#24 [dev dev 2/7] RUN set -eu;     fetch() {       url=$1 sum=$2; shift 2;       curl -fsSL --retry 3 -o /tmp/t.tgz "$url";       echo "$sum  /tmp/t.tgz" | sha256sum -c -;       tar -xzf /tmp/t.tgz -C /usr/local/bin --no-same-owner --strip-components="$STRIP" "$@";       rm /tmp/t.tgz;     };     gh=https://github.com;     STRIP=0 fetch "$gh/ko-build/ko/releases/download/v0.19.1/ko_0.19.1_Linux_x86_64.tar.gz" "635ac6ea3fd376c935fee597fbb29ab2c2449f49ef1655085fe3aa9c25fed7a5" ko;     STRIP=0 fetch "$gh/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Linux_x86_64.tar.gz" "0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0" crane;     STRIP=1 fetch "https://get.helm.sh/helm-v4.3.0-linux-amd64.tar.gz" "86584a54def73570558f66f5111cc53dfed56689637ae32c1201205d494f54fb" linux-amd64/helm;     STRIP=0 fetch "$gh/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz" "9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883" kubeconform;     STRIP=1 fetch "$gh/golangci/golangci-lint/releases/download/v2.14.0/golangci-lint-2.14.0-linux-amd64.tar.gz" "ab90aeb7b066f92a33415b638a50fe5344bbb75a0d32ad30cc248d88f81032ab" "golangci-lint-2.14.0-linux-amd64/golangci-lint";     STRIP=0 fetch "$gh/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz" "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8" actionlint
+#24 CACHED
+
+#50 [dev secretsinit-build 2/5] COPY go.* ./
+#50 CACHED
+
+#28 [dev dev 3/7] COPY --from=prometheus-base /bin/promtool /usr/local/bin/promtool
+#28 CACHED
+
+#51 [dev secretsinit-build 5/5] RUN CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -o /out/secretsinit ./cmd/secretsinit
+#51 CACHED
+
+#52 [dev dev 7/7] WORKDIR /workspace
+#52 CACHED
+
+#53 [postgres] exporting to image
+#53 exporting layers done
+#53 exporting manifest sha256:49c7004b8dba7fca93b930b1858a2180fc1eb27255fcbf101a96c832c85507ae done
+#53 exporting config sha256:fe8fc8e26cc2334d6e7d730b4d2312735e502e36e8324db9372c05238163b844 done
+#53 exporting attestation manifest sha256:29155046d5d14e9aaabae58bcee0db76819f3fcb82e7cf2e7d6889016fc5641f done
+#53 exporting manifest list sha256:ff25a1f1d5e39128a9160c00fba1ac415f0315d1e81139395f453d07653993d0 done
+#53 naming to docker.io/library/ch-cloud-developer-platform-postgres:local done
+#53 unpacking to docker.io/library/ch-cloud-developer-platform-postgres:local done
+#53 DONE 0.0s
+
+#54 [postgres] resolving provenance for metadata file
+#54 DONE 0.0s
+
+#55 [dev] exporting to image
+#55 exporting layers done
+#55 exporting manifest sha256:38613b4262a9810267cfd9e03590655bdba1be30c82c6bdda3d0d24fa85b1db4 done
+#55 exporting config sha256:4bfb30d205b9d95d3de2d0eb9df069d03f9af59b24e4562eaa78290868ba8260 done
+#55 exporting attestation manifest sha256:462deac59281e0c6b2bc03fcf0636ab71cb212e14c3ddeb96dcd06307dcc18bb done
+#55 exporting manifest list sha256:4f631d0619eca018fe95cb600d4d8b2dae7ad99d41fbecb9534f28d467b2c779 done
+#55 naming to docker.io/library/ch-cloud-developer-platform-dev:local done
+#55 unpacking to docker.io/library/ch-cloud-developer-platform-dev:local done
+#55 DONE 0.0s
+
+#56 [node internal] load build definition from Dockerfile
+#56 transferring dockerfile: 6.58kB done
+#56 DONE 0.0s
+
+#57 [dev] resolving provenance for metadata file
+#57 DONE 0.0s
+
+#4 [node] resolve image config for docker-image://docker.io/docker/dockerfile:1
+#4 DONE 1.9s
+
+#5 [node] docker-image://docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
+#5 resolve docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e done
+#5 CACHED
+
+#58 [node internal] load metadata for docker.io/library/debian:trixie-slim@sha256:a29215f6a35e51e22adffa17f89e9d2ef06214e64a2bad10d765c46aea49f11f
+#58 DONE 0.0s
+
+#7 [node internal] load metadata for docker.io/library/golang:1.27.2-trixie@sha256:e58d6f83b3416618d8bcac2b3dde1b7f7e3c4a77d25e88637f8bbae81536c48d
+#7 DONE 0.0s
+
+#59 [node internal] load .dockerignore
+#59 transferring context: 68B done
+#59 DONE 0.0s
+
+#60 [node node-base 1/1] FROM docker.io/library/debian:trixie-slim@sha256:a29215f6a35e51e22adffa17f89e9d2ef06214e64a2bad10d765c46aea49f11f
+#60 resolve docker.io/library/debian:trixie-slim@sha256:a29215f6a35e51e22adffa17f89e9d2ef06214e64a2bad10d765c46aea49f11f done
+#60 DONE 0.0s
+
+#14 [node go 1/1] FROM docker.io/library/golang:1.27.2-trixie@sha256:e58d6f83b3416618d8bcac2b3dde1b7f7e3c4a77d25e88637f8bbae81536c48d
+#14 resolve docker.io/library/golang:1.27.2-trixie@sha256:e58d6f83b3416618d8bcac2b3dde1b7f7e3c4a77d25e88637f8bbae81536c48d done
+#14 DONE 0.0s
+
+#61 [node internal] load build context
+#61 transferring context: 127.82kB 0.0s done
+#61 DONE 0.0s
+
+#62 [node node-build 2/6] COPY go.* ./
+#62 CACHED
+
+#63 [node node-build 4/6] COPY cmd/node ./cmd/node
+#63 CACHED
+
+#64 [node node-build 5/6] COPY internal ./internal
+#64 CACHED
+
+#23 [node node-build 1/6] WORKDIR /src
+#23 CACHED
+
+#65 [node node-build 3/6] RUN --mount=type=cache,target=/root/go/pkg/mod GOTOOLCHAIN=local go mod download
+#65 CACHED
+
+#66 [node node-build 6/6] RUN --mount=type=cache,target=/root/go/pkg/mod CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -o /out/node ./cmd/node
+#66 CACHED
+
+#67 [node node 1/2] COPY --from=node-build /out/node /usr/local/bin/node
+#67 CACHED
+
+#68 [node node 2/2] RUN mkdir -p /var/lib/node /secrets/bootstrap /secrets/node /secrets/ops     && chown -R "1000:1000" /var/lib/node /secrets     && chmod 0750 /var/lib/node /secrets/bootstrap /secrets/node /secrets/ops
+#68 CACHED
+
+#69 [node] exporting to image
+#69 exporting layers done
+#69 exporting manifest sha256:fdb2525884105d7df8f59f3a1596913f30bc59e6609a7a69a4395017b0291e3f done
+#69 exporting config sha256:2bb84816f8203605d75eb7279b40903699be61a84c5ea709ef3c319addce40ba done
+#69 exporting attestation manifest sha256:ac74cd9413a59037895b8685e8fe0ef1c179ea5cac3f7c5ed8e5c642804879be done
+#69 exporting manifest list sha256:25f5547cc303f0a791b12a113aabc25118804cbf70a8693740101ef38d0dfded done
+#69 naming to docker.io/library/ch-cloud-developer-platform-node:local done
+#69 unpacking to docker.io/library/ch-cloud-developer-platform-node:local done
+#69 DONE 0.0s
+
+#70 [node] resolving provenance for metadata file
+#70 DONE 0.0s
+ dev  Built
+ node  Built
+ postgres  Built
+ prometheus  Built
+ registry  Built
+ secrets-init  Built
