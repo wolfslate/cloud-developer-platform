@@ -21,7 +21,7 @@ func (a app) validate(args []string, stdout, stderr io.Writer) int {
 	path := args[0]
 	data, err := readManifest(path)
 	if err != nil {
-		fmt.Fprintf(stderr, "platform validate: %v\n", err)
+		fmt.Fprintf(stderr, "platform validate: %s\n", errText(err))
 		return exitInvalidInput
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

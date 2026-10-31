@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/google/go-containerregistry/pkg/name"
 )
@@ -34,7 +36,7 @@ func (a app) build(args []string, stdout, stderr io.Writer) int {
 	manifestPath := filepath.Join(dir, "service.yaml")
 	manifest, err := os.ReadFile(manifestPath)
 	if err != nil {
-		fmt.Fprintf(stderr, "platform build: %v (run platform create %s first)\n", err, id)
+		fmt.Fprintf(stderr, "platform build: %s (run platform create %s first)\n", errText(err), id)
 		return exitInvalidInput
 	}
 	repo := "registry:5000/ch/" + id
@@ -45,12 +47,12 @@ func (a app) build(args []string, stdout, stderr io.Writer) int {
 	}
 	epoch, err := gitOut(a.root, "log", "-1", "--format=%ct")
 	if err != nil {
-		fmt.Fprintf(stderr, "platform build: %v\n", err)
+		fmt.Fprintf(stderr, "platform build: %s\n", errText(err))
 		return exitFailed
 	}
 	tag, err := gitOut(a.root, "rev-parse", "--short", "HEAD")
 	if err != nil {
-		fmt.Fprintf(stderr, "platform build: %v\n", err)
+		fmt.Fprintf(stderr, "platform build: %s\n", errText(err))
 		return exitFailed
 	}
 	if status, _ := gitOut(a.root, "status", "--porcelain"); status != "" {
@@ -58,7 +60,7 @@ func (a app) build(args []string, stdout, stderr io.Writer) int {
 	}
 	refs, err := os.CreateTemp("", "image-refs-*")
 	if err != nil {
-		fmt.Fprintf(stderr, "platform build: %v\n", err)
+		fmt.Fprintf(stderr, "platform build: %s\n", errText(err))
 		return exitFailed
 	}
 	refs.Close()
@@ -69,17 +71,17 @@ func (a app) build(args []string, stdout, stderr io.Writer) int {
 	cmd.Env = append(env, "KO_DOCKER_REPO="+repo, "SOURCE_DATE_EPOCH="+epoch, "KO_DATA_DATE_EPOCH="+epoch)
 	cmd.Stdout, cmd.Stderr = stderr, stderr
 	if err := cmd.Run(); err != nil {
-		fmt.Fprintf(stderr, "platform build: ko: %v\n", err)
+		fmt.Fprintf(stderr, "platform build: ko: %s\n", errText(err))
 		return exitFailed
 	}
 	b, err := os.ReadFile(refs.Name())
 	if err != nil {
-		fmt.Fprintf(stderr, "platform build: %v\n", err)
+		fmt.Fprintf(stderr, "platform build: %s\n", errText(err))
 		return exitFailed
 	}
 	ref, err := name.NewDigest(strings.TrimSpace(string(b)), name.Insecure)
 	if err != nil {
-		fmt.Fprintf(stderr, "platform build: ko printed %q: %v\n", b, err)
+		fmt.Fprintf(stderr, "platform build: ko printed %q: %s\n", b, errText(err))
 		return exitFailed
 	}
 	image := repo + "@" + ref.DigestStr()
@@ -93,10 +95,22 @@ func (a app) build(args []string, stdout, stderr io.Writer) int {
 		out = filepath.Join(dir, "service.drillbad.yaml")
 	}
 	if err := writeFileAtomic(out, updated); err != nil {
-		fmt.Fprintf(stderr, "platform build: %v\n", err)
+		fmt.Fprintf(stderr, "platform build: %s\n", errText(err))
 		return exitFailed
 	}
 	fmt.Fprintf(stdout, "built %s (tag %s); wrote %s\n", image, tag, out)
+	// Record the image with the node: a destroy deletes only images that
+	// platform build recorded for the service (ownership by record).
+	var op operation
+	if err := a.node.do(http.MethodPost, "/v1/services/"+id+"/images", map[string]string{"image": image}, &op); err != nil {
+		fmt.Fprintf(stderr, "platform build: recording the image with the node: %s (a destroy will leave it in place)\n", errText(err))
+		return exitFor(err)
+	}
+	op, err = a.node.await(op, time.Minute, stderr)
+	if err != nil || op.State != "succeeded" {
+		return finish(op, err, stdout, stderr)
+	}
+	fmt.Fprintf(stdout, "recorded %s with the node (operation %s)\n", image, esc(op.ID))
 	return 0
 }
 

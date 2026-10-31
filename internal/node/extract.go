@@ -16,6 +16,11 @@ type ExtractLimits struct {
 	MaxFiles int
 }
 
+const (
+	maxPathBytes = 1024
+	maxPathDepth = 32
+)
+
 // ExtractStats counts what was written and skipped.
 type ExtractStats struct {
 	Files   int
@@ -60,6 +65,14 @@ func Extract(r io.Reader, dest string, lim ExtractLimits) (ExtractStats, error) 
 		if name == "." {
 			continue
 		}
+		// Every entry counts, directories too, and paths are bounded, so
+		// a deep or wide tree cannot get past the caps.
+		if len(name) > maxPathBytes || strings.Count(name, "/") >= maxPathDepth {
+			return st, fmt.Errorf("an entry path is longer than %d bytes or deeper than %d levels: %w", maxPathBytes, maxPathDepth, ErrTooLarge)
+		}
+		if st.Files+st.Dirs >= lim.MaxFiles {
+			return st, fmt.Errorf("more than %d entries: %w", lim.MaxFiles, ErrTooLarge)
+		}
 		mode := os.FileMode(h.Mode).Perm()
 		switch h.Typeflag {
 		case tar.TypeDir:
@@ -69,9 +82,6 @@ func Extract(r io.Reader, dest string, lim ExtractLimits) (ExtractStats, error) 
 			st.Dirs++
 		case tar.TypeReg:
 			st.Files++
-			if st.Files > lim.MaxFiles {
-				return st, fmt.Errorf("more than %d files: %w", lim.MaxFiles, ErrTooLarge)
-			}
 			if dir := path.Dir(name); dir != "." {
 				if err := root.MkdirAll(dir, 0o755); err != nil {
 					return st, fmt.Errorf("%s: %w", name, err)

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"flag"
@@ -9,6 +10,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf16"
 
 	"ch.local/cloud-developer-platform/internal/contracts"
 )
@@ -48,7 +51,7 @@ func (a app) deploy(args []string, stdout, stderr io.Writer) int {
 	}
 	data, err := readManifest(pos[0])
 	if err != nil {
-		fmt.Fprintf(stderr, "platform deploy: %v\n", err)
+		fmt.Fprintf(stderr, "platform deploy: %s\n", errText(err))
 		return exitInvalidInput
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -65,7 +68,7 @@ func (a app) deploy(args []string, stdout, stderr io.Writer) int {
 	}
 	rendered, err := contracts.RenderHelm(ctx, a.chartDir, a.schemaDir, contracts.HelmValues(m))
 	if err != nil {
-		fmt.Fprintf(stderr, "platform deploy: %v\n", err)
+		fmt.Fprintf(stderr, "platform deploy: %s\n", errText(err))
 		return exitInvalidInput
 	}
 	fmt.Fprintf(stdout, "helm: rendered and schema-validated against Kubernetes %s (%s); not installed (B1)\n", contracts.KubernetesVersion, rendered.Hash)
@@ -97,7 +100,7 @@ func (a app) simpleOp(kind string, args []string, stdout, stderr io.Writer) int 
 			} `json:"services"`
 		}
 		if err := a.node.do(http.MethodGet, "/v1/inventory", nil, &inv); err != nil {
-			fmt.Fprintf(stderr, "platform destroy --all: %v\n", err)
+			fmt.Fprintf(stderr, "platform destroy --all: %s\n", errText(err))
 			return exitFor(err)
 		}
 		for _, s := range inv.Services {
@@ -148,6 +151,7 @@ type releaseView struct {
 	RenderedHash   string            `json:"renderedHash"`
 	ConfigRevision string            `json:"configRevision"`
 	Slot           string            `json:"slot"`
+	RunID          string            `json:"runId"`
 	ExitCode       *int              `json:"exitCode"`
 	Timestamps     map[string]string `json:"timestamps"`
 	Manifest       struct {
@@ -176,9 +180,23 @@ func (a app) status(args []string, stdout, stderr io.Writer) int {
 	}
 	var st statusView
 	if err := a.node.do(http.MethodGet, "/v1/services/"+args[0], nil, &st); err != nil {
-		fmt.Fprintf(stderr, "platform status: %v\n", err)
+		fmt.Fprintf(stderr, "platform status: %s\n", errText(err))
 		return exitFor(err)
 	}
+	// Every line quotes node text, so each is escaped as a whole.
+	var out strings.Builder
+	defer func() {
+		for _, line := range strings.SplitAfter(out.String(), "\n") {
+			if line != "" {
+				fmt.Fprintln(stdout, esc(strings.TrimSuffix(line, "\n")))
+			}
+		}
+	}()
+	printStatus(&out, st)
+	return 0
+}
+
+func printStatus(stdout io.Writer, st statusView) {
 	s := st.Service
 	fmt.Fprintf(stdout, "service %s\n", s.ID)
 	if s.Op != nil {
@@ -220,9 +238,11 @@ func (a app) status(args []string, stdout, stderr io.Writer) int {
 		if r.Source != "" {
 			line += " from " + r.Source
 		}
+		if r.RunID != "" {
+			line += " run " + r.RunID
+		}
 		fmt.Fprintf(stdout, "%s digest %s\n", line, shortDigest(r.ImageDigest))
 	}
-	return 0
 }
 
 func shortDigest(d string) string {
@@ -253,15 +273,33 @@ func (a app) lease(args []string, stdout, stderr io.Writer) int {
 		return exitInvalidInput
 	}
 	if err := a.node.do(method, path, body, nil); err != nil {
-		fmt.Fprintf(stderr, "platform lease %s: %v\n", args[0], err)
+		fmt.Fprintf(stderr, "platform lease %s: %s\n", args[0], errText(err))
 		return exitFor(err)
 	}
 	fmt.Fprintf(stdout, "lease %s: run %s\n", args[0], args[1])
 	return 0
 }
 
+// printJSON prints v as indented JSON with every non-ASCII control, format
+// or separator character as a \u escape (encoding/json leaves bidi
+// overrides raw); such characters occur only inside strings.
 func printJSON(w io.Writer, v any) {
-	enc := json.NewEncoder(w)
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
 	enc.SetIndent("", "  ")
 	_ = enc.Encode(v)
+	var out strings.Builder
+	for _, r := range buf.String() {
+		if r > 0x7f && unicode.In(r, unicode.C, unicode.Z) {
+			if r > 0xffff {
+				r1, r2 := utf16.EncodeRune(r)
+				fmt.Fprintf(&out, `\u%04x\u%04x`, r1, r2)
+			} else {
+				fmt.Fprintf(&out, `\u%04x`, r)
+			}
+			continue
+		}
+		out.WriteRune(r)
+	}
+	_, _ = io.WriteString(w, out.String())
 }

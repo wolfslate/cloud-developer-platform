@@ -167,3 +167,66 @@ func copyDir(t *testing.T, from, to string) {
 		t.Fatal(err)
 	}
 }
+
+// Node text reaches the terminal escaped: a hostile or broken node cannot
+// put a bidi override or an escape sequence on the operator's screen.
+func TestNodeTextIsEscaped(t *testing.T) {
+	bidi := string(rune(0x202e))
+	f := &fakeNode{deploy: func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusConflict)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "operation_in_progress", "message": "busy\x1b[2J" + bidi, "holder": "op-7" + bidi})
+	}}
+	a := testApp(t, newFakeNode(t, f))
+	_, _, errOut := runApp(a, "deploy", manifestFixture("valid", "full.yaml"))
+	if strings.ContainsAny(errOut, "\x1b"+bidi) || !strings.Contains(errOut, `busy\u{001B}[2J\u{202E}`) {
+		t.Fatalf("stderr %q", errOut)
+	}
+	var out strings.Builder
+	printJSON(&out, map[string]string{"name": "x" + bidi})
+	if strings.Contains(out.String(), bidi) || !strings.Contains(out.String(), "x"+`\`+"u202e") {
+		t.Fatalf("printJSON %q", out.String())
+	}
+}
+
+func TestStatusShowsTheRunOfEachRelease(t *testing.T) {
+	a := testApp(t, newFakeNode(t, &fakeNode{}))
+	statusWithRun := strings.Replace(statusJSON, `"releaseId":"records/r1",`, `"releaseId":"records/r1","runId":"demo-1",`, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(statusWithRun)) }))
+	t.Cleanup(srv.Close)
+	a.node.url = srv.URL
+	if _, out, _ := runApp(a, "status", "records"); !strings.Contains(out, "records/r1 deploy superseded run demo-1") {
+		t.Fatalf("status:\n%s", out)
+	}
+}
+
+func TestInventoryMergeGivesRetainedEntriesARemovalCommand(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	node := write("node.json", `{"services":[],"destroyed":[{"service":"records","steps":[
+		{"kind":"registry-manifest","name":"registry:5000/ch/base@sha256:x","state":"retained","detail":"not in the service's repository"},
+		{"kind":"database","name":"records","state":"retained","detail":"the node did not create role:records_owner"}]}],"releaseDirs":[]}`)
+	long := `{"kind":"volume","name":"` + strings.Repeat("v", 70000) + `"}`
+	before := write("before.jsonl", long+"\n")
+	after := write("after.jsonl", "")
+	entries, err := mergeInventory(node, before, after, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries[:2] {
+		if e.Status != "retained" || e.Removal == "" {
+			t.Fatalf("entry %+v", e)
+		}
+	}
+	if len(entries) != 3 || entries[2].Status != "owned-removed" {
+		t.Fatalf("entries %+v", entries)
+	}
+	if _, err := mergeInventory(node, write("dup.jsonl", `{"kind":"a","kind":"b","name":"c"}`+"\n"), after, ""); err == nil {
+		t.Fatal("accepted a duplicate key")
+	}
+}

@@ -58,7 +58,7 @@ func nodeCall(t *testing.T, method, path, runID string, body any) (int, []byte) 
 	req, _ := http.NewRequest(method, nodeURL+path, rd)
 	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(tok)))
 	req.Header.Set("X-Run-ID", runID)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,13 +67,19 @@ func nodeCall(t *testing.T, method, path, runID string, body any) (int, []byte) 
 	return resp.StatusCode, b
 }
 
+// client opens a connection per request, so a node restart or a proxy
+// switch is never hidden behind a reused connection.
+var client = &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}
+
 type serviceState struct {
 	Service struct {
 		Serving  string `json:"serving"`
 		Releases []struct {
 			ReleaseID     string `json:"releaseId"`
+			Kind          string `json:"kind"`
 			Phase         string `json:"phase"`
 			FailureReason string `json:"failureReason"`
+			RunID         string `json:"runId"`
 		} `json:"releases"`
 		Op struct {
 			ID        string `json:"id"`
@@ -142,16 +148,50 @@ func statusOf(r *http.Response) any {
 	return r.StatusCode
 }
 
+// requireUnknownService stops the test unless the node answers 404
+// unknown_service: the test works only on a service it creates, so its
+// destroy can never remove one it did not make.
+func requireUnknownService(t *testing.T, runID string) {
+	t.Helper()
+	code, b := nodeCall(t, http.MethodGet, "/v1/services/"+service, runID, nil)
+	var e struct{ Error string }
+	_ = json.Unmarshal(b, &e)
+	if code != 404 || e.Error != "unknown_service" {
+		t.Fatalf("the node already has state for %s (or could not say): %d %s; this test only works on a service it creates", service, code, b)
+	}
+}
+
+// requireOwnReleases stops the test unless every release of the service was
+// made by this run; it runs right before the destroy.
+func requireOwnReleases(t *testing.T, runID string) {
+	t.Helper()
+	rels := state(t, runID).Service.Releases
+	for _, r := range rels {
+		if r.RunID != runID {
+			t.Fatalf("release %s carries run %q, not %s; not destroying a service this run did not make", r.ReleaseID, r.RunID, runID)
+		}
+	}
+	if len(rels) == 0 {
+		t.Fatal("the service has no releases")
+	}
+}
+
 // TestFailedDeploysKeepServing is the M2 exit check: with a release serving
 // and a probe client reading through the proxy, a bad image, a missing
 // secret and a failing readiness check each end in a failed release with its
-// reason while the previous release keeps serving every request.
+// reason while the previous release keeps serving every request. A manifest
+// that hands a release the owner credential, a member of the pair or another
+// service's secret is refused by the CLI and by the node. A credential
+// rotation then switches the login member against the live database, still
+// without a failed request.
 func TestFailedDeploysKeepServing(t *testing.T) {
 	runID := fmt.Sprintf("e2e-failures-%d", time.Now().Unix())
+	requireUnknownService(t, runID)
 	if code, out := platform(t, runID, "lease", "acquire", runID, "failure-deploys"); code != 0 {
 		t.Fatalf("lease: %s", out)
 	}
 	t.Cleanup(func() { platform(t, runID, "lease", "release", runID) })
+	requireUnknownService(t, runID)
 	dir := filepath.Join(repoRoot, "services", service)
 	if _, err := os.Lstat(dir); err == nil {
 		t.Fatalf("services/%s exists; remove it first", service)
@@ -167,18 +207,8 @@ func TestFailedDeploysKeepServing(t *testing.T) {
 		}
 	}
 	good := state(t, runID).Service.Serving
-	checkDatabaseHygiene(t)
-	req, _ := http.NewRequest(http.MethodPost, proxyURL+"/v1/records", strings.NewReader(`{"probe":true}`))
-	req.Header.Set("Idempotency-Key", runID)
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil || resp.StatusCode != 201 {
-		t.Fatalf("seed record: %v %v", err, statusOf(resp))
-	}
-	var rec struct {
-		ID int64 `json:"id"`
-	}
-	_ = json.NewDecoder(resp.Body).Decode(&rec)
-	_ = resp.Body.Close()
+	checkDatabaseHygiene(t, "records_app_a")
+	rec := writeRecord(t, runID+"-seed")
 	p := startProbe(fmt.Sprintf("/v1/records/%d", rec.ID))
 	t.Logf("serving %s; probe reading /v1/records/%d through %s every 50 ms", good, rec.ID, proxyURL)
 
@@ -213,7 +243,7 @@ func TestFailedDeploysKeepServing(t *testing.T) {
 		{"missing secret", "secret_missing", func() (int, string) {
 			// Sent straight to the node: the CLI would refuse the unknown
 			// reference before calling it.
-			m := strings.Replace(string(manifest), "secretRefs:\n", "secretRefs:\n  OTHER_FILE: secret://no-such-secret\n", 1)
+			m := strings.Replace(string(manifest), "secretRefs:\n", "secretRefs:\n  OTHER_FILE: secret://records-no-such-secret\n", 1)
 			code, b := nodeCall(t, http.MethodPost, "/v1/services/"+service+"/deploy", runID, map[string]any{"manifest": m, "renderedHash": "sha256:not-rendered"})
 			if code != 202 {
 				return code, string(b)
@@ -231,6 +261,31 @@ func TestFailedDeploysKeepServing(t *testing.T) {
 			return platform(t, runID, "deploy", "--readiness-timeout", "10s", variant("bad-readiness", "readinessPath: /readyz", "readinessPath: /not-ready"))
 		}},
 	}
+	// The owner credential, a member of the pair and another service's
+	// credential (the review's live reproduction): the CLI refuses each
+	// before calling the node, and the node refuses each sent to it
+	// directly. No release is made.
+	before := len(state(t, runID).Service.Releases)
+	for _, ref := range []string{"records-db-owner", "records-db-app-a", "records-restore-db-app"} {
+		path := variant("secret-"+ref, "secretRefs:\n", "secretRefs:\n  OWNER_PW_FILE: secret://"+ref+"\n")
+		if code, out := platform(t, runID, "deploy", path); code != 2 || !strings.Contains(out, "secret_not_allowed") {
+			t.Errorf("CLI deploy referencing %s: exit %d, want 2 with secret_not_allowed\n%s", ref, code, out)
+		}
+		m, _ := os.ReadFile(filepath.Join(repoRoot, path))
+		code, b := nodeCall(t, http.MethodPost, "/v1/services/"+service+"/deploy", runID, map[string]any{"manifest": string(m), "renderedHash": "sha256:not-rendered"})
+		if code != 400 || !strings.Contains(string(b), "secret_not_allowed") {
+			t.Errorf("node deploy referencing %s: %d %s, want 400 secret_not_allowed", ref, code, b)
+		}
+		code, b = nodeCall(t, http.MethodGet, "/v1/secrets/"+ref, runID, nil)
+		if code != 404 {
+			t.Errorf("the node confirms %s exists: %d %s", ref, code, b)
+		}
+		t.Logf("%s: refused by the CLI (exit 2) and the node (400 secret_not_allowed); the secret endpoint answers 404", ref)
+	}
+	if after := len(state(t, runID).Service.Releases); after != before {
+		t.Errorf("a refused deploy made a release: %d releases, was %d", after, before)
+	}
+
 	for _, c := range cases {
 		code, out := c.deploy()
 		s := state(t, runID).Service
@@ -244,22 +299,56 @@ func TestFailedDeploysKeepServing(t *testing.T) {
 			t.Errorf("%s: serving %s, want %s still serving", c.name, s.Serving, good)
 		}
 	}
+	// Rotation against the live database: the new release logs in as the
+	// other member, which then is the only member that can log in.
+	if code, out := platform(t, runID, "secret", "rotate", service, service+"-db-app"); code != 0 {
+		t.Errorf("rotation: exit %d\n%s", code, out)
+	}
+	s := state(t, runID).Service
+	last := s.Releases[len(s.Releases)-1]
+	t.Logf("rotation: release %s %s %s; serving %s; probe so far ok=%d failed=%d", last.ReleaseID, last.Kind, last.Phase, s.Serving, p.ok.Load(), p.failed.Load())
+	if last.Kind != "rotation" || s.Serving != last.ReleaseID {
+		t.Errorf("rotation: last release %+v, serving %s", last, s.Serving)
+	}
+	checkDatabaseHygiene(t, "records_app_b")
+	writeRecord(t, runID+"-after-rotation")
+
 	close(p.stop)
 	<-p.done
 	t.Logf("probe: %d requests answered 200, %d failed", p.ok.Load(), p.failed.Load())
 	if p.failed.Load() != 0 || p.ok.Load() == 0 {
 		t.Errorf("the probe saw failures: %v", p.failures)
 	}
+	requireOwnReleases(t, runID)
 	if code, out := platform(t, runID, "destroy", service); code != 0 {
 		t.Fatalf("destroy: %s", out)
 	}
 }
 
+// writeRecord creates a record through the proxy: the serving release can
+// write with its login member.
+func writeRecord(t *testing.T, key string) (rec struct {
+	ID int64 `json:"id"`
+}) {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodPost, proxyURL+"/v1/records", strings.NewReader(`{"probe":true}`))
+	req.Header.Set("Idempotency-Key", key)
+	resp, err := client.Do(req)
+	if err != nil || resp.StatusCode != 201 {
+		t.Fatalf("write a record: %v %v", err, statusOf(resp))
+	}
+	defer func() { _ = resp.Body.Close() }()
+	_ = json.NewDecoder(resp.Body).Decode(&rec)
+	return rec
+}
+
 // checkDatabaseHygiene asserts the node's role setup on the live database
 // (CLAUDE.md, PostgreSQL privilege hygiene): nobody but the owner may create
-// temporary objects, and the application's login roles carry lock and
-// statement timeouts. It connects as platform_ops, the only role dev has.
-func checkDatabaseHygiene(t *testing.T) {
+// temporary objects, the application's login roles carry lock and statement
+// timeouts, only the active member (login) can log in, and the app group
+// cannot write the migrations table. It connects as platform_ops, the only
+// role dev has.
+func checkDatabaseHygiene(t *testing.T, login string) {
 	t.Helper()
 	pw, err := os.ReadFile("/secrets/ops/platform-ops")
 	if err != nil {
@@ -276,26 +365,40 @@ func checkDatabaseHygiene(t *testing.T) {
 		t.Fatalf("platform_ops cannot connect to the service database: %v", err)
 	}
 	defer func() { _ = conn.Close(ctx) }()
-	var appTemp, opsTemp, publicTemp bool
+	var appATemp, appBTemp, opsTemp, publicTemp bool
 	if err := conn.QueryRow(ctx, `SELECT has_database_privilege('records_app_a', 'records', 'TEMPORARY'),
+		has_database_privilege('records_app_b', 'records', 'TEMPORARY'),
 		has_database_privilege('platform_ops', 'records', 'TEMPORARY'),
 		EXISTS (SELECT 1 FROM pg_database d, aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) a
-		        WHERE d.datname = 'records' AND a.grantee = 0 AND a.privilege_type = 'TEMPORARY')`).Scan(&appTemp, &opsTemp, &publicTemp); err != nil {
+		        WHERE d.datname = 'records' AND a.grantee = 0 AND a.privilege_type = 'TEMPORARY')`).Scan(&appATemp, &appBTemp, &opsTemp, &publicTemp); err != nil {
 		t.Fatal(err)
 	}
-	if appTemp || opsTemp || publicTemp {
-		t.Errorf("TEMPORARY on database records: records_app_a=%v platform_ops=%v PUBLIC=%v, want all false", appTemp, opsTemp, publicTemp)
+	if appATemp || appBTemp || opsTemp || publicTemp {
+		t.Errorf("TEMPORARY on database records: records_app_a=%v records_app_b=%v platform_ops=%v PUBLIC=%v, want all false", appATemp, appBTemp, opsTemp, publicTemp)
 	}
 	for _, role := range []string{"records_app_a", "records_app_b"} {
 		var config []string
-		if err := conn.QueryRow(ctx, `SELECT coalesce(rolconfig, '{}') FROM pg_roles WHERE rolname = $1`, role).Scan(&config); err != nil {
+		var canLogin bool
+		if err := conn.QueryRow(ctx, `SELECT coalesce(rolconfig, '{}'), rolcanlogin FROM pg_roles WHERE rolname = $1`, role).Scan(&config, &canLogin); err != nil {
 			t.Fatal(err)
 		}
 		got := strings.Join(config, ",")
 		if !strings.Contains(got, "lock_timeout=4s") || !strings.Contains(got, "statement_timeout=10s") {
 			t.Errorf("%s settings %q, want lock_timeout=4s and statement_timeout=10s", role, got)
 		}
-		t.Logf("%s settings: %s", role, got)
+		if canLogin != (role == login) {
+			t.Errorf("%s rolcanlogin=%v; only %s should log in", role, canLogin, login)
+		}
+		t.Logf("%s settings: %s; rolcanlogin=%v", role, got, canLogin)
 	}
-	t.Logf("TEMPORARY on database records: records_app_a=%v platform_ops=%v PUBLIC=%v", appTemp, opsTemp, publicTemp)
+	var groupWrites bool
+	if err := conn.QueryRow(ctx, `SELECT has_table_privilege('records_app', 'public.schema_migrations', 'INSERT')
+		OR has_table_privilege('records_app', 'public.schema_migrations', 'UPDATE')
+		OR has_table_privilege('records_app', 'public.schema_migrations', 'DELETE')`).Scan(&groupWrites); err != nil {
+		t.Fatal(err)
+	}
+	if groupWrites {
+		t.Error("records_app may write public.schema_migrations; only the owner records schema versions")
+	}
+	t.Logf("TEMPORARY on database records: records_app_a=%v records_app_b=%v platform_ops=%v PUBLIC=%v; records_app writes schema_migrations=%v", appATemp, appBTemp, opsTemp, publicTemp, groupWrites)
 }

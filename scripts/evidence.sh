@@ -34,7 +34,7 @@ for step in "$@"; do
   esac
   echo "evidence: $step -> exit status $rc" | tee -a "$out/steps.txt"
   case $step in
-    demo) d=$(latest demo); [ -n "$d" ] && cp "${d}demo.log" "${file%.txt}.log" ;;
+    demo) d=$(latest demo); [ -n "$d" ] && mkdir -p "${file%.txt}" && cp "$d"* "${file%.txt}/" ;;
     clean) d=$(latest clean); [ -n "$d" ] && mkdir -p "${file%.txt}" && cp "$d"*.txt "$d"*.json* "${file%.txt}/" 2>/dev/null ;;
     interrupted-destroy) d=$(latest interrupted-destroy); [ -n "$d" ] && mkdir -p "${file%.txt}" && cp "$d"* "${file%.txt}/" ;;
     fresh-clone) d=$(latest fresh-clone); [ -n "$d" ] && mkdir -p "${file%.txt}" && cp "$d"* "${file%.txt}/" ;;

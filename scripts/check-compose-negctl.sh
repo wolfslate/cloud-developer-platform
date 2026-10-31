@@ -5,7 +5,9 @@
 # tests/fixtures/compose/negative-*.yaml, in a separate compose project, and
 # asserts it exits 1, that each of the fixture's "# expect-fail:" patterns
 # matches a FAIL line, and that there are no other FAIL lines. A fixture marked "# replaces: compose.ports.yaml"
-# stands in for the ports override instead of being merged into the stack.
+# stands in for the ports override instead of being merged into the stack; one
+# marked "# stale-baseline: SERVICE" runs with a container identity baseline
+# whose entry for SERVICE no container can match.
 # Keeps each raw output, removes the project and its images afterwards, and
 # asserts nothing of it is left.
 set -eu
@@ -30,7 +32,7 @@ fi
 mkdir -p runs/negctl-bind
 # The control set is pinned by name: a fixture that is deleted, renamed or
 # added without being listed here fails the run.
-fixtures="build-key cap-add extra-bind group-add labels memory-events-unreadable no-mem-limit oom over-budget ports-all-interfaces swap-uncapped sysctls unlisted-service user volume-bind-opts waiver-anon-bound"
+fixtures="build-key cap-add container-replaced extra-bind group-add labels memory-events-unreadable no-mem-limit oom over-budget ports-all-interfaces swap-uncapped sysctls unlisted-service user volume-bind-opts waiver-anon-bound"
 failed=0
 present=$(ls tests/fixtures/compose/ | sed -n 's/^negative-\(.*\)\.yaml$/\1/p' | sort | paste -sd' ' -)
 [ "$present" = "$fixtures" ] || { echo "negctl: fixtures on disk '$present' differ from the pinned list '$fixtures'" >&2; failed=1; }
@@ -56,6 +58,10 @@ for name in $selected; do
   # the one named after its own project.
   docker volume inspect "$neg-backups" >/dev/null 2>&1 || docker volume create --label jobs.team=ch \
     --label jobs.repo=cloud-developer-platform --label jobs.retained=backups "$neg-backups" >/dev/null
+  baseline=runs/.stack-baseline-$neg
+  rm -f "$baseline"
+  stale=$(sed -n 's/^# stale-baseline: //p' "$f")
+  [ -z "$stale" ] || echo "$stale $(printf '0%.0s' $(seq 64)) 2026-01-01T00:00:00Z" > "$baseline"
   rc=0
   COMPOSE_PROJECT_NAME=$neg COMPOSE_FILE=$files CHECK_COMPOSE_PORTS_FILE=$ports \
     scripts/check-compose.sh > "$outdir/$base.raw.txt" 2>&1 || rc=$?
@@ -78,6 +84,7 @@ PATTERNS
     failed=1
   fi
   docker compose -p "$neg" --profile '*' down -v --remove-orphans > "$outdir/$base.down.txt" 2>&1
+  rm -f "$baseline"
 done
 
 docker volume rm "$neg-backups" >/dev/null 2>&1 || true

@@ -10,6 +10,9 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"ch.local/cloud-developer-platform/internal/contracts"
+	"ch.local/cloud-developer-platform/internal/safejson"
 )
 
 // Exit codes (plan U7).
@@ -50,6 +53,13 @@ func (e *apiError) Error() string {
 	}
 	return s
 }
+
+// esc escapes text from the node, the registry or a tool before it reaches
+// the operator's terminal, so it can never carry control or bidi characters.
+var esc = contracts.EscapeText
+
+// errText is an error's text, escaped: errors quote node and tool answers.
+func errText(err error) string { return esc(err.Error()) }
 
 // errUnreachable wraps transport failures.
 var errUnreachable = errors.New("the node is unreachable")
@@ -95,18 +105,18 @@ func (c *nodeClient) do(method, path string, body, out any) error {
 				Line                      int
 			} `json:"problems"`
 		}
-		_ = json.Unmarshal(b, &e)
+		_ = safejson.DecodeLoose(b, &e)
 		ae := &apiError{status: resp.StatusCode, code: e.Error, msg: e.Message}
 		if len(e.Holder) > 0 {
 			var s string
-			if json.Unmarshal(e.Holder, &s) == nil {
+			if safejson.DecodeLoose(e.Holder, &s) == nil {
 				ae.holder = s
 			} else {
 				var l struct {
 					RunID string `json:"runId"`
 					Owner string `json:"owner"`
 				}
-				_ = json.Unmarshal(e.Holder, &l)
+				_ = safejson.DecodeLoose(e.Holder, &l)
 				ae.holder = "run " + l.RunID + " (" + l.Owner + ")"
 			}
 		}
@@ -116,7 +126,7 @@ func (c *nodeClient) do(method, path string, body, out any) error {
 		return ae
 	}
 	if out != nil {
-		return json.Unmarshal(b, out)
+		return safejson.DecodeLoose(b, out)
 	}
 	return nil
 }
@@ -166,14 +176,14 @@ func (c *nodeClient) await(op operation, timeout time.Duration, stderr io.Writer
 // finish prints an operation's outcome and returns the exit code.
 func finish(op operation, err error, stdout, stderr io.Writer) int {
 	if err != nil {
-		fmt.Fprintf(stderr, "platform: %v\n", err)
+		fmt.Fprintf(stderr, "platform: %s\n", errText(err))
 		return exitFor(err)
 	}
 	if op.State != "succeeded" {
-		fmt.Fprintf(stderr, "platform: %s %s failed: %s (release %s, operation %s)\n", op.Kind, op.Service, op.ErrorCode, orNone(op.ReleaseID), op.ID)
+		fmt.Fprintf(stderr, "platform: %s %s failed: %s (release %s, operation %s)\n", esc(op.Kind), esc(op.Service), esc(op.ErrorCode), esc(orNone(op.ReleaseID)), esc(op.ID))
 		return exitFailed
 	}
-	fmt.Fprintf(stdout, "%s %s succeeded: release %s (operation %s)\n", op.Kind, op.Service, orNone(op.ReleaseID), op.ID)
+	fmt.Fprintf(stdout, "%s %s succeeded: release %s (operation %s)\n", esc(op.Kind), esc(op.Service), esc(orNone(op.ReleaseID)), esc(op.ID))
 	return 0
 }
 

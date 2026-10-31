@@ -210,3 +210,28 @@ func fixture(t *testing.T, dir, name string) []byte {
 	}
 	return b
 }
+
+func TestSecretOwnership(t *testing.T) {
+	services := []string{"records", "records-restore"}
+	for name, want := range map[string]string{
+		"records-db-app":           "records",
+		"records-api-key":          "records",
+		"records-restore-db-app":   "records-restore",
+		"records-restore-api-key":  "records-restore",
+		"records-db-owner":         "",
+		"records-db-app-a":         "",
+		"records-db-app-b":         "",
+		"records-restore-db-owner": "",
+		"records-db-other":         "",
+		"records-":                 "",
+		"billing-db-app":           "",
+		"node-admin-token":         "",
+	} {
+		if got := OwnerOf(services, name); got != want {
+			t.Errorf("OwnerOf(%s) = %q, want %q", name, got, want)
+		}
+	}
+	if SecretAllowed("records", "records-restore-db-app") {
+		t.Error("records may reference the database credential of records-restore")
+	}
+}

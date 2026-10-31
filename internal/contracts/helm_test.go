@@ -51,8 +51,8 @@ func TestUnknownValueFailsAtRender(t *testing.T) {
 	values := HelmValues(knownGood(t))
 	values["replicas"] = 3
 	_, err := RenderHelm(context.Background(), chartDir, schemaDir, values)
-	if !errors.Is(err, ErrRender) || !strings.Contains(err.Error(), "replicas") {
-		t.Fatalf("got %v, want ErrRender naming replicas", err)
+	if !errors.Is(err, ErrRender) {
+		t.Fatalf("got %v, want ErrRender", err)
 	}
 }
 
@@ -89,8 +89,9 @@ func TestSchemaValidationRejectsABadObject(t *testing.T) {
 	if err := os.WriteFile(p, []byte(strings.Replace(string(b), "  ports:", "  bogusField: 1\n  ports:", 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := RenderHelm(context.Background(), dir, schemaDir, HelmValues(knownGood(t))); !errors.Is(err, ErrSchema) {
-		t.Fatalf("got %v, want ErrSchema", err)
+	_, err := RenderHelm(context.Background(), dir, schemaDir, HelmValues(knownGood(t)))
+	if !errors.Is(err, ErrSchema) || !strings.Contains(err.Error(), "Invalid: 1") || strings.Contains(err.Error(), "bogusField") {
+		t.Fatalf("got %v, want ErrSchema with kubeconform's summary only", err)
 	}
 }
 
@@ -113,5 +114,25 @@ func copyTree(t *testing.T, from, to string) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Volume names are DNS labels (63 characters at most) whatever the length
+// of the secret names, so the chart names them by index.
+func TestLongSecretNamesKeepVolumeNamesShort(t *testing.T) {
+	m := knownGood(t)
+	long := "records-" + strings.Repeat("k", 63-len("records-"))
+	m.SecretRefs = map[string]string{"A_FILE": "secret://" + long, "B_FILE": "secret://records-db-app"}
+	r, err := RenderHelm(context.Background(), chartDir, schemaDir, HelmValues(m))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(string(r.YAML), "\n") {
+		if name, ok := strings.CutPrefix(strings.TrimSpace(line), "- name: secret-"); ok && len("secret-"+name) > 63 {
+			t.Fatalf("volume name %q", name)
+		}
+	}
+	if !strings.Contains(string(r.YAML), "secretName: "+long) || !strings.Contains(string(r.YAML), "- name: secret-1") {
+		t.Fatalf("rendered:\n%s", r.YAML)
 	}
 }

@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -26,6 +27,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 
+	"ch.local/cloud-developer-platform/internal/contracts"
 	"ch.local/cloud-developer-platform/internal/node"
 )
 
@@ -77,6 +79,9 @@ func parseServices(spec string) ([]servicePort, error) {
 		if !ok || err != nil || name == "" || p < 1024 || p > 65535 {
 			return nil, fmt.Errorf("NODE_SERVICES entry %q is not name=port", item)
 		}
+		if contracts.ReservedServiceID(name) {
+			return nil, fmt.Errorf("NODE_SERVICES entry %q uses a reserved service ID", item)
+		}
 		out = append(out, servicePort{name, p})
 	}
 	return out, nil
@@ -105,6 +110,10 @@ func run() error {
 	rt := node.NewRealRuntime(node.Config{StateDir: stateDir, Services: names, SlotBase: slotBase,
 		Limits: node.ExtractLimits{MaxBytes: 512 << 20, MaxFiles: 20000}}, secrets)
 	engine := node.NewEngine(node.NewStore(stateDir), rt, readiness)
+	rt.OnExit = engine.ProcessExited
+	if err := node.CleanOwnerFiles(filepath.Join(stateDir, "tmp")); err != nil {
+		return fmt.Errorf("removing owner files left by an earlier run: %w", err)
+	}
 
 	reg := prometheus.NewRegistry()
 	ops := prometheus.NewCounterVec(prometheus.CounterOpts{Name: "node_operations_total", Help: "Finished operations by kind and state."}, []string{"kind", "state", "code"})

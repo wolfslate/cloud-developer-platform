@@ -30,6 +30,7 @@ repo=$(pwd -P)
 ports_file=${CHECK_COMPOSE_PORTS_FILE:-compose.ports.yaml}
 failed=0
 fail() { echo "check-compose: FAIL $*" >&2; failed=1; }
+baseline=$repo/runs/.stack-baseline-$project
 
 # One row per service. Adding a service means adding a row.
 #   profile: "-" for the default profile
@@ -127,6 +128,13 @@ while read -r svc profile start cpus mem user puid groups mounts; do
   esac
   got=$(docker inspect --format "$inspect_format" "$c") || { fail "$svc: docker inspect failed"; continue; }
   inspected=$((inspected + 1))
+  # The container must be the one make up recorded (stack-baseline.sh): a
+  # restart or recreation would reset its memory.events unseen.
+  recorded=$(awk -v s="$svc" '$1 == s { print $2 " " $3 }' "$baseline" 2>/dev/null)
+  if [ -n "$recorded" ]; then
+    identity=$(docker inspect --format '{{.Id}} {{.State.StartedAt}}' "$c")
+    [ "$identity" = "$recorded" ] || fail "$svc: container_replaced: it is '$identity', but make up recorded '$recorded'"
+  fi
   # Swap capped at the memory limit: MemorySwap counts memory plus swap.
   want="$cpus $mem swap=$mem $user group_add=$groups ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=${project}_default networks=1 ports=0 restarts=0"
   [ "$got" = "$want" ] || fail "$svc: got '$got', want '$want'"

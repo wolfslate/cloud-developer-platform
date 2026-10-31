@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -40,8 +41,12 @@ type Secrets struct {
 type secretState struct {
 	Versions map[string]int    `json:"versions"` // secret name -> current version
 	Active   map[string]string `json:"active"`   // pair name -> "a" or "b"
+	Rotating map[string]string `json:"rotating"` // pair name -> member being rotated in
 	Created  []string          `json:"created"`  // databases and roles the node created
 }
+
+// dbTimeout bounds every database setup, teardown or rotation step.
+const dbTimeout = 30 * time.Second
 
 // NewSecrets returns the store.
 func NewSecrets(dir, bootstrapDir, stateDir, dbHost string) *Secrets {
@@ -49,15 +54,67 @@ func NewSecrets(dir, bootstrapDir, stateDir, dbHost string) *Secrets {
 }
 
 func (s *Secrets) load() (*secretState, error) {
-	st := &secretState{Versions: map[string]int{}, Active: map[string]string{}}
+	st := &secretState{}
 	err := readJSONFile(s.stateFile, st)
 	if errors.Is(err, fs.ErrNotExist) {
-		return st, nil
+		err = nil
+	}
+	if st.Versions == nil {
+		st.Versions = map[string]int{}
+	}
+	if st.Active == nil {
+		st.Active = map[string]string{}
+	}
+	if st.Rotating == nil {
+		st.Rotating = map[string]string{}
 	}
 	return st, err
 }
 
-func (s *Secrets) save(st *secretState) error { return writeJSONFile(s.stateFile, st) }
+// snapshot reads the state. The lock covers only file access, never a
+// network call (a slow database must not block the API).
+func (s *Secrets) snapshot() (*secretState, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.load()
+}
+
+// update applies fn to the stored state and saves it.
+func (s *Secrets) update(fn func(st *secretState)) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st, err := s.load()
+	if err != nil {
+		return err
+	}
+	fn(st)
+	return writeJSONFile(s.stateFile, st)
+}
+
+func (st *secretState) created(item string) bool {
+	for _, c := range st.Created {
+		if c == item {
+			return true
+		}
+	}
+	return false
+}
+
+func (st *secretState) addCreated(item string) {
+	if !st.created(item) {
+		st.Created = append(st.Created, item)
+	}
+}
+
+func (st *secretState) removeCreated(item string) {
+	out := st.Created[:0]
+	for _, c := range st.Created {
+		if c != item {
+			out = append(out, c)
+		}
+	}
+	st.Created = out
+}
 
 var secretNamePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
@@ -89,12 +146,14 @@ func (s *Secrets) readValue(name string) (string, error) {
 // Version returns the current version of a secret, or an error wrapping
 // ErrSecretMissing. It never returns the value.
 func (s *Secrets) Version(name string) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.version(name)
+	st, err := s.snapshot()
+	if err != nil {
+		return 0, err
+	}
+	return s.version(st, name)
 }
 
-func (s *Secrets) version(name string) (int, error) {
+func (s *Secrets) version(st *secretState, name string) (int, error) {
 	if pairOf(name) {
 		for _, m := range []string{"-a", "-b"} {
 			if _, err := s.readValue(name + m); err != nil {
@@ -107,10 +166,6 @@ func (s *Secrets) version(name string) (int, error) {
 	} else if _, err := s.readValue(name); err != nil {
 		return 0, err
 	}
-	st, err := s.load()
-	if err != nil {
-		return 0, err
-	}
 	if v := st.Versions[name]; v > 0 {
 		return v, nil
 	}
@@ -119,11 +174,13 @@ func (s *Secrets) version(name string) (int, error) {
 
 // Versions implements Runtime.SecretVersions.
 func (s *Secrets) Versions(names []string) (map[string]int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	st, err := s.snapshot()
+	if err != nil {
+		return nil, err
+	}
 	out := map[string]int{}
 	for _, n := range names {
-		v, err := s.version(n)
+		v, err := s.version(st, n)
 		if err != nil {
 			return nil, err
 		}
@@ -140,9 +197,7 @@ func dbNames(service string) (db, owner, group string, members [2]string) {
 
 // ActiveMember returns the login role a release of service connects as.
 func (s *Secrets) ActiveMember(service string) (string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	st, err := s.load()
+	st, err := s.snapshot()
 	if err != nil {
 		return "", err
 	}
@@ -192,7 +247,8 @@ func (s *Secrets) Materialize(service string, refs map[string]string, dir, dbUse
 
 // OwnerFile writes the owner password for a migrate run into a fresh
 // directory under tmpRoot (outside every release root) and returns the file
-// and a cleanup that removes the directory.
+// and a cleanup that removes the directory. CleanOwnerFiles removes any left
+// by a node that died during migrate.
 func (s *Secrets) OwnerFile(service, tmpRoot string) (string, func(), error) {
 	value, err := s.readValue(service + "-db-owner")
 	if err != nil {
@@ -212,6 +268,23 @@ func (s *Secrets) OwnerFile(service, tmpRoot string) (string, func(), error) {
 		return "", func() {}, err
 	}
 	return path, cleanup, nil
+}
+
+// CleanOwnerFiles removes migrate-* directories under tmpRoot, which only
+// OwnerFile creates; it runs at boot, before any migrate can.
+func CleanOwnerFiles(tmpRoot string) error {
+	dirs, err := filepath.Glob(filepath.Join(tmpRoot, "migrate-*"))
+	if err != nil {
+		return err
+	}
+	for _, d := range dirs {
+		if info, err := os.Lstat(d); err == nil && info.IsDir() {
+			if err := os.RemoveAll(d); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // superuser connects to the live PostgreSQL as its superuser.
@@ -252,22 +325,40 @@ func verifierFor(value string) (string, error) {
 	return v, nil
 }
 
+func id(n string) string { return pgx.Identifier{n}.Sanitize() }
+
+func exists(ctx context.Context, conn *pgx.Conn, query, name string) (bool, error) {
+	var ok bool
+	err := conn.QueryRow(ctx, query, name).Scan(&ok)
+	return ok, err
+}
+
+const (
+	roleExists     = `SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)`
+	databaseExists = `SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)`
+)
+
 // EnsureDatabase creates the service's roles and database if they are
 // missing, sets the passwords from the secret files, and grants (ID13,
-// ID28): records_app SELECT and INSERT on tables and USAGE, SELECT on
-// sequences that records_owner creates; platform_ops SELECT on both. It is
-// safe to run before every release.
+// ID28): the app group SELECT and INSERT on tables and USAGE, SELECT on
+// sequences that the owner creates; platform_ops SELECT on both. A member
+// logs in when it is the active one or the one a rotation is bringing in. The
+// node records each role and database it is about to create before creating
+// it, so a crash can leave a record without the object (dropped IF EXISTS
+// later) but never an object without a record. Safe to run before every
+// release.
 func (s *Secrets) EnsureDatabase(ctx context.Context, service string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, dbTimeout)
+	defer cancel()
 	db, owner, group, members := dbNames(service)
-	st, err := s.load()
+	pair := service + "-db-app"
+	st, err := s.snapshot()
 	if err != nil {
 		return err
 	}
-	active := "a"
-	if st.Active[service+"-db-app"] == "b" {
-		active = "b"
+	active, rotating := st.Active[pair], st.Rotating[pair]
+	if active == "" {
+		active = "a"
 	}
 	ownerV, err := s.verifierOf(service + "-db-owner")
 	if err != nil {
@@ -278,30 +369,32 @@ func (s *Secrets) EnsureDatabase(ctx context.Context, service string) error {
 		return err
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
-	id := func(n string) string { return pgx.Identifier{n}.Sanitize() }
-	exists := func(q, n string) (bool, error) {
-		var ok bool
-		err := conn.QueryRow(ctx, q, n).Scan(&ok)
-		return ok, err
-	}
-	created := map[string]bool{}
-	for _, c := range st.Created {
-		created[c] = true
-	}
-	ensureRole := func(name, attrs string) error {
-		ok, err := exists(`SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)`, name)
+	ensureRole := func(name, attrs string, settings ...string) error {
+		ok, err := exists(ctx, conn, roleExists, name)
 		if err != nil {
 			return err
 		}
 		verb := "ALTER"
 		if !ok {
 			verb = "CREATE"
-			created["role:"+name] = true
+			if err := s.update(func(st *secretState) { st.addCreated("role:" + name) }); err != nil {
+				return err
+			}
 		}
-		_, err = conn.Exec(ctx, verb+" ROLE "+id(name)+" "+attrs)
-		return err
+		if _, err := conn.Exec(ctx, verb+" ROLE "+id(name)+" "+attrs); err != nil {
+			return err
+		}
+		for _, set := range settings {
+			if _, err := conn.Exec(ctx, "ALTER ROLE "+id(name)+" SET "+set); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
-	if err := ensureRole(owner, "LOGIN PASSWORD '"+ownerV+"'"); err != nil {
+	// Bound what a session can wait for or run (CLAUDE.md, PostgreSQL
+	// privilege hygiene). An application lock wait gives up before the
+	// service's own 5 s write deadline; migrations get more room.
+	if err := ensureRole(owner, "LOGIN PASSWORD '"+ownerV+"'", "lock_timeout = '10s'", "statement_timeout = '60s'"); err != nil {
 		return err
 	}
 	if err := ensureRole(group, "NOLOGIN"); err != nil {
@@ -309,45 +402,32 @@ func (s *Secrets) EnsureDatabase(ctx context.Context, service string) error {
 	}
 	for i, m := range members {
 		letter := string("ab"[i])
-		v, err := s.verifierOf(service + "-db-app-" + letter)
+		v, err := s.verifierOf(pair + "-" + letter)
 		if err != nil {
 			return err
 		}
 		login := "NOLOGIN"
-		if letter == active {
+		if letter == active || letter == rotating {
 			login = "LOGIN"
 		}
-		if err := ensureRole(m, login+" PASSWORD '"+v+"'"); err != nil {
+		if err := ensureRole(m, login+" PASSWORD '"+v+"'", "lock_timeout = '4s'", "statement_timeout = '10s'"); err != nil {
 			return err
 		}
 		if _, err := conn.Exec(ctx, "GRANT "+id(group)+" TO "+id(m)); err != nil {
 			return err
 		}
-		// Bound what one application session can wait for or run
-		// (CLAUDE.md, PostgreSQL privilege hygiene): a lock wait gives up
-		// before the service's own 5 s write deadline.
-		for _, set := range []string{"lock_timeout = '4s'", "statement_timeout = '10s'"} {
-			if _, err := conn.Exec(ctx, "ALTER ROLE "+id(m)+" SET "+set); err != nil {
-				return err
-			}
-		}
 	}
-	ok, err := exists(`SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)`, db)
+	ok, err := exists(ctx, conn, databaseExists, db)
 	if err != nil {
 		return err
 	}
 	if !ok {
+		if err := s.update(func(st *secretState) { st.addCreated("database:" + db) }); err != nil {
+			return err
+		}
 		if _, err := conn.Exec(ctx, "CREATE DATABASE "+id(db)+" OWNER "+id(owner)+" TEMPLATE template0"); err != nil {
 			return err
 		}
-		created["database:"+db] = true
-	}
-	st.Created = st.Created[:0]
-	for c := range created {
-		st.Created = append(st.Created, c)
-	}
-	if err := s.save(st); err != nil {
-		return err
 	}
 
 	dbc, err := s.superuser(ctx, db)
@@ -375,73 +455,127 @@ func (s *Secrets) EnsureDatabase(ctx context.Context, service string) error {
 	return nil
 }
 
-// DropDatabase removes the service's database and the roles the node
-// created for it, and nothing else (delete only what you provably created).
-func (s *Secrets) DropDatabase(ctx context.Context, service string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	st, err := s.load()
-	if err != nil {
-		return err
-	}
-	db, owner, group, members := dbNames(service)
-	created := map[string]bool{}
-	for _, c := range st.Created {
-		created[c] = true
-	}
-	conn, err := s.superuser(ctx, "postgres")
+// RestrictMigrations takes back the app group's write access to the
+// migrations table, which the default privileges gave it when migrate
+// created the table: only the owner records schema versions.
+func (s *Secrets) RestrictMigrations(ctx context.Context, service string) error {
+	ctx, cancel := context.WithTimeout(ctx, dbTimeout)
+	defer cancel()
+	db, _, group, _ := dbNames(service)
+	conn, err := s.superuser(ctx, db)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
-	id := func(n string) string { return pgx.Identifier{n}.Sanitize() }
-	if created["database:"+db] {
-		if _, err := conn.Exec(ctx, "DROP DATABASE IF EXISTS "+id(db)+" WITH (FORCE)"); err != nil {
-			return err
-		}
-		delete(created, "database:"+db)
-	}
-	for _, r := range []string{members[0], members[1], group, owner} {
-		if created["role:"+r] {
-			if _, err := conn.Exec(ctx, "DROP ROLE IF EXISTS "+id(r)); err != nil {
-				return err
-			}
-			delete(created, "role:"+r)
-		}
-	}
-	st.Created = st.Created[:0]
-	for c := range created {
-		st.Created = append(st.Created, c)
-	}
-	delete(st.Active, service+"-db-app")
-	delete(st.Versions, service+"-db-app")
-	return s.save(st)
+	_, err = conn.Exec(ctx, "DO $$ BEGIN IF to_regclass('public.schema_migrations') IS NOT NULL THEN "+
+		"REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.schema_migrations FROM "+id(group)+"; END IF; END $$")
+	return err
 }
 
-// BeginRotation sets a new password on the inactive member of the pair and
-// lets it log in. It returns that member's role name. The active member
-// keeps working until FinishRotation (KTD9 step 6).
+// dropPlan splits a service's database objects into those the node's record
+// says it created (to drop, database first) and the rest (to keep).
+func dropPlan(st *secretState, service string) (drop, keep []string) {
+	db, owner, group, members := dbNames(service)
+	for _, item := range []string{"database:" + db, "role:" + members[0], "role:" + members[1], "role:" + group, "role:" + owner} {
+		if st.created(item) {
+			drop = append(drop, item)
+		} else {
+			keep = append(keep, item)
+		}
+	}
+	return drop, keep
+}
+
+// DropDatabase removes the service's database and the roles the node created
+// for it, and nothing else (delete only what you provably created). It
+// returns the objects of the service's names that exist but that the node
+// did not create, which it left in place.
+func (s *Secrets) DropDatabase(ctx context.Context, service string) ([]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, dbTimeout)
+	defer cancel()
+	st, err := s.snapshot()
+	if err != nil {
+		return nil, err
+	}
+	drop, keep := dropPlan(st, service)
+	conn, err := s.superuser(ctx, "postgres")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = conn.Close(context.Background()) }()
+	for _, item := range drop {
+		kind, name, _ := strings.Cut(item, ":")
+		stmt := "DROP ROLE IF EXISTS " + id(name)
+		if kind == "database" {
+			stmt = "DROP DATABASE IF EXISTS " + id(name) + " WITH (FORCE)"
+		}
+		if _, err := conn.Exec(ctx, stmt); err != nil {
+			return nil, err
+		}
+		if err := s.update(func(st *secretState) { st.removeCreated(item) }); err != nil {
+			return nil, err
+		}
+	}
+	var kept []string
+	for _, item := range keep {
+		kind, name, _ := strings.Cut(item, ":")
+		q := roleExists
+		if kind == "database" {
+			q = databaseExists
+		}
+		ok, err := exists(ctx, conn, q, name)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			kept = append(kept, item)
+		}
+	}
+	pair := service + "-db-app"
+	err = s.update(func(st *secretState) {
+		delete(st.Active, pair)
+		delete(st.Versions, pair)
+		delete(st.Rotating, pair)
+	})
+	return kept, err
+}
+
+// BeginRotation brings in the inactive member of the pair: it records the
+// rotation first (so EnsureDatabase keeps that member able to log in), then
+// writes a new password for it and sets it. It returns the member's role
+// name. The active member keeps working until FinishRotation (KTD9 step 6).
 func (s *Secrets) BeginRotation(ctx context.Context, service string) (string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	st, err := s.load()
+	ctx, cancel := context.WithTimeout(ctx, dbTimeout)
+	defer cancel()
+	_, _, _, members := dbNames(service)
+	pair := service + "-db-app"
+	st, err := s.snapshot()
 	if err != nil {
 		return "", err
 	}
-	_, _, _, members := dbNames(service)
-	pair := service + "-db-app"
-	inactive, letter := members[1], "b"
+	letter := "b"
 	if st.Active[pair] == "b" {
-		inactive, letter = members[0], "a"
+		letter = "a"
+	}
+	if r := st.Rotating[pair]; r != "" {
+		letter = r // resume an interrupted rotation with the same member
+	}
+	member := members[0]
+	if letter == "b" {
+		member = members[1]
+	}
+	if err := s.update(func(st *secretState) { st.Rotating[pair] = letter }); err != nil {
+		return "", err
 	}
 	value, err := randomPassword()
 	if err != nil {
 		return "", err
 	}
-	if err := writeAtomic(filepath.Join(s.dir, pair+"-"+letter), []byte(value)); err != nil {
+	file := filepath.Join(s.dir, pair+"-"+letter)
+	if err := writeAtomic(file, []byte(value)); err != nil {
 		return "", err
 	}
-	if err := os.Chmod(filepath.Join(s.dir, pair+"-"+letter), 0o640); err != nil {
+	if err := os.Chmod(file, 0o640); err != nil {
 		return "", err
 	}
 	v, err := verifierFor(value)
@@ -453,10 +587,10 @@ func (s *Secrets) BeginRotation(ctx context.Context, service string) (string, er
 		return "", err
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
-	if _, err := conn.Exec(ctx, "ALTER ROLE "+pgx.Identifier{inactive}.Sanitize()+" LOGIN PASSWORD '"+v+"'"); err != nil {
+	if _, err := conn.Exec(ctx, "ALTER ROLE "+id(member)+" LOGIN PASSWORD '"+v+"'"); err != nil {
 		return "", err
 	}
-	return inactive, nil
+	return member, nil
 }
 
 // FinishRotation records the outcome. On success the new member becomes
@@ -464,26 +598,19 @@ func (s *Secrets) BeginRotation(ctx context.Context, service string) (string, er
 // login and gets a random password. On failure the new member loses its
 // login again and the active member is unchanged.
 func (s *Secrets) FinishRotation(ctx context.Context, service, newMember string, ok bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	st, err := s.load()
-	if err != nil {
-		return err
-	}
+	ctx, cancel := context.WithTimeout(ctx, dbTimeout)
+	defer cancel()
 	_, _, _, members := dbNames(service)
 	pair := service + "-db-app"
-	retire := newMember
+	retire, newLetter := newMember, "b"
+	if newMember == members[0] {
+		newLetter = "a"
+	}
 	if ok {
 		retire = members[0]
-		st.Active[pair] = "b"
-		if newMember == members[0] {
+		if newLetter == "a" {
 			retire = members[1]
-			st.Active[pair] = "a"
 		}
-		if st.Versions[pair] == 0 {
-			st.Versions[pair] = 1
-		}
-		st.Versions[pair]++
 	}
 	value, err := randomPassword()
 	if err != nil {
@@ -498,10 +625,19 @@ func (s *Secrets) FinishRotation(ctx context.Context, service, newMember string,
 		return err
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
-	if _, err := conn.Exec(ctx, "ALTER ROLE "+pgx.Identifier{retire}.Sanitize()+" NOLOGIN PASSWORD '"+v+"'"); err != nil {
+	if _, err := conn.Exec(ctx, "ALTER ROLE "+id(retire)+" NOLOGIN PASSWORD '"+v+"'"); err != nil {
 		return err
 	}
-	return s.save(st)
+	return s.update(func(st *secretState) {
+		delete(st.Rotating, pair)
+		if ok {
+			st.Active[pair] = newLetter
+			if st.Versions[pair] == 0 {
+				st.Versions[pair] = 1
+			}
+			st.Versions[pair]++
+		}
+	})
 }
 
 func randomPassword() (string, error) {

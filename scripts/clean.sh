@@ -9,13 +9,12 @@ set -eu
 project=${COMPOSE_PROJECT_NAME:-ch-cloud-developer-platform}
 UID=$(id -u) GID=$(id -g)
 export UID GID
-scripts/one-runner.sh
 out=runs/clean-$(date -u +%Y%m%dT%H%M%SZ)-$$
 mkdir -p "$out"
 
 docker volume inspect "$project-backups" >/dev/null 2>&1 || docker volume create --label jobs.team=ch \
   --label jobs.repo=cloud-developer-platform --label jobs.retained=backups "$project-backups" >/dev/null
-docker compose up -d --wait > "$out/up.txt" 2>&1
+scripts/stack-baseline.sh up > "$out/up.txt" 2>&1
 status=0
 docker compose run --rm dev platform destroy --all > "$out/destroy.txt" 2>&1 || status=$?
 echo "clean: platform destroy --all exit status $status"

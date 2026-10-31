@@ -35,11 +35,11 @@ func (a app) create(args []string, stdout, stderr io.Writer) int {
 		return exitInvalidInput
 	}
 	if err := os.MkdirAll(filepath.Join(a.root, "services"), 0o755); err != nil {
-		fmt.Fprintf(stderr, "platform create: %v\n", err)
+		fmt.Fprintf(stderr, "platform create: %s\n", errText(err))
 		return exitFailed
 	}
 	if err := os.Mkdir(dst, 0o755); err != nil {
-		fmt.Fprintf(stderr, "platform create: %v\n", err)
+		fmt.Fprintf(stderr, "platform create: %s\n", errText(err))
 		return exitFailed
 	}
 	oldImport := modulePath + "/" + templateDir
@@ -81,7 +81,7 @@ func (a app) create(args []string, stdout, stderr io.Writer) int {
 		err = writeNewFile(filepath.Join(dst, createdMarker), id+"\n")
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "platform create: %v (partial copy left at %s)\n", err, dst)
+		fmt.Fprintf(stderr, "platform create: %s (partial copy left at %s)\n", errText(err), dst)
 		return exitFailed
 	}
 	fmt.Fprintf(stdout, "created %s from %s; next: platform build %s\n", dst, templateDir, id)

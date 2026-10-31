@@ -60,16 +60,16 @@ spec:
               drop: ["ALL"]
           {{- if .Values.secretRefs }}
           volumeMounts:
-            {{- range $name := values .Values.secretRefs | uniq | sortAlpha }}
-            - name: secret-{{ $name }}
+            {{- range $i, $name := values .Values.secretRefs | uniq | sortAlpha }}
+            - name: secret-{{ $i }}
               mountPath: /var/run/secrets/platform/{{ $name }}
               readOnly: true
             {{- end }}
           {{- end }}
       {{- if .Values.secretRefs }}
       volumes:
-        {{- range $name := values .Values.secretRefs | uniq | sortAlpha }}
-        - name: secret-{{ $name }}
+        {{- range $i, $name := values .Values.secretRefs | uniq | sortAlpha }}
+        - name: secret-{{ $i }}
           secret:
             secretName: {{ $name }}
             items:

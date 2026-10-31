@@ -16,6 +16,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"ch.local/cloud-developer-platform/internal/contracts"
+	"ch.local/cloud-developer-platform/internal/safejson"
 )
 
 // API is the node's admin API (KTD1, ID24). Every call except /healthz and
@@ -46,6 +47,7 @@ func (a *API) Handler() http.Handler {
 	mux.Handle("POST /v1/services/{id}/rollback", auth(a.mutate("rollback")))
 	mux.Handle("POST /v1/services/{id}/destroy", auth(a.mutate("destroy")))
 	mux.Handle("POST /v1/services/{id}/rotate/{secret}", auth(a.mutate("rotate")))
+	mux.Handle("POST /v1/services/{id}/images", auth(a.recordImage))
 	mux.Handle("GET /v1/services/{id}", auth(a.status))
 	mux.Handle("GET /v1/operations/{id}", auth(a.operation))
 	mux.Handle("GET /v1/secrets/{name}", auth(a.secret))
@@ -94,9 +96,7 @@ func (a *API) deploy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body deployBody
-	dec := json.NewDecoder(io.LimitReader(r.Body, MaxDeployBody))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&body); err != nil || body.Manifest == "" || body.ReadinessTimeoutSeconds < 0 || body.ReadinessTimeoutSeconds > 600 {
+	if err := readBody(r, MaxDeployBody, &body); err != nil || body.Manifest == "" || body.ReadinessTimeoutSeconds < 0 || body.ReadinessTimeoutSeconds > 600 {
 		writeError(w, http.StatusBadRequest, "invalid_request", `send {"manifest": "<yaml>", "renderedHash": "...", "readinessTimeoutSeconds": 0-600}`)
 		return
 	}
@@ -108,6 +108,12 @@ func (a *API) deploy(w http.ResponseWriter, r *http.Request) {
 	if m.ServiceID != service {
 		writeError(w, http.StatusBadRequest, "service_mismatch", "the manifest's serviceId differs from the URL")
 		return
+	}
+	for _, name := range secretNames(m) {
+		if contracts.OwnerOf(a.Services, name) != service {
+			writeError(w, http.StatusBadRequest, "secret_not_allowed", "a secret reference names a secret of another service")
+			return
+		}
 	}
 	if !a.checkLease(w, r) {
 		return
@@ -203,9 +209,15 @@ func (a *API) operation(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, op)
 }
 
-// secret answers existence and version, never the value (ID24).
+// secret answers existence and version, never the value (ID24). It answers
+// only for names a release may reference, so it never confirms that an
+// owner credential or one member of a pair exists.
 func (a *API) secret(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
+	if contracts.OwnerOf(a.Services, name) == "" {
+		writeError(w, http.StatusNotFound, "secret_not_found", "the node has no such secret")
+		return
+	}
 	v, err := a.Secrets.Version(name)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "secret_not_found", "the node has no such secret")
@@ -253,6 +265,47 @@ func (a *API) inventory(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, inv)
 }
 
+type imageBody struct {
+	Image string `json:"image"`
+}
+
+// recordImage records an image platform build pushed for the service, the
+// only images a destroy of the service may delete.
+func (a *API) recordImage(w http.ResponseWriter, r *http.Request) {
+	service := r.PathValue("id")
+	if !a.known(service) {
+		writeError(w, http.StatusBadRequest, "unknown_service", "this node has no proxy port for the service")
+		return
+	}
+	var body imageBody
+	if err := readBody(r, 4096, &body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_request", `send {"image": "registry:5000/ch/<service>@sha256:<64 hex>"}`)
+		return
+	}
+	if !a.checkLease(w, r) {
+		return
+	}
+	op, err := a.Engine.RecordImage(service, body.Image, r.Header.Get("X-Run-ID"))
+	if errors.Is(err, ErrNotOwnImage) {
+		writeError(w, http.StatusBadRequest, "image_not_allowed", "the image is not in the service's repository on "+contracts.Registry)
+		return
+	}
+	a.accepted(w, op, err)
+}
+
+// readBody decodes a request body of at most max bytes strictly: valid
+// UTF-8, no duplicate keys, no unknown fields, nothing after the value.
+func readBody(r *http.Request, max int64, v any) error {
+	b, err := io.ReadAll(io.LimitReader(r.Body, max+1))
+	if err != nil {
+		return err
+	}
+	if int64(len(b)) > max {
+		return errors.New("request body too large")
+	}
+	return safejson.Decode(b, v)
+}
+
 type leaseBody struct {
 	RunID string `json:"runId"`
 	Owner string `json:"owner"`
@@ -260,9 +313,7 @@ type leaseBody struct {
 
 func (a *API) lease(w http.ResponseWriter, r *http.Request) {
 	var body leaseBody
-	dec := json.NewDecoder(io.LimitReader(r.Body, 4096))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&body); err != nil || body.RunID == "" {
+	if err := readBody(r, 4096, &body); err != nil || body.RunID == "" {
 		writeError(w, http.StatusBadRequest, "invalid_request", `send {"runId": "...", "owner": "..."}`)
 		return
 	}

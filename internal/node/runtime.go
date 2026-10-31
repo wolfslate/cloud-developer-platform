@@ -37,6 +37,10 @@ type RealRuntime struct {
 
 	mu    sync.Mutex
 	procs map[string]*Process
+
+	// OnExit, when set, is called when a release process exits without
+	// having been stopped.
+	OnExit func(rel *Release)
 }
 
 // NewRealRuntime returns the runtime and one proxy per configured service.
@@ -172,6 +176,9 @@ func (rt *RealRuntime) Start(ctx context.Context, rel *Release) error {
 		if err := rt.migrate(ctx, rel, bin, root, logPath); err != nil {
 			return err
 		}
+		if err := rt.secrets.RestrictMigrations(ctx, rel.ServiceID); err != nil {
+			return fmt.Errorf("restricting the migrations table: %w", err)
+		}
 	}
 	secretEnv, err := rt.secrets.Materialize(rel.ServiceID, rel.Manifest.SecretRefs, filepath.Join(dir, "secrets"), rel.DBUser)
 	if err != nil {
@@ -186,7 +193,45 @@ func (rt *RealRuntime) Start(ctx context.Context, rel *Release) error {
 	rt.mu.Lock()
 	rt.procs[rel.ReleaseID] = p
 	rt.mu.Unlock()
+	go rt.watch(rel, p)
 	return nil
+}
+
+// watch notices a release process that exits without being stopped: it
+// closes the proxy if that process was serving it and tells the engine.
+func (rt *RealRuntime) watch(rel *Release, p *Process) {
+	<-p.Exited()
+	rt.mu.Lock()
+	own := rt.procs[rel.ReleaseID] == p
+	if own {
+		delete(rt.procs, rel.ReleaseID)
+	}
+	rt.mu.Unlock()
+	if !own {
+		return // Stop removed it first: an intended stop
+	}
+	if main, _, err := rt.slotPorts(rel.ServiceID, rel.Slot); err == nil {
+		if px := rt.proxies[rel.ServiceID]; px != nil && px.Target() != nil && px.Target().Host == fmt.Sprintf("127.0.0.1:%d", main) {
+			px.Set(nil)
+		}
+	}
+	if rt.OnExit != nil {
+		rt.OnExit(rel)
+	}
+}
+
+// Alive implements Runtime.
+func (rt *RealRuntime) Alive(rel *Release) bool {
+	p := rt.proc(rel.ReleaseID)
+	if p == nil {
+		return false
+	}
+	select {
+	case <-p.Exited():
+		return false
+	default:
+		return true
+	}
 }
 
 func (rt *RealRuntime) migrate(ctx context.Context, rel *Release, bin, root, logPath string) error {
@@ -312,7 +357,14 @@ func (rt *RealRuntime) Destroy(ctx context.Context, svc *Service, step *DestroyS
 	case "registry-manifest":
 		return DeleteManifest(ctx, step.Name)
 	case "database":
-		return rt.secrets.DropDatabase(ctx, svc.ID)
+		kept, err := rt.secrets.DropDatabase(ctx, svc.ID)
+		if err != nil {
+			return err
+		}
+		if len(kept) > 0 {
+			step.State, step.Detail = StepKept, "the node did not create "+strings.Join(kept, ", ")+"; left in place"
+		}
+		return nil
 	}
 	return fmt.Errorf("unknown destroy step %s", step.Kind)
 }

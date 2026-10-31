@@ -32,6 +32,48 @@ const ContractVersion = "platform.ch/v1"
 // MaxManifestBytes caps the size of a manifest before it is parsed.
 const MaxManifestBytes = 64 << 10
 
+// Registry is the only registry a release image may come from: the local
+// registry platform build pushes to.
+const Registry = "registry:5000"
+
+// reservedEnv are set by the platform itself on every release.
+var reservedEnv = map[string]bool{"LISTEN_ADDR": true, "ADMIN_ADDR": true, "DATABASE_USER": true, "GOMEMLIMIT": true, "GOMAXPROCS": true}
+
+// ReservedServiceID reports IDs no service may take: "base" names the shared
+// base image's repository, and <id>-drillbad names another service's drill
+// repository.
+func ReservedServiceID(id string) bool { return id == "base" || strings.HasSuffix(id, "-drillbad") }
+
+// SecretAllowed reports whether a service may reference a secret: its own
+// database pair (<id>-db-app) and its own secrets (<id>-...), but never its
+// owner credential or one member of the pair, which only the node hands out,
+// and never a database credential of another service whose ID starts with
+// this one (records-restore-db-app is not a secret of records). The node
+// also gives each name to the longest of its service IDs that matches
+// (OwnerOf).
+func SecretAllowed(serviceID, name string) bool {
+	if name == serviceID+"-db-app" {
+		return true
+	}
+	rest, ok := strings.CutPrefix(name, serviceID+"-")
+	if !ok || rest == "" {
+		return false
+	}
+	return !strings.HasSuffix(rest, "db-app") && !strings.Contains(rest, "-db-") && !strings.HasPrefix(rest, "db-")
+}
+
+// OwnerOf returns the service among services that a secret name belongs
+// to: the longest ID for which SecretAllowed holds, or "" for none.
+func OwnerOf(services []string, name string) string {
+	owner := ""
+	for _, s := range services {
+		if len(s) > len(owner) && SecretAllowed(s, name) {
+			owner = s
+		}
+	}
+	return owner
+}
+
 // Manifest is a service manifest, contract platform.ch/v1. Fields without
 // omitempty are required. Every value is a plain string, integer or mapping;
 // see docs/decisions/0001-service-manifest-v1.md.
@@ -94,6 +136,10 @@ func (p Problem) String() string {
 	fmt.Fprintf(&b, ": %s; hint: %s", escapeText(p.Message), escapeText(p.Hint))
 	return b.String()
 }
+
+// EscapeText is escapeText for other packages that print untrusted text
+// (node answers, registry errors).
+func EscapeText(s string) string { return escapeText(s) }
 
 // escapeText replaces every other (C*: controls, format characters such as
 // bidi overrides, surrogates, private use) and separator (Z*, including
@@ -376,8 +422,12 @@ func checkPolicy(m *Manifest, lines map[string]int) Problems {
 	if m.ContractVersion != ContractVersion {
 		add("unsupported_contract_version", "contractVersion", "the contract version is not supported", "use "+ContractVersion)
 	}
-	if !serviceIDPattern.MatchString(m.ServiceID) {
+	serviceOK := serviceIDPattern.MatchString(m.ServiceID)
+	if !serviceOK {
 		add("invalid_service_id", "serviceId", "the service ID is not a lower-case DNS label of at most 40 characters", "use lower-case letters, digits and '-', starting with a letter")
+	} else if ReservedServiceID(m.ServiceID) {
+		serviceOK = false
+		add("reserved_service_id", "serviceId", "the service ID is reserved (base, or ends in -drillbad)", "choose another service ID")
 	}
 	if code, msg, hint := checkImage(m.Image); code != "" {
 		add(code, "image", msg, hint)
@@ -421,6 +471,8 @@ func checkPolicy(m *Manifest, lines map[string]int) Problems {
 			add("env_conflict", path, "the name is set in both env and secretRefs", "keep it in one place")
 		case !envNamePattern.MatchString(name):
 			add("invalid_env_name", path, "not an upper-case environment variable name", "use A-Z, 0-9 and '_', not starting with a digit")
+		case reservedEnv[name]:
+			add("reserved_env_name", path, "the platform sets this variable itself", "remove it; the node and the chart set it")
 		case credentialName.MatchString(name):
 			add("inline_secret", path, "the name looks like a credential, so env must not hold its value", "move it to secretRefs as secret://<name>")
 		case strings.HasPrefix(value, "secret://"):
@@ -434,8 +486,12 @@ func checkPolicy(m *Manifest, lines map[string]int) Problems {
 		switch {
 		case !envNamePattern.MatchString(name):
 			add("invalid_env_name", path, "not an upper-case environment variable name", "use A-Z, 0-9 and '_', not starting with a digit")
+		case reservedEnv[name]:
+			add("reserved_env_name", path, "the platform sets this variable itself", "use another name")
 		case !secretRefPattern.MatchString(m.SecretRefs[name]):
 			add("invalid_secret_ref", path, "the value is not a secret:// reference", "use secret://<name> with a lower-case name")
+		case serviceOK && !SecretAllowed(m.ServiceID, strings.TrimPrefix(m.SecretRefs[name], "secret://")):
+			add("secret_not_allowed", path, "a service may reference only its own database pair (<service>-db-app) and its own secrets (<service>-...), never the owner credential or one member of the pair", "use secret://"+m.ServiceID+"-db-app")
 		}
 	}
 	return ps
@@ -455,6 +511,8 @@ func checkImage(image string) (code, msg, hint string) {
 		return "missing_image_digest", "the image reference has no digest", "append @sha256:<64 hex> (platform build writes it)"
 	case !repoPattern.MatchString(repo):
 		return "invalid_image", "the repository part is not host[:port]/path in lower case (credentials are not allowed)", "use host[:port]/path, lower case"
+	case repo[:strings.Index(repo, "/")] != Registry:
+		return "image_registry_not_allowed", "the image is not in the platform's registry", "push it with platform build; images come from " + Registry
 	case !digestPattern.MatchString(digest):
 		return "invalid_image_digest", "the digest is not sha256 followed by 64 lower-case hex characters", "copy the full digest from the build output"
 	}

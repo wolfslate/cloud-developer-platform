@@ -7,8 +7,12 @@ import (
 	"io/fs"
 	"log/slog"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
+	"time"
+
+	"ch.local/cloud-developer-platform/internal/contracts"
 )
 
 // Destroy step states.
@@ -65,7 +69,11 @@ func (e *Engine) destroy(ctx context.Context, op *Operation, service string) err
 		return nil // nothing left: a rerun of a completed destroy is a no-op
 	}
 	if svc.Destroy == nil {
-		svc.Destroy = &DestroyState{Started: e.stamp(), Steps: planDestroy(svc)}
+		others, err := e.imagesOfOtherServices(service)
+		if err != nil {
+			return err
+		}
+		svc.Destroy = &DestroyState{Started: e.stamp(), Steps: planDestroy(svc, others)}
 	}
 	svc.Op = e.snapshot(op)
 	if err := e.store.Save(svc); err != nil {
@@ -76,7 +84,10 @@ func (e *Engine) destroy(ctx context.Context, op *Operation, service string) err
 		if step.State == StepDone || step.State == StepKept {
 			continue
 		}
-		if err := e.rt.Destroy(ctx, svc, step); err != nil {
+		stepCtx, cancel := context.WithTimeout(ctx, destroyStepTimeout)
+		err := e.rt.Destroy(stepCtx, svc, step)
+		cancel()
+		if err != nil {
 			step.State, step.Detail = StepFailed, err.Error()
 			failed = append(failed, step.Kind+" "+step.Name)
 		} else if step.State != StepKept {
@@ -103,32 +114,73 @@ func (e *Engine) destroy(ctx context.Context, op *Operation, service string) err
 	return nil
 }
 
-// planDestroy lists every resource the node created for the service, each
-// once: processes first, so nothing is running from a directory that is
-// being removed.
-func planDestroy(svc *Service) []*DestroyStep {
+// destroyStepTimeout bounds each destroy step.
+const destroyStepTimeout = 2 * time.Minute
+
+// imagesOfOtherServices maps each image a release of another stored service
+// references to that release.
+func (e *Engine) imagesOfOtherServices(service string) (map[string]string, error) {
+	ids, err := e.store.List()
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, id := range ids {
+		if id == service {
+			continue
+		}
+		other, err := e.store.Load(id)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range other.Releases {
+			if r.Manifest != nil {
+				out[r.Manifest.Image] = r.ReleaseID
+			}
+		}
+	}
+	return out, nil
+}
+
+// planDestroy lists every resource of the service, each once: processes
+// first, so nothing is running from a directory that is being removed. An
+// image manifest is deleted only when platform build recorded it for this
+// service, it is in the service's own repository on the platform's registry,
+// and no other service's release uses it (ownership by record, not by name);
+// any other image a release referenced is listed as retained with the reason.
+func planDestroy(svc *Service, others map[string]string) []*DestroyStep {
 	var steps []*DestroyStep
 	for _, slot := range []string{"a", "b"} {
 		steps = append(steps, &DestroyStep{Kind: "process", Name: svc.ID + "/" + slot, State: StepPending})
 	}
-	digests := map[string]bool{}
+	images := map[string]bool{}
+	for _, img := range svc.Images {
+		images[img] = true
+	}
 	for _, r := range svc.Releases {
 		steps = append(steps, &DestroyStep{Kind: "rootfs", Name: r.ReleaseID, State: StepPending})
-		if r.ImageDigest != "" {
-			digests[r.Manifest.Image] = true
+		if r.Manifest != nil && r.ImageDigest != "" {
+			images[r.Manifest.Image] = true
 		}
 	}
-	var images []string
-	for img := range digests {
-		images = append(images, img)
+	recorded := map[string]bool{}
+	for _, img := range svc.Images {
+		recorded[img] = true
 	}
-	sort.Strings(images)
-	for _, img := range images {
+	var names []string
+	for img := range images {
+		names = append(names, img)
+	}
+	sort.Strings(names)
+	for _, img := range names {
 		step := &DestroyStep{Kind: "registry-manifest", Name: img, State: StepPending}
-		if !ownRepository(svc.ID, img) {
-			// Only the service's own repositories are provably its images;
-			// anything else (a deploy that named the shared base image) stays.
-			step.State, step.Detail = StepKept, "the image is not in the service's repository; left in place"
+		switch {
+		case !ownRepository(svc.ID, img):
+			step.State, step.Detail = StepKept, "the image is not in the service's repository on "+contracts.Registry+"; left in place"
+		case !recorded[img]:
+			step.State, step.Detail = StepKept, "platform build did not record this image for the service; left in place"
+		case others[img] != "":
+			step.State, step.Detail = StepKept, "release "+others[img]+" of another service uses it; left in place"
 		}
 		steps = append(steps, step)
 	}
@@ -137,13 +189,48 @@ func planDestroy(svc *Service) []*DestroyStep {
 }
 
 // ownRepository reports whether image is in ch/<service> or
-// ch/<service>-drillbad, the repositories platform build pushes the
-// service's images to.
+// ch/<service>-drillbad on the platform's registry, the repositories
+// platform build pushes the service's images to.
 func ownRepository(service, image string) bool {
 	repo, _, _ := strings.Cut(image, "@")
-	path := repo[strings.Index(repo, "/")+1:]
-	return path == "ch/"+service || path == "ch/"+service+"-drillbad"
+	return repo == contracts.Registry+"/ch/"+service || repo == contracts.Registry+"/ch/"+service+"-drillbad"
 }
+
+// RecordImage records an image platform build pushed for the service, so a
+// later destroy may delete it. It runs as an operation, so it never races a
+// deploy's state writes.
+func (e *Engine) RecordImage(service, image, runID string) (*Operation, error) {
+	if !ownRepository(service, image) || !digestRef.MatchString(image) {
+		return nil, fmt.Errorf("%w: the image is not <%s/ch/%s[-drillbad]>@sha256:<64 hex>", ErrNotOwnImage, contracts.Registry, service)
+	}
+	op, err := e.begin(service, "record-image", runID)
+	if err != nil {
+		return nil, err
+	}
+	snapshot := *op
+	e.launch(op, func(ctx context.Context, op *Operation) error {
+		svc, err := e.loadOrNew(service)
+		if err != nil {
+			return err
+		}
+		if svc.Destroy != nil {
+			return e.fail(op, ReasonServiceDestroying, errors.New("the service is being destroyed"))
+		}
+		for _, img := range svc.Images {
+			if img == image {
+				return nil
+			}
+		}
+		svc.Images = append(svc.Images, image)
+		return e.store.Save(svc)
+	})
+	return &snapshot, nil
+}
+
+// ErrNotOwnImage: an image outside the service's own repositories.
+var ErrNotOwnImage = errors.New("not the service's image")
+
+var digestRef = regexp.MustCompile(`@sha256:[0-9a-f]{64}$`)
 
 // LoadInventory returns the inventory of a completed destroy, or nil.
 func (e *Engine) LoadInventory(service string) (*Inventory, error) {

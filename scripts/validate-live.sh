@@ -4,10 +4,17 @@
 # (image_not_found), an invalid and a policy fixture. Each command's exit
 # status is printed on the line after its output.
 set -u
-ref=$(scripts/ko-build.sh records 2>/dev/null)
+m=$(mktemp --suffix=.yaml) err=$(mktemp)
+trap 'rm -f "$m" "$err"' EXIT
+# The build must succeed and print a digest reference: a failed build is
+# never treated as an empty reference.
+rc=0
+ref=$(scripts/ko-build.sh records 2>"$err") || rc=$?
+case $rc:$ref in
+  0:registry:5000/ch/records@sha256:*) ;;
+  *) echo "ko build failed (exit status $rc, printed '$ref'):"; tail -n 5 "$err"; exit 1 ;;
+esac
 echo "pushed image: $ref"
-m=$(mktemp --suffix=.yaml)
-trap 'rm -f "$m"' EXIT
 sed "s|^image: .*|image: registry:5000/ch/records@${ref#*@}|" tests/fixtures/manifests/valid/full.yaml > "$m"
 check() { # LABEL FILE
   echo "\$ platform validate $1"

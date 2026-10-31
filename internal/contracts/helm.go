@@ -1,7 +1,6 @@
 package contracts
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -12,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -85,7 +85,8 @@ func RenderHelm(ctx context.Context, chartDir, schemaDir string, values map[stri
 	cmd := exec.CommandContext(ctx, "helm", "template", name, chartDir, "--namespace", "default", "-f", tmp.Name())
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("%w: %s", ErrRender, oneLine(errOut.String()))
+		// helm's own text can quote a value, so it is not shown.
+		return nil, fmt.Errorf("%w: the values do not meet the chart's schema or a template failed", ErrRender)
 	}
 	rendered := out.Bytes()
 
@@ -95,7 +96,13 @@ func RenderHelm(ctx context.Context, chartDir, schemaDir string, values map[stri
 		"-kubernetes-version", KubernetesVersion, "-schema-location", location, "-")
 	k.Stdin, k.Stdout, k.Stderr = bytes.NewReader(rendered), &kOut, &kOut
 	if err := k.Run(); err != nil {
-		return nil, fmt.Errorf("%w: %s", ErrSchema, strings.TrimSpace(kOut.String()))
+		// kubeconform's per-object text can quote values; only its summary
+		// line (counts) is shown.
+		summary := kubeconformSummary.FindString(kOut.String())
+		if summary == "" {
+			summary = "kubeconform failed without a summary"
+		}
+		return nil, fmt.Errorf("%w: %s", ErrSchema, summary)
 	}
 	sum := sha256.Sum256(rendered)
 	return &Rendered{YAML: rendered, Hash: "sha256:" + hex.EncodeToString(sum[:])}, nil
@@ -103,16 +110,17 @@ func RenderHelm(ctx context.Context, chartDir, schemaDir string, values map[stri
 
 // VerifySchemas checks every file listed in schemaDir/SHA256SUMS.
 func VerifySchemas(schemaDir string) error {
-	f, err := os.Open(filepath.Join(schemaDir, "SHA256SUMS"))
+	sums, err := os.ReadFile(filepath.Join(schemaDir, "SHA256SUMS"))
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrSchemaChecksum, err)
 	}
-	defer f.Close()
+	if len(sums) == 0 {
+		return fmt.Errorf("%w: SHA256SUMS lists nothing", ErrSchemaChecksum)
+	}
 	n := 0
-	s := bufio.NewScanner(f)
-	for s.Scan() {
-		want, name, ok := strings.Cut(s.Text(), "  ")
-		if !ok || strings.Contains(name, "..") {
+	for _, line := range strings.Split(strings.TrimSuffix(string(sums), "\n"), "\n") {
+		want, name, ok := strings.Cut(line, "  ")
+		if !ok || len(want) != 64 || name == "" || strings.Contains(name, "..") || filepath.IsAbs(name) {
 			return fmt.Errorf("%w: bad line in SHA256SUMS", ErrSchemaChecksum)
 		}
 		b, err := os.ReadFile(filepath.Join(schemaDir, name))
@@ -125,14 +133,10 @@ func VerifySchemas(schemaDir string) error {
 		}
 		n++
 	}
-	if err := s.Err(); err != nil {
-		return err
-	}
 	if n == 0 {
 		return fmt.Errorf("%w: SHA256SUMS lists nothing", ErrSchemaChecksum)
 	}
 	return nil
 }
 
-// oneLine joins a tool's multi-line message so it prints on one line.
-func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
+var kubeconformSummary = regexp.MustCompile(`Summary: [0-9]+ resources? found (in [0-9]+ files?|parsing stdin) - Valid: [0-9]+, Invalid: [0-9]+, Errors: [0-9]+, Skipped: [0-9]+`)

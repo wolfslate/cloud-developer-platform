@@ -2,65 +2,62 @@
 # make demo (U9): under the node's run lease, create the sample service, build
 # it, validate, deploy, show status, deploy a second release that changes one
 # non-secret configuration value, roll back, show status and destroy, with no
-# manual edits. Runs in dev; the log is runs/<run-id>/demo.log.
+# manual edits. It refuses a service the node already knows, and destroys only
+# a service whose every release this run made. Runs in dev; each step's
+# output is in runs/<run-id>/ and the whole run in runs/<run-id>/demo.log.
 set -eu
 service=${DEMO_SERVICE:-records}
+drill=demo
 run_id=demo-$(date -u +%Y%m%dT%H%M%SZ)-$$
 out=runs/$run_id
+cli=platform
 mkdir -p "$out"
-log=$out/demo.log
 export PLATFORM_RUN_ID=$run_id
-
-# step CMD...: runs CMD with its output in the log; prints one summary line.
-step() {
-  echo "\$ $*" >> "$log"
-  rc=0
-  "$@" >> "$log" 2>&1 || rc=$?
-  echo "demo: $* -> exit status $rc" | tee -a "$log"
-  return "$rc"
-}
-release_of() { sed -n 's/^deploy .* succeeded: release \([^ ]*\) .*/\1/p;s/^rollback .* succeeded: release \([^ ]*\) .*/\1/p' "$log" | tail -n 1; }
+. scripts/lib.sh
 
 if [ -e "services/$service" ]; then
   echo "demo: services/$service already exists; a finished demo removes its own copy, so remove this one first" >&2
   exit 2
 fi
-step platform lease acquire "$run_id" demo
+require_unknown_service "$service" unknown-before-lease
+step lease platform lease acquire "$run_id" demo; expect lease 0
 ( while sleep 15; do platform lease heartbeat "$run_id" >/dev/null 2>&1 || exit 0; done ) &
 heartbeat=$!
 cleanup() {
   kill "$heartbeat" 2>/dev/null || true
-  platform lease release "$run_id" >> "$log" 2>&1 || echo "demo: could not release the lease $run_id" >&2
+  platform lease release "$run_id" >> "$out/demo.log" 2>&1 || echo "demo: could not release the lease $run_id" >&2
   # Remove the service copy only if `platform create` made it.
   if [ "$(cat "services/$service/.platform-created" 2>/dev/null)" = "$service" ]; then
     rm -r "services/$service"
   fi
 }
 trap cleanup EXIT
+require_unknown_service "$service" unknown-under-lease
 
-step platform create "$service"
-step platform build "$service"
-step platform validate "services/$service/service.yaml"
-step platform deploy "services/$service/service.yaml"
-first=$(release_of)
-step platform status "$service"
+step create platform create "$service"; expect create 0
+step build platform build "$service"; expect build 0
+step validate platform validate "services/$service/service.yaml"; expect validate 0
+step deploy platform deploy "services/$service/service.yaml"; expect deploy 0
+first=$(release_of deploy)
+step status platform status "$service"; expect status 0
 
 # The second release changes one non-secret value, so its manifest hash and
 # configuration revision differ.
 sed 's/^env:$/env:\n  DEMO_REVISION: "2"/' "services/$service/service.yaml" > "$out/service-v2.yaml"
 grep -q '^  DEMO_REVISION: "2"$' "$out/service-v2.yaml"
-step platform deploy "$out/service-v2.yaml"
-second=$(release_of)
+step deploy-v2 platform deploy "$out/service-v2.yaml"; expect deploy-v2 0
+second=$(release_of deploy-v2)
 if [ -z "$first" ] || [ -z "$second" ] || [ "$first" = "$second" ]; then
-  echo "demo: the second deploy did not create a new release ($first, then $second)" | tee -a "$log" >&2
-  exit 1
+  fail "the second deploy did not create a new release ($first, then $second)"
 fi
-echo "demo: first release $first, second release $second" | tee -a "$log"
+echo "demo: first release $first, second release $second" | tee -a "$out/demo.log"
 
-step platform rollback "$service"
-rolled=$(release_of)
-step platform status "$service"
-grep -q "^  $rolled rollback serving from $first " "$log" || { echo "demo: $rolled is not a serving rollback to $first" | tee -a "$log" >&2; exit 1; }
-step platform destroy "$service"
-step platform inventory
-echo "demo: passed (run $run_id): $first, $second, rollback $rolled to $first, destroyed; log $log" | tee -a "$log"
+step rollback platform rollback "$service"; expect rollback 0
+rolled=$(release_of rollback)
+step status-after-rollback platform status "$service"; expect status-after-rollback 0
+grep -q "^  $rolled rollback serving from $first run $run_id " "$out/status-after-rollback.txt" \
+  || fail "$rolled is not a serving rollback to $first made by this run"
+require_own_releases "$service" own-before-destroy
+step destroy platform destroy "$service"; expect destroy 0
+step inventory platform inventory; expect inventory 0
+echo "demo: passed (run $run_id): $first, $second, rollback $rolled to $first, destroyed; outputs in $out" | tee -a "$out/demo.log"

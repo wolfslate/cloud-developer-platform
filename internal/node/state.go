@@ -18,6 +18,7 @@ import (
 	"sync"
 
 	"ch.local/cloud-developer-platform/internal/contracts"
+	"ch.local/cloud-developer-platform/internal/safejson"
 )
 
 // Release is one release of a service: the contract's release record plus
@@ -29,6 +30,7 @@ type Release struct {
 	Slot     string              `json:"slot,omitempty"`
 	ExitCode *int                `json:"exitCode,omitempty"`
 	DBUser   string              `json:"dbUser,omitempty"`
+	RunID    string              `json:"runId,omitempty"` // the run whose operation created it
 }
 
 func (r *Release) setPhase(phase, at string) {
@@ -80,6 +82,9 @@ type Service struct {
 	Releases []*Release    `json:"releases"`
 	Op       *Operation    `json:"op,omitempty"`
 	Destroy  *DestroyState `json:"destroy,omitempty"`
+	// Images are the images platform build recorded for this service: the
+	// only registry manifests a destroy may delete (ID47).
+	Images []string `json:"images,omitempty"`
 }
 
 func (s *Service) release(id string) *Release {
@@ -126,7 +131,7 @@ func (s *Store) Load(id string) (*Service, error) {
 		return nil, err
 	}
 	var svc Service
-	if err := json.Unmarshal(b, &svc); err != nil {
+	if err := safejson.DecodeLoose(b, &svc); err != nil {
 		return nil, fmt.Errorf("state of %s: %w", id, err)
 	}
 	return &svc, nil
@@ -242,5 +247,5 @@ func readJSONFile(path string, v any) error {
 	if err != nil {
 		return err
 	}
-	return json.Unmarshal(b, v)
+	return safejson.DecodeLoose(b, v)
 }

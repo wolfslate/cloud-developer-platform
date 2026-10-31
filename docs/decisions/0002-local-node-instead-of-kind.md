@@ -10,15 +10,16 @@ The source doc's local path deploys to `kind`. On this host `kind` and `k3d` nee
 
 `node` is one Go binary in its own unprivileged container (host UID, 0.5 CPU, 640 MB, no host ports). It:
 
-- pulls a release image by digest from the local registry with go-containerregistry and verifies the digest it got;
-- flattens it into `/var/lib/node/releases/<service>/<rN>/root` through `os.Root`: permission bits only (no setuid), no device nodes, FIFOs, symlinks or hard links, at most 512 MiB and 20 000 files; the directory carries a marker naming its release;
+- pulls a release image by digest from the local registry (`registry:5000` only; any other host is refused) with go-containerregistry and verifies the digest it got;
+- flattens it into `/var/lib/node/releases/<service>/<rN>/root` through `os.Root`: permission bits only (no setuid), no device nodes, FIFOs, symlinks or hard links, at most 512 MiB and 20 000 entries (directories count), paths at most 1024 bytes and 32 levels; the directory carries a marker naming its release;
 - requires the entrypoint to be one static ELF binary (no `PT_INTERP`), because without a chroot an interpreter or shell would resolve on the node's own filesystem;
 - runs, for a manifest that references `secret://<service>-db-app`, `<entrypoint> migrate` as `<db>_owner` (password file in a temporary directory outside the release root, removed after), then the release in slot `a` or `b` with `LISTEN_ADDR` and `ADMIN_ADDR` on `127.0.0.1`, its configuration, `DATABASE_USER` (the active login member) and `DATABASE_PASSWORD_FILE` (a 0600 file under the release directory, removed when the release stops), plus `GOMEMLIMIT` and `GOMAXPROCS` from the declared limits;
 - probes the readiness path every 250 ms; the release record is written before the proxy moves (`switching` then `serving`), the previous slot drains for 5 s, gets SIGTERM, and SIGKILL after 10 s;
 - proxies each configured service (`records` on 8080, `records-restore` on 8081) to the serving slot, answers 503 while nothing serves, and never retries (keep-alives off, ID34);
-- keeps all state in one JSON file per service, written atomically; on boot it fails any unfinished release and operation with `node_restart` and relaunches the serving release, opening the proxy only after readiness passes;
+- keeps all state in one JSON file per service, written atomically; on boot it fails any unfinished release and operation with `node_restart` and relaunches the serving release, opening the proxy only after readiness passes. A serving process that exits on its own closes the proxy and is relaunched the same way; a relaunch is an operation that holds the service and retries 3 times (ID63);
 - serializes operations per service (409 with the holder) and runs them asynchronously;
-- creates the service's database (owned by `<db>_owner`), the NOLOGIN group `<db>_app` and two login members `<db>_app_a` and `<db>_app_b` (only one with LOGIN), with SCRAM verifiers and default privileges (ID13, ID28); rotation follows KTD9 step 6.
+- creates the service's database (owned by `<db>_owner`), the NOLOGIN group `<db>_app` and two login members `<db>_app_a` and `<db>_app_b` (only the active one with LOGIN, and the incoming one during a rotation), with SCRAM verifiers and default privileges (ID13, ID28), recording each object before it creates it so a destroy drops only what it made (ID64); rotation follows KTD9 step 6 (ID59);
+- hands a release only its own secrets: never the owner credential or one member of the pair, and never another service's (ID58); its secret endpoint never confirms that such a secret exists.
 
 ## What it does not do
 

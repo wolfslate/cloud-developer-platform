@@ -12,6 +12,8 @@ import (
 	"github.com/google/go-containerregistry/pkg/name"
 	"github.com/google/go-containerregistry/pkg/v1/mutate"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
+
+	"ch.local/cloud-developer-platform/internal/contracts"
 )
 
 // PulledImage is an extracted image ready to run.
@@ -30,7 +32,7 @@ var ErrUnsupportedImage = errors.New("unsupported image")
 // static ELF binary: without a chroot, an interpreter path or a shell would
 // resolve on the node's own filesystem (KTD1).
 func PullAndExtract(ctx context.Context, image, dest string, lim ExtractLimits) (*PulledImage, error) {
-	ref, err := name.NewDigest(image, name.Insecure)
+	ref, err := platformDigest(image)
 	if err != nil {
 		return nil, err
 	}
@@ -89,10 +91,26 @@ func checkStaticELF(root, entry string) error {
 	return nil
 }
 
+// ErrForeignRegistry: an image outside the platform's registry.
+var ErrForeignRegistry = errors.New("not the platform's registry")
+
+// platformDigest parses image and refuses any registry but the platform's,
+// so the node never pulls from, or deletes in, a registry it does not own.
+func platformDigest(image string) (name.Digest, error) {
+	ref, err := name.NewDigest(image, name.Insecure)
+	if err != nil {
+		return name.Digest{}, err
+	}
+	if ref.Context().RegistryStr() != contracts.Registry {
+		return name.Digest{}, fmt.Errorf("%w: images come from %s", ErrForeignRegistry, contracts.Registry)
+	}
+	return ref, nil
+}
+
 // DeleteManifest removes image's manifest from the registry by digest. A
 // manifest that is already gone counts as removed.
 func DeleteManifest(ctx context.Context, image string) error {
-	ref, err := name.NewDigest(image, name.Insecure)
+	ref, err := platformDigest(image)
 	if err != nil {
 		return err
 	}

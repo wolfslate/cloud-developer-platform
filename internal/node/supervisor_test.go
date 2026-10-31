@@ -2,6 +2,7 @@ package node
 
 import (
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strconv"
@@ -22,6 +23,17 @@ func TestMain(m *testing.M) {
 	case "ignore-term":
 		signal.Ignore(syscall.SIGTERM)
 		time.Sleep(time.Hour)
+	case "orphan":
+		// Start a child in the same process group that outlives this
+		// leader, write its PID, and exit.
+		self, _ := os.Executable()
+		cmd := exec.Command(self)
+		cmd.Env = []string{"NODE_TEST_HELPER=sleep"}
+		if err := cmd.Start(); err != nil {
+			os.Exit(2)
+		}
+		_ = os.WriteFile(os.Getenv("HELPER_OUT"), []byte(strconv.Itoa(cmd.Process.Pid)), 0o600)
+		os.Exit(0)
 	case "env":
 		_ = os.WriteFile(os.Getenv("HELPER_OUT"), []byte(os.Getenv("ONLY")+"|"+os.Getenv("HOME")), 0o600)
 		os.Exit(0)
@@ -88,5 +100,37 @@ func TestStopKillsAfterGrace(t *testing.T) {
 	}
 	if p.ExitCode() != -1 {
 		t.Fatalf("exit code %d, want -1 (signal)", p.ExitCode())
+	}
+}
+
+// A child that outlives the release's leader process is killed by Stop.
+func TestStopKillsChildrenThatOutliveTheLeader(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "pid")
+	p, err := StartProcess(helper(t, "orphan", "HELPER_OUT="+out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-p.Exited()
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, _ := strconv.Atoi(string(b))
+	if syscall.Kill(pid, 0) != nil {
+		t.Fatalf("child %d is not running before Stop", pid)
+	}
+	p.Stop(0, time.Second)
+	deadline := time.Now().Add(5 * time.Second)
+	for syscall.Kill(pid, 0) == nil {
+		// Reaped by init, or a zombie of this test's own children: either
+		// way it must stop running.
+		var ws syscall.WaitStatus
+		if wpid, _ := syscall.Wait4(pid, &ws, syscall.WNOHANG, nil); wpid == pid {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("child %d survived Stop", pid)
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 }

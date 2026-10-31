@@ -22,6 +22,8 @@ type fakeRuntime struct {
 	exitOn    map[string]int  // image -> exit code during starting
 	notReady  map[string]bool // image -> readiness never passes
 	block     chan struct{}   // when set, Pull waits on it
+	startGate chan struct{}   // when set, Start waits on it
+	startFail int             // the next startFail Start calls fail
 	serving   map[string]string
 	running   map[string]bool // release ID -> process running
 	failOnce  map[string]bool // destroy steps ("kind name") that fail the first time
@@ -63,13 +65,20 @@ func (f *fakeRuntime) Pull(_ context.Context, rel *Release) error {
 }
 
 func (f *fakeRuntime) Start(_ context.Context, rel *Release) error {
+	if f.startGate != nil {
+		<-f.startGate
+	}
 	f.log("start %s slot %s", rel.ReleaseID, rel.Slot)
 	if code, ok := f.exitOn[rel.ImageDigest]; ok {
 		return &ExitError{Code: code}
 	}
 	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.startFail > 0 {
+		f.startFail--
+		return &ExitError{Code: 1}
+	}
 	f.running[rel.ReleaseID] = true
-	f.mu.Unlock()
 	return nil
 }
 
@@ -99,6 +108,12 @@ func (f *fakeRuntime) Stop(_ context.Context, rel *Release, drain bool) error {
 	delete(f.running, rel.ReleaseID)
 	f.mu.Unlock()
 	return nil
+}
+
+func (f *fakeRuntime) Alive(rel *Release) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.running[rel.ReleaseID]
 }
 
 func (f *fakeRuntime) Destroy(_ context.Context, svc *Service, step *DestroyStep) error {
@@ -345,13 +360,13 @@ func TestReconcileAfterRestart(t *testing.T) {
 	}
 	e2.Wait()
 	svc, _ = store.Load("records")
-	if svc.Releases[1].Phase != contracts.PhaseFailed || svc.Releases[1].FailureReason != ReasonNodeRestart || svc.Op.State != OpFailed || svc.Op.ErrorCode != ReasonNodeRestart {
+	if svc.Releases[1].Phase != contracts.PhaseFailed || svc.Releases[1].FailureReason != ReasonNodeRestart || svc.Op.Kind != "relaunch" || svc.Op.State != OpSucceeded {
 		t.Fatalf("after restart: %s; op %+v", phases(svc), svc.Op)
 	}
 	if svc.Serving != "records/r1" || rt2.servingOf("records") != "records/r1" {
 		t.Fatalf("serving release not relaunched: %s, proxy %q", phases(svc), rt2.servingOf("records"))
 	}
-	want := []string{"start records/r1 slot a", "probe records/r1", "switch records -> records/r1"}
+	want := []string{"stop records/r1 drain=false", "start records/r1 slot a", "probe records/r1", "switch records -> records/r1"}
 	if strings.Join(rt2.calls, "|") != strings.Join(want, "|") {
 		t.Fatalf("reconcile calls %v, want %v (the proxy only after readiness)", rt2.calls, want)
 	}
@@ -392,5 +407,108 @@ func TestReleaseIDsAreMonotonicPerService(t *testing.T) {
 	}
 	if !sort.StringsAreSorted(ids) || strings.Join(ids, ",") != "records/r1,records/r2,records/r3" {
 		t.Fatalf("release IDs %v", ids)
+	}
+}
+
+// exit simulates the serving release's process exiting on its own.
+func (f *fakeRuntime) exit(e *Engine, store *Store, releaseID string) {
+	f.mu.Lock()
+	delete(f.running, releaseID)
+	f.mu.Unlock()
+	svc, _ := store.Load("records")
+	for _, r := range svc.Releases {
+		if r.ReleaseID == releaseID {
+			e.ProcessExited(r)
+		}
+	}
+}
+
+func count(calls []string, prefix string) int {
+	n := 0
+	for _, c := range calls {
+		if strings.HasPrefix(c, prefix) {
+			n++
+		}
+	}
+	return n
+}
+
+// A serving process that exits is relaunched by an operation of kind
+// relaunch, which holds the service until it ends and retries a failed start.
+func TestServingExitIsRelaunchedUnderTheServiceLock(t *testing.T) {
+	e, rt, store := newTestEngine(t)
+	e.relaunchBackoff = 0
+	deploy(t, e, manifest(goodDigest, "info"))
+	rt.calls = nil
+	rt.startGate = make(chan struct{})
+	rt.startFail = 1
+	rt.exit(e, store, "records/r1")
+	_, err := e.Deploy("records", DeployRequest{Manifest: manifest(good2Digest, "info")})
+	var busy *BusyError
+	if !errors.As(err, &busy) {
+		t.Fatalf("deploy during the relaunch: %v, want BusyError", err)
+	}
+	if svc := e.Status("records"); svc.Op == nil || svc.Op.Kind != "relaunch" || svc.Op.ID != busy.Holder {
+		t.Fatalf("status during the relaunch: %+v", svc.Op)
+	}
+	close(rt.startGate)
+	e.Wait()
+	svc, _ := store.Load("records")
+	if svc.Op.Kind != "relaunch" || svc.Op.State != OpSucceeded || svc.Serving != "records/r1" || !rt.Alive(svc.serving()) {
+		t.Fatalf("after the relaunch: %+v; %s", svc.Op, phases(svc))
+	}
+	if n := count(rt.calls, "start records/r1"); n != 2 {
+		t.Fatalf("start attempts %d, want 2 (one failure, one retry): %v", n, rt.calls)
+	}
+}
+
+func TestRelaunchGivesUpAfterItsAttempts(t *testing.T) {
+	e, rt, store := newTestEngine(t)
+	e.relaunchBackoff = 0
+	deploy(t, e, manifest(goodDigest, "info"))
+	rt.calls = nil
+	rt.startFail = 3
+	rt.exit(e, store, "records/r1")
+	e.Wait()
+	svc, _ := store.Load("records")
+	if svc.Op.Kind != "relaunch" || svc.Op.State != OpFailed || svc.Op.ErrorCode != ReasonRelaunchFailed {
+		t.Fatalf("relaunch outcome: %+v", svc.Op)
+	}
+	if n := count(rt.calls, "start records/r1"); n != 3 || rt.calls[len(rt.calls)-1] != "stop records/r1 drain=false" {
+		t.Fatalf("calls %v", rt.calls)
+	}
+}
+
+// An exit while another operation holds the service is relaunched when
+// that operation ends.
+func TestExitDuringAnOperationIsRelaunchedAfterIt(t *testing.T) {
+	e, rt, store := newTestEngine(t)
+	e.relaunchBackoff = 0
+	deploy(t, e, manifest(goodDigest, "info"))
+	rt.badImages[badDigest] = true
+	rt.block = make(chan struct{})
+	if _, err := e.Deploy("records", DeployRequest{Manifest: manifest(badDigest, "info")}); err != nil {
+		t.Fatal(err)
+	}
+	rt.exit(e, store, "records/r1")
+	close(rt.block)
+	e.Wait()
+	svc, _ := store.Load("records")
+	if svc.Op.Kind != "relaunch" || svc.Op.State != OpSucceeded || svc.Serving != "records/r1" || !rt.Alive(svc.serving()) {
+		t.Fatalf("after the failed deploy: %+v; %s", svc.Op, phases(svc))
+	}
+}
+
+// Redeploying the serving release is a no-op only while its process runs.
+func TestRedeployOfADeadServingReleaseStartsANewOne(t *testing.T) {
+	e, rt, store := newTestEngine(t)
+	deploy(t, e, manifest(goodDigest, "info"))
+	rt.mu.Lock()
+	delete(rt.running, "records/r1")
+	rt.mu.Unlock()
+	op := deploy(t, e, manifest(goodDigest, "info"))
+	svc, _ := store.Load("records")
+	if op.State != OpSucceeded || op.ReleaseID != "records/r2" || svc.Serving != "records/r2" {
+		t.Fatalf("op %+v; %s", op, phases(svc))
 	}
 }

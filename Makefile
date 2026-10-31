@@ -17,7 +17,7 @@ build:
 # Generates credentials (once), starts the stack, waits for health checks and
 # mirrors the pinned base image into the local registry (skipped when present).
 up: backups-volume
-	$(COMPOSE) up -d --wait
+	./scripts/stack-baseline.sh up
 	$(DEV) scripts/mirror-base.sh
 
 # The external backups volume (KTD15), created once with the repo's labels.
@@ -62,23 +62,20 @@ lint: backups-volume
 # create, build, validate, deploy, second deploy, rollback, destroy under the
 # node's run lease; log in runs/<run-id>/demo.log (U9).
 demo: up
-	./scripts/one-runner.sh
-	$(DEV) scripts/demo.sh
+	./scripts/one-runner.sh $(DEV) scripts/demo.sh
 
 # A deploy each of a bad image, a missing secret and a failing readiness
 # check, with a probe client that must see no failed request (M2 exit).
 failure-deploys: up
-	./scripts/one-runner.sh
-	$(DEV) go test -count=1 -v -tags e2e -run TestFailedDeploysKeepServing ./tests/e2e/
+	./scripts/one-runner.sh $(DEV) go test -count=1 -v -tags e2e -run TestFailedDeploysKeepServing ./tests/e2e/
 
 # A destroy interrupted by killing the node finishes on rerun (AE6).
 interrupted-destroy: up
-	./scripts/one-runner.sh
-	./scripts/interrupted-destroy.sh
+	./scripts/one-runner.sh ./scripts/interrupted-destroy.sh
 
 # Destroy, inventory, down -v; the backups volume is retained (KTD15).
 clean:
-	./scripts/clean.sh
+	./scripts/one-runner.sh ./scripts/clean.sh
 
 # Removes the retained backups volume, only if its labels say it is this
 # repo's backups volume.
@@ -90,7 +87,7 @@ purge-backups:
 # make demo and make clean from a fresh clone of HEAD under project
 # ch-cdp-fresh (KTD19).
 fresh-clone:
-	./scripts/fresh-clone.sh
+	./scripts/one-runner.sh ./scripts/fresh-clone.sh
 
 incident-drill restore-drill fault-drill helm-check rules-test ci:
 	@echo "make $@: not implemented in this milestone (M2)" >&2; exit 2

@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -114,5 +115,25 @@ func TestExtractStopsAtTheCaps(t *testing.T) {
 	), t.TempDir(), ExtractLimits{MaxBytes: 1024, MaxFiles: 1})
 	if !errors.Is(err, ErrTooLarge) {
 		t.Fatalf("file cap: %v", err)
+	}
+}
+
+// Directories count toward the entry cap, and paths are bounded in length
+// and depth.
+func TestExtractCountsDirectoriesAndBoundsPaths(t *testing.T) {
+	var dirs []entry
+	for i := 0; i < 5; i++ {
+		dirs = append(dirs, entry{name: fmt.Sprintf("d%d/", i), typ: tar.TypeDir, mode: 0o755})
+	}
+	if _, err := Extract(tarOf(t, dirs...), t.TempDir(), ExtractLimits{MaxBytes: 1024, MaxFiles: 3}); !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("directory cap: %v", err)
+	}
+	deep := strings.Repeat("d/", maxPathDepth) + "f"
+	if _, err := Extract(tarOf(t, entry{name: deep, typ: tar.TypeReg, mode: 0o644, body: "x"}), t.TempDir(), limits); !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("depth cap: %v", err)
+	}
+	long := strings.Repeat("x", maxPathBytes+1)
+	if _, err := Extract(tarOf(t, entry{name: long, typ: tar.TypeReg, mode: 0o644, body: "x"}), t.TempDir(), limits); !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("length cap: %v", err)
 	}
 }

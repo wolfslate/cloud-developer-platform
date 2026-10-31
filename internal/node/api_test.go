@@ -29,11 +29,13 @@ func newTestAPI(t *testing.T) (*httptest.Server, *Engine, *fakeRuntime) {
 	t.Helper()
 	e, rt, _ := newTestEngine(t)
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "records-db-app-a"), []byte("x"), 0o600); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"records-db-app-a", "records-db-app-b", "records-db-owner", "records-api-key", "billing-api-key", "node-admin-token"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	api := &API{Engine: e, Leases: NewLeases(t.TempDir(), time.Minute), Secrets: NewSecrets(dir, dir, t.TempDir(), "postgres"),
-		Services: []string{"records"}, Token: func() (string, error) { return "tok", nil }}
+		Services: []string{"records", "records-restore"}, Token: func() (string, error) { return "tok", nil }}
 	srv := httptest.NewServer(api.Handler())
 	t.Cleanup(srv.Close)
 	return srv, e, rt
@@ -129,12 +131,69 @@ func TestDeployIsAcceptedAndConflictsAndLeases(t *testing.T) {
 
 func TestSecretEndpointNeverReturnsTheValue(t *testing.T) {
 	srv, _, _ := newTestAPI(t)
-	code, out := call(t, srv, "GET", "/v1/secrets/records-db-app-a", "tok", "")
+	code, out := call(t, srv, "GET", "/v1/secrets/records-api-key", "tok", "")
 	if code != 200 || out["version"] != float64(1) || strings.Contains(jsonString(out), `"x"`) {
 		t.Fatalf("existing secret: %d %v", code, out)
 	}
 	if code, _ := call(t, srv, "GET", "/v1/secrets/missing", "tok", ""); code != 404 {
 		t.Fatalf("missing secret: %d", code)
+	}
+}
+
+// The endpoint never confirms an owner credential, one member of a pair,
+// or a secret no service of the node may reference, even when it exists.
+func TestSecretEndpointHidesOwnerAndMemberSecrets(t *testing.T) {
+	srv, _, _ := newTestAPI(t)
+	for _, name := range []string{"records-db-owner", "records-db-app-a", "records-db-app-b", "billing-api-key", "node-admin-token"} {
+		if code, out := call(t, srv, "GET", "/v1/secrets/"+name, "tok", ""); code != 404 || out["error"] != "secret_not_found" {
+			t.Fatalf("%s: %d %v", name, code, out)
+		}
+	}
+}
+
+// The live reproduction of the review: a manifest that hands the owner
+// credential to a release is refused by the node, whatever the CLI did.
+func TestNodeRefusesOwnerAndForeignSecretReferences(t *testing.T) {
+	srv, e, _ := newTestAPI(t)
+	for _, ref := range []string{"records-db-owner", "records-db-app-a", "records-restore-db-app", "records-restore-api-key"} {
+		m := strings.Replace(goodManifest, "DATABASE_PASSWORD_FILE: secret://records-db-app", "OWNER_PW_FILE: secret://"+ref, 1)
+		code, out := call(t, srv, "POST", "/v1/services/records/deploy", "tok", deployBodyOf(m))
+		if code != 400 || (out["error"] != "invalid_manifest" && out["error"] != "secret_not_allowed") {
+			t.Fatalf("%s: %d %v", ref, code, out)
+		}
+	}
+	e.Wait()
+	if svc, _ := e.store.Load("records"); svc != nil {
+		t.Fatalf("a refused deploy left state: %s", phases(svc))
+	}
+}
+
+func TestRequestBodiesAreStrict(t *testing.T) {
+	srv, _, _ := newTestAPI(t)
+	for _, body := range []string{
+		`{"runId":"a","runId":"b","owner":"x"}`,
+		`{"runId":"a","owner":"x"} {}`,
+		`{"runId":"a","owner":"x","extra":1}`,
+		"{\"runId\":\"a\xff\",\"owner\":\"x\"}",
+	} {
+		if code, _ := call(t, srv, "POST", "/v1/lease", "tok", body); code != 400 {
+			t.Fatalf("%q: %d", body, code)
+		}
+	}
+}
+
+func TestImageEndpointRecordsOnlyTheServiceImages(t *testing.T) {
+	srv, e, _ := newTestAPI(t)
+	img := func(s string) string { return `{"image":"` + s + `"}` }
+	if code, out := call(t, srv, "POST", "/v1/services/records/images", "tok", img("registry:5000/ch/base@"+goodDigest)); code != 400 || out["error"] != "image_not_allowed" {
+		t.Fatalf("base image: %d %v", code, out)
+	}
+	if code, _ := call(t, srv, "POST", "/v1/services/records/images", "tok", img("registry:5000/ch/records@"+goodDigest)); code != 202 {
+		t.Fatalf("own image: %d", code)
+	}
+	e.Wait()
+	if svc, _ := e.store.Load("records"); svc == nil || len(svc.Images) != 1 {
+		t.Fatalf("recorded images: %+v", svc)
 	}
 }
 

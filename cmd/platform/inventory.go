@@ -1,13 +1,15 @@
 package main
 
 import (
-	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"strings"
+
+	"ch.local/cloud-developer-platform/internal/safejson"
 )
 
 // InventoryEntry is one object in the merged inventory (KTD15).
@@ -59,25 +61,28 @@ func (a app) inventory(args []string, stdout, stderr io.Writer) int {
 	if !*merge {
 		var raw json.RawMessage
 		if err := a.node.do(http.MethodGet, "/v1/inventory", nil, &raw); err != nil {
-			fmt.Fprintf(stderr, "platform inventory: %v\n", err)
+			fmt.Fprintf(stderr, "platform inventory: %s\n", errText(err))
 			return exitFor(err)
 		}
 		if *save != "" {
 			if err := os.WriteFile(*save, append(raw, '\n'), 0o644); err != nil {
-				fmt.Fprintf(stderr, "platform inventory: %v\n", err)
+				fmt.Fprintf(stderr, "platform inventory: %s\n", errText(err))
 				return exitFailed
 			}
 			fmt.Fprintf(stdout, "saved the node inventory to %s\n", *save)
 			return 0
 		}
 		var v any
-		_ = json.Unmarshal(raw, &v)
+		if err := safejson.DecodeLoose(raw, &v); err != nil {
+			fmt.Fprintf(stderr, "platform inventory: the node's answer: %s\n", errText(err))
+			return exitFailed
+		}
 		printJSON(stdout, v)
 		return 0
 	}
 	entries, err := mergeInventory(*nodeFile, *before, *after, *backups)
 	if err != nil {
-		fmt.Fprintf(stderr, "platform inventory: %v\n", err)
+		fmt.Fprintf(stderr, "platform inventory: %s\n", errText(err))
 		return exitInvalidInput
 	}
 	counts := map[string]int{}
@@ -90,7 +95,7 @@ func (a app) inventory(args []string, stdout, stderr io.Writer) int {
 		if e.Removal != "" {
 			line += "; remove with: " + e.Removal
 		}
-		fmt.Fprintln(stdout, line)
+		fmt.Fprintln(stdout, esc(line))
 	}
 	fmt.Fprintf(stdout, "inventory: %d owned-removed, %d retained, %d failed-to-delete\n", counts["owned-removed"], counts["retained"], counts["failed-to-delete"])
 	if counts["failed-to-delete"] > 0 {
@@ -105,7 +110,7 @@ func mergeInventory(nodeFile, beforeFile, afterFile, backups string) ([]Inventor
 	if err != nil {
 		return nil, err
 	}
-	if err := json.Unmarshal(b, &node); err != nil {
+	if err := safejson.DecodeLoose(b, &node); err != nil {
 		return nil, fmt.Errorf("%s: %w", nodeFile, err)
 	}
 	before, err := readHostListing(beforeFile)
@@ -123,7 +128,7 @@ func mergeInventory(nodeFile, beforeFile, afterFile, backups string) ([]Inventor
 			switch s.State {
 			case "removed":
 			case "retained":
-				e.Status, e.Reason = "retained", s.Detail
+				e.Status, e.Reason, e.Removal = "retained", s.Detail, retainedRemoval(s.Kind, s.Name)
 			default:
 				e.Status, e.Reason = "failed-to-delete", s.Detail
 			}
@@ -165,25 +170,35 @@ func mergeInventory(nodeFile, beforeFile, afterFile, backups string) ([]Inventor
 	return out, nil
 }
 
+// retainedRemoval is how an operator removes an object the node left in
+// place, once they have checked that nothing else needs it.
+func retainedRemoval(kind, name string) string {
+	switch kind {
+	case "registry-manifest":
+		return "docker compose run --rm dev crane delete --insecure " + name + " (only if no other service uses it)"
+	case "database":
+		return "inspect the objects named in the reason in postgres and drop them by hand if nothing uses them"
+	}
+	return ""
+}
+
 // readHostListing reads one JSON object per line (scripts/inventory-host.sh).
+// Lines end at "\n" only and may be of any length.
 func readHostListing(path string) ([]hostObject, error) {
-	f, err := os.Open(path)
+	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
 	var out []hostObject
-	s := bufio.NewScanner(f)
-	for s.Scan() {
-		line := strings.TrimSpace(s.Text())
-		if line == "" {
+	for i, line := range bytes.Split(b, []byte("\n")) {
+		if len(bytes.TrimSpace(line)) == 0 {
 			continue
 		}
 		var o hostObject
-		if err := json.Unmarshal([]byte(line), &o); err != nil || o.Kind == "" || o.Name == "" {
-			return nil, fmt.Errorf("%s: bad line %q", path, line)
+		if err := safejson.Decode(line, &o); err != nil || o.Kind == "" || o.Name == "" {
+			return nil, fmt.Errorf("%s: line %d is not {\"kind\", \"name\"}", path, i+1)
 		}
 		out = append(out, o)
 	}
-	return out, s.Err()
+	return out, nil
 }

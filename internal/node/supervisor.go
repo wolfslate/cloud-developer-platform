@@ -74,18 +74,21 @@ func (p *Process) ExitCode() int {
 
 // Stop waits drain (requests in flight finish), sends SIGTERM to the process
 // group, and sends SIGKILL if it is still running after grace (KTD1, U6:
-// 5 s drain, 10 s grace).
+// 5 s drain, 10 s grace). The group gets a final SIGKILL in every case, so a
+// child that outlived the leader is not left running.
 func (p *Process) Stop(drain, grace time.Duration) {
+	pgid := p.cmd.Process.Pid
+	defer func() { _ = syscall.Kill(-pgid, syscall.SIGKILL) }()
 	select {
 	case <-p.done:
 		return
 	case <-time.After(drain):
 	}
-	_ = syscall.Kill(-p.cmd.Process.Pid, syscall.SIGTERM)
+	_ = syscall.Kill(-pgid, syscall.SIGTERM)
 	select {
 	case <-p.done:
 	case <-time.After(grace):
-		_ = syscall.Kill(-p.cmd.Process.Pid, syscall.SIGKILL)
+		_ = syscall.Kill(-pgid, syscall.SIGKILL)
 		<-p.done
 	}
 }

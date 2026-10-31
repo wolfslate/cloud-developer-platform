@@ -3,14 +3,26 @@
 # Lists, one JSON object per line, every container, volume and network of the
 # compose project and the project's external backups volume. The node cannot
 # see Docker (no socket), so this host-side listing completes its inventory
-# (KTD15).
+# (KTD15). Each docker command's own exit status is checked: a failed listing
+# is an error, never an empty one.
 set -eu
 project=${1:?usage: $0 <project> <output>}
 out=${2:?usage: $0 <project> <output>}
-{
-  docker ps -a --filter "label=com.docker.compose.project=$project" --format '{{.Names}}' | sed 's/.*/{"kind":"container","name":"&"}/'
-  docker volume ls -q --filter "label=com.docker.compose.project=$project" | sed 's/.*/{"kind":"volume","name":"&"}/'
-  docker volume ls -q --filter "label=jobs.repo=cloud-developer-platform" --filter "label=jobs.retained=backups" \
-    | grep -x "$project-backups" | sed 's/.*/{"kind":"volume","name":"&"}/' || true
-  docker network ls -q --filter "label=com.docker.compose.project=$project" --format '{{.Name}}' | sed 's/.*/{"kind":"network","name":"&"}/'
-} | sort > "$out"
+tmp=$(mktemp)
+trap 'rm -f "$tmp" "$tmp.list"' EXIT
+# list KIND CMD...: runs CMD (one name per line) and appends a JSON object
+# per name; fails if CMD fails.
+list() {
+  kind=$1; shift
+  "$@" > "$tmp.list" || { echo "inventory-host: listing ${kind}s failed: $*" >&2; exit 1; }
+  sed "s/.*/{\"kind\":\"$kind\",\"name\":\"&\"}/" "$tmp.list" >> "$tmp"
+}
+list container docker ps -a --filter "label=com.docker.compose.project=$project" --format '{{.Names}}'
+list volume docker volume ls -q --filter "label=com.docker.compose.project=$project"
+docker volume ls -q --filter "label=jobs.repo=cloud-developer-platform" --filter "label=jobs.retained=backups" > "$tmp.list" \
+  || { echo "inventory-host: listing the backups volume failed" >&2; exit 1; }
+while IFS= read -r v; do
+  [ "$v" != "$project-backups" ] || echo "{\"kind\":\"volume\",\"name\":\"$v\"}" >> "$tmp"
+done < "$tmp.list"
+list network docker network ls -q --filter "label=com.docker.compose.project=$project" --format '{{.Name}}'
+sort "$tmp" > "$out"

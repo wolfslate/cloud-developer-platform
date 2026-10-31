@@ -2,9 +2,12 @@ package node
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
+
+	"ch.local/cloud-developer-platform/internal/contracts"
 )
 
 func destroyOp(t *testing.T, e *Engine) *Operation {
@@ -12,8 +15,18 @@ func destroyOp(t *testing.T, e *Engine) *Operation {
 	return run(t, e, func() (*Operation, error) { return e.Destroy("records", "") })
 }
 
+// record registers an image as platform build does.
+func record(t *testing.T, e *Engine, digest string) {
+	t.Helper()
+	if op := run(t, e, func() (*Operation, error) { return e.RecordImage("records", "registry:5000/ch/records@"+digest, "") }); op.State != OpSucceeded {
+		t.Fatalf("record image: %+v", op)
+	}
+}
+
 func TestDestroyRemovesEverythingOnceAndRerunIsANoOp(t *testing.T) {
 	e, rt, store := newTestEngine(t)
+	record(t, e, goodDigest)
+	record(t, e, good2Digest)
 	deploy(t, e, manifest(goodDigest, "info"))
 	deploy(t, e, manifest(good2Digest, "info"))
 	rt.calls = nil
@@ -53,6 +66,7 @@ func TestDestroyRemovesEverythingOnceAndRerunIsANoOp(t *testing.T) {
 // that finished, and the inventory lists every object once.
 func TestInterruptedDestroyCompletesOnRerun(t *testing.T) {
 	e, rt, store := newTestEngine(t)
+	record(t, e, goodDigest)
 	deploy(t, e, manifest(goodDigest, "info"))
 	rt.failOnce["rootfs records/r1"] = true
 	rt.calls = nil
@@ -129,5 +143,63 @@ func TestDestroyKeepsImagesOutsideTheServiceRepositories(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("the base image is not listed as retained: %+v", inv.Steps)
+	}
+}
+
+// Ownership by record: destroy deletes an image only when platform build
+// recorded it for the service and no other service's release uses it.
+func TestDestroyDeletesOnlyRecordedImagesNoOtherServiceUses(t *testing.T) {
+	e, rt, store := newTestEngine(t)
+	record(t, e, goodDigest)
+	record(t, e, badDigest)
+	deploy(t, e, manifest(goodDigest, "info"))
+	deploy(t, e, manifest(good2Digest, "info"))
+	rt.badImages[badDigest] = true
+	deploy(t, e, manifest(badDigest, "info"))
+	other := &Service{ID: "records-restore", Next: 2, Releases: []*Release{{ReleaseRecord: contracts.ReleaseRecord{ReleaseID: "records-restore/r1", Phase: contracts.PhaseServing}, Manifest: manifest(goodDigest, "info")}}}
+	if err := store.Save(other); err != nil {
+		t.Fatal(err)
+	}
+	rt.calls = nil
+	if op := destroyOp(t, e); op.State != OpSucceeded {
+		t.Fatalf("destroy: %+v", op)
+	}
+	inv, _ := e.LoadInventory("records")
+	got := map[string]string{}
+	for _, s := range inv.Steps {
+		if s.Kind == "registry-manifest" {
+			got[imageDigest(s.Name)] = s.State + ": " + s.Detail
+		}
+	}
+	if !strings.HasPrefix(got[goodDigest], StepKept+": release records-restore/r1 of another service") ||
+		!strings.HasPrefix(got[good2Digest], StepKept+": platform build did not record") ||
+		got[badDigest] != StepDone+": " {
+		t.Fatalf("image steps %v", got)
+	}
+	if count(rt.calls, "destroy registry-manifest") != 1 {
+		t.Fatalf("calls %v", rt.calls)
+	}
+}
+
+func TestRecordImageTakesOnlyTheServiceRepositories(t *testing.T) {
+	e, _, store := newTestEngine(t)
+	for _, img := range []string{
+		"registry:5000/ch/base@" + goodDigest,
+		"registry:5000/ch/records-restore@" + goodDigest,
+		"elsewhere:5000/ch/records@" + goodDigest,
+		"registry:5000/ch/records:latest",
+	} {
+		if _, err := e.RecordImage("records", img, ""); !errors.Is(err, ErrNotOwnImage) {
+			t.Fatalf("%s: %v", img, err)
+		}
+	}
+	if op := run(t, e, func() (*Operation, error) {
+		return e.RecordImage("records", "registry:5000/ch/records-drillbad@"+goodDigest, "")
+	}); op.State != OpSucceeded {
+		t.Fatalf("drill image: %+v", op)
+	}
+	svc, _ := store.Load("records")
+	if len(svc.Images) != 1 {
+		t.Fatalf("images %v", svc.Images)
 	}
 }

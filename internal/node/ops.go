@@ -62,8 +62,12 @@ type Runtime interface {
 	Switch(service string, rel *Release)
 	// Stop stops rel's process; drain waits before signalling.
 	Stop(ctx context.Context, rel *Release, drain bool) error
-	// Destroy removes one resource of a service being destroyed.
+	// Destroy removes one resource of a service being destroyed. It may set
+	// step.State to StepKept, with the reason in step.Detail, for what it
+	// left in place on purpose.
 	Destroy(ctx context.Context, svc *Service, step *DestroyStep) error
+	// Alive reports whether rel's process is running.
+	Alive(rel *Release) bool
 }
 
 // DeployRequest is a validated manifest to deploy. Kind is "deploy" or
@@ -91,13 +95,16 @@ type Engine struct {
 
 	// OnFinish, when set, is called with each operation's final state.
 	OnFinish func(Operation)
+
+	relaunchAttempts int
+	relaunchBackoff  time.Duration
 }
 
 // NewEngine returns an engine. readinessTimeout is the default for deploys
 // that do not set one.
 func NewEngine(store *Store, rt Runtime, readinessTimeout time.Duration) *Engine {
 	return &Engine{store: store, rt: rt, readinessTimeout: readinessTimeout, now: time.Now,
-		busy: map[string]*Operation{}, ops: map[string]*Operation{}}
+		busy: map[string]*Operation{}, ops: map[string]*Operation{}, relaunchAttempts: 3, relaunchBackoff: 5 * time.Second}
 }
 
 func (e *Engine) stamp() string { return e.now().UTC().Format("2006-01-02T15:04:05.000Z07:00") }
@@ -193,6 +200,13 @@ func (e *Engine) launch(op *Operation, fn func(ctx context.Context, op *Operatio
 			if serr := e.store.Save(svc); serr != nil {
 				slog.Error("saving operation outcome", "op", op.ID, "error", serr)
 			}
+			// A serving process that exited while this operation held
+			// the service is brought back now that it is free.
+			if rel := svc.serving(); rel != nil && svc.Destroy == nil && op.Kind != "relaunch" && !e.rt.Alive(rel) {
+				if _, rerr := e.Relaunch(op.Service); rerr != nil {
+					slog.Warn("relaunch not started", "release", rel.ReleaseID, "error", rerr)
+				}
+			}
 		}
 	}()
 }
@@ -247,16 +261,27 @@ func (e *Engine) deploy(ctx context.Context, op *Operation, service string, req 
 	versions, verr := e.rt.SecretVersions(ctx, names)
 	manifestHash := hashJSON(m)
 	digest := imageDigest(m.Image)
+	// The same content is a no-op only while its process really runs;
+	// otherwise the deploy starts it again as a new release.
 	if cur := svc.serving(); verr == nil && req.Kind == "deploy" && cur != nil &&
-		cur.ManifestHash == manifestHash && cur.ImageDigest == digest && sameVersions(cur.SecretVersions, versions) {
+		cur.ManifestHash == manifestHash && cur.ImageDigest == digest && sameVersions(cur.SecretVersions, versions) && e.rt.Alive(cur) {
 		e.setRelease(op, cur.ReleaseID)
 		return nil
 	}
+	content := &Release{Manifest: m}
+	content.ManifestHash, content.ImageDigest, content.RenderedHash, content.ConfigRevision = manifestHash, digest, req.RenderedHash, configRevision(m)
+	return e.startRelease(ctx, op, svc, req.Kind, "", content, versions, verr, req.DBUser, req.ReadinessTimeout, contracts.PhaseSuperseded)
+}
 
-	rel := e.newRelease(svc, req.Kind, "")
-	rel.Manifest, rel.ManifestHash, rel.ImageDigest = m, manifestHash, digest
-	rel.RenderedHash, rel.ConfigRevision, rel.SecretVersions = req.RenderedHash, configRevision(m), versions
-	rel.DBUser = req.DBUser
+// startRelease records a new release of svc with content's image and
+// configuration and takes it through the readiness gate; leftPhase is what
+// the release it replaces becomes. Deploy, rollback and rotation all start
+// releases this way.
+func (e *Engine) startRelease(ctx context.Context, op *Operation, svc *Service, kind, source string, content *Release,
+	versions map[string]int, verr error, dbUser string, timeout time.Duration, leftPhase string) error {
+	rel := e.newRelease(svc, kind, source)
+	rel.copyContent(content)
+	rel.SecretVersions, rel.DBUser, rel.RunID = versions, dbUser, op.RunID
 	e.setRelease(op, rel.ReleaseID)
 	svc.Op = e.snapshot(op)
 	if err := e.store.Save(svc); err != nil {
@@ -265,7 +290,7 @@ func (e *Engine) deploy(ctx context.Context, op *Operation, service string, req 
 	if verr != nil {
 		return e.failRelease(op, svc, rel, ReasonSecretMissing, verr)
 	}
-	return e.run(ctx, op, svc, rel, req.ReadinessTimeout, contracts.PhaseSuperseded)
+	return e.run(ctx, op, svc, rel, timeout, leftPhase)
 }
 
 // Rollback starts a rollback to the newest eligible release (KTD4).
@@ -291,18 +316,7 @@ func (e *Engine) Rollback(service, runID string) (*Operation, error) {
 			return e.fail(op, ReasonNoPreviousRelease, errors.New("no earlier release is eligible"))
 		}
 		versions, verr := e.rt.SecretVersions(ctx, secretNames(target.Manifest))
-		rel := e.newRelease(svc, "rollback", target.ReleaseID)
-		rel.copyContent(target)
-		rel.SecretVersions = versions
-		e.setRelease(op, rel.ReleaseID)
-		svc.Op = e.snapshot(op)
-		if err := e.store.Save(svc); err != nil {
-			return err
-		}
-		if verr != nil {
-			return e.failRelease(op, svc, rel, ReasonSecretMissing, verr)
-		}
-		return e.run(ctx, op, svc, rel, 0, contracts.PhaseRolledBack)
+		return e.startRelease(ctx, op, svc, "rollback", target.ReleaseID, target, versions, verr, "", 0, contracts.PhaseRolledBack)
 	})
 	return &snapshot, nil
 }
@@ -349,15 +363,7 @@ func (e *Engine) Rotate(service, secret, runID string) (*Operation, error) {
 			return e.fail(op, "rotation_failed", err)
 		}
 		versions[secret]++
-		rel := e.newRelease(svc, "rotation", cur.ReleaseID)
-		rel.copyContent(cur)
-		rel.SecretVersions, rel.DBUser = versions, member
-		e.setRelease(op, rel.ReleaseID)
-		svc.Op = e.snapshot(op)
-		if err := e.store.Save(svc); err != nil {
-			return err
-		}
-		runErr := e.run(ctx, op, svc, rel, 0, contracts.PhaseSuperseded)
+		runErr := e.startRelease(ctx, op, svc, "rotation", cur.ReleaseID, cur, versions, nil, member, 0, contracts.PhaseSuperseded)
 		if ferr := rot.FinishRotation(ctx, service, member, runErr == nil); ferr != nil && runErr == nil {
 			return e.fail(op, "rotation_failed", ferr)
 		}
@@ -514,25 +520,80 @@ func (e *Engine) Reconcile(ctx context.Context) error {
 		if err := e.store.Save(svc); err != nil {
 			return err
 		}
-		rel := svc.serving()
-		if rel == nil || svc.Destroy != nil {
+		if svc.serving() == nil || svc.Destroy != nil {
 			continue
 		}
-		e.wg.Add(1)
-		go func(service string, rel *Release) {
-			defer e.wg.Done()
-			if err := e.rt.Start(ctx, rel); err != nil {
-				slog.Error("relaunching the serving release", "release", rel.ReleaseID, "error", err)
-				return
-			}
-			if err := e.rt.Probe(ctx, rel, e.readinessTimeout); err != nil {
-				slog.Error("the relaunched release is not ready; the proxy stays closed", "release", rel.ReleaseID, "error", err)
-				return
-			}
-			e.rt.Switch(service, rel)
-		}(svc.ID, rel)
+		if _, err := e.Relaunch(svc.ID); err != nil {
+			return err
+		}
 	}
 	return nil
+}
+
+// ReasonRelaunchFailed: the serving release could not be started again.
+const ReasonRelaunchFailed = "relaunch_failed"
+
+// Relaunch starts the serving release again (after a node restart, or when
+// its process exited on its own) as an operation of kind "relaunch", which
+// holds the service like any other operation. It retries a failed start;
+// the proxy opens only after readiness passes.
+func (e *Engine) Relaunch(service string) (*Operation, error) {
+	op, err := e.begin(service, "relaunch", "")
+	if err != nil {
+		return nil, err
+	}
+	snapshot := *op
+	e.launch(op, func(ctx context.Context, op *Operation) error {
+		var last error
+		for attempt := 1; attempt <= e.relaunchAttempts; attempt++ {
+			svc, err := e.store.Load(service)
+			if err != nil {
+				return err
+			}
+			rel := svc.serving()
+			if rel == nil || svc.Destroy != nil {
+				return nil // nothing to bring back
+			}
+			e.setRelease(op, rel.ReleaseID)
+			_ = e.rt.Stop(ctx, rel, false) // a process left by the last attempt
+			if last = e.rt.Start(ctx, rel); last == nil {
+				if last = e.rt.Probe(ctx, rel, e.readinessTimeout); last == nil {
+					e.rt.Switch(service, rel)
+					return nil
+				}
+			}
+			slog.Warn("relaunch attempt failed", "release", rel.ReleaseID, "attempt", attempt, "error", last)
+			if attempt < e.relaunchAttempts {
+				time.Sleep(e.relaunchBackoff)
+			}
+		}
+		_ = e.stopServing(ctx, service)
+		return e.fail(op, ReasonRelaunchFailed, last)
+	})
+	return &snapshot, nil
+}
+
+func (e *Engine) stopServing(ctx context.Context, service string) error {
+	svc, err := e.store.Load(service)
+	if err != nil || svc == nil || svc.serving() == nil {
+		return err
+	}
+	return e.rt.Stop(ctx, svc.serving(), false)
+}
+
+// ProcessExited is called by the runtime when a release process exits on
+// its own. If it was the serving release, it is relaunched (the runtime has
+// already closed the proxy); if another operation holds the service, that
+// operation decides what serves next.
+func (e *Engine) ProcessExited(rel *Release) {
+	svc, err := e.store.Load(rel.ServiceID)
+	if err != nil || svc == nil || svc.Serving != rel.ReleaseID {
+		return
+	}
+	slog.Warn("the serving release exited", "release", rel.ReleaseID)
+	if _, err := e.Relaunch(rel.ServiceID); err != nil {
+		slog.Warn("relaunch not started", "release", rel.ReleaseID, "error", err)
+	}
 }
 
 // secretNames lists the secret references of a manifest, sorted.
