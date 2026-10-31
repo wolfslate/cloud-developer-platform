@@ -130,7 +130,10 @@ while read -r svc profile start cpus mem user puid groups mounts; do
   inspected=$((inspected + 1))
   # The container must be the one make up recorded (stack-baseline.sh): a
   # restart or recreation would reset its memory.events unseen.
-  recorded=$(awk -v s="$svc" '$1 == s { print $2 " " $3 }' "$baseline" 2>/dev/null)
+  recorded=
+  if [ -f "$baseline" ]; then
+    recorded=$(awk -v s="$svc" '$1 == s { print $2 " " $3 }' "$baseline")
+  fi
   if [ -n "$recorded" ]; then
     identity=$(docker inspect --format '{{.Id}} {{.State.StartedAt}}' "$c")
     [ "$identity" = "$recorded" ] || fail "$svc: container_replaced: it is '$identity', but make up recorded '$recorded'"
