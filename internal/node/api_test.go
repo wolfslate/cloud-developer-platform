@@ -184,15 +184,31 @@ func TestRequestBodiesAreStrict(t *testing.T) {
 
 func TestImageEndpointRecordsOnlyTheServiceImages(t *testing.T) {
 	srv, e, _ := newTestAPI(t)
-	img := func(s string) string { return `{"image":"` + s + `"}` }
-	if code, out := call(t, srv, "POST", "/v1/services/records/images", "tok", img("registry:5000/ch/base@"+goodDigest)); code != 400 || out["error"] != "image_not_allowed" {
-		t.Fatalf("base image: %d %v", code, out)
+	body := func(repo, variant string) string {
+		return `{"digest":"` + goodDigest + `","repository":"` + repo + `","variant":"` + variant + `"}`
 	}
-	if code, _ := call(t, srv, "POST", "/v1/services/records/images", "tok", img("registry:5000/ch/records@"+goodDigest)); code != 202 {
-		t.Fatalf("own image: %d", code)
+	for _, b := range []string{
+		body("registry:5000/ch/base", ""),
+		body("registry:5000/ch/records-restore", ""),
+		body("elsewhere:5000/ch/records", ""),
+		body("registry:5000/ch/records-drillbad", ""),
+		body("registry:5000/ch/records", "drillbad"),
+	} {
+		if code, out := call(t, srv, "POST", "/v1/services/records/images", "tok", b); code != 400 || out["error"] != "image_not_allowed" {
+			t.Fatalf("%s: %d %v", b, code, out)
+		}
 	}
-	e.Wait()
-	if svc, _ := e.store.Load("records"); svc == nil || len(svc.Images) != 1 {
+	if code, out := call(t, srv, "POST", "/v1/services/records/images", "tok", `{"digest":"sha256:x","repository":"registry:5000/ch/records","variant":""}`); code != 400 {
+		t.Fatalf("bad digest: %d %v", code, out)
+	}
+	// The record is saved before the answer: no wait.
+	if code, out := call(t, srv, "POST", "/v1/services/records/images", "tok", body("registry:5000/ch/records", "")); code != 200 || out["state"] != OpSucceeded {
+		t.Fatalf("own image: %d %v", code, out)
+	}
+	if code, _ := call(t, srv, "POST", "/v1/services/records/images", "tok", body("registry:5000/ch/records-drillbad", "drillbad")); code != 200 {
+		t.Fatalf("drill image: %d", code)
+	}
+	if svc, _ := e.store.Load("records"); svc == nil || len(svc.Images) != 2 {
 		t.Fatalf("recorded images: %+v", svc)
 	}
 }

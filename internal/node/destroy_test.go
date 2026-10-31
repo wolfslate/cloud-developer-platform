@@ -138,7 +138,7 @@ func TestDestroyKeepsImagesOutsideTheServiceRepositories(t *testing.T) {
 	found := false
 	for _, s := range inv.Steps {
 		if s.Kind == "registry-manifest" && strings.Contains(s.Name, "ch/base@") {
-			found = s.State == StepKept && strings.Contains(s.Detail, "not in the service's repository")
+			found = s.State == StepKept && strings.Contains(s.Detail, "not built by platform build for this service")
 		}
 	}
 	if !found {
@@ -147,16 +147,23 @@ func TestDestroyKeepsImagesOutsideTheServiceRepositories(t *testing.T) {
 }
 
 // Ownership by record: destroy deletes an image only when platform build
-// recorded it for the service and no other service's release uses it.
+// recorded it for the service and no other stored service references it.
+// Three referenced images are retained: one ko-build.sh pushed under
+// ch/records (never recorded), the shared base, and a recorded digest that
+// records-restore also uses. Only the recorded build is deleted.
 func TestDestroyDeletesOnlyRecordedImagesNoOtherServiceUses(t *testing.T) {
 	e, rt, store := newTestEngine(t)
+	const shared = "sha256:" + "4444444444444444444444444444444444444444444444444444444444444444"
 	record(t, e, goodDigest)
-	record(t, e, badDigest)
+	record(t, e, shared)
 	deploy(t, e, manifest(goodDigest, "info"))
-	deploy(t, e, manifest(good2Digest, "info"))
+	deploy(t, e, manifest(good2Digest, "info")) // pushed by ko-build.sh, never recorded
 	rt.badImages[badDigest] = true
-	deploy(t, e, manifest(badDigest, "info"))
-	other := &Service{ID: "records-restore", Next: 2, Releases: []*Release{{ReleaseRecord: contracts.ReleaseRecord{ReleaseID: "records-restore/r1", Phase: contracts.PhaseServing}, Manifest: manifest(goodDigest, "info")}}}
+	base := manifest(badDigest, "info")
+	base.Image = "registry:5000/ch/base@" + badDigest
+	deploy(t, e, base)
+	deploy(t, e, manifest(shared, "info"))
+	other := &Service{ID: "records-restore", Next: 2, Releases: []*Release{{ReleaseRecord: contracts.ReleaseRecord{ReleaseID: "records-restore/r1", Phase: contracts.PhaseServing}, Manifest: manifest(shared, "info")}}}
 	if err := store.Save(other); err != nil {
 		t.Fatal(err)
 	}
@@ -168,13 +175,22 @@ func TestDestroyDeletesOnlyRecordedImagesNoOtherServiceUses(t *testing.T) {
 	got := map[string]string{}
 	for _, s := range inv.Steps {
 		if s.Kind == "registry-manifest" {
-			got[imageDigest(s.Name)] = s.State + ": " + s.Detail
+			got[s.Name] = s.State + ": " + s.Detail
 		}
 	}
-	if !strings.HasPrefix(got[goodDigest], StepKept+": release records-restore/r1 of another service") ||
-		!strings.HasPrefix(got[good2Digest], StepKept+": platform build did not record") ||
-		got[badDigest] != StepDone+": " {
+	want := map[string]string{
+		"registry:5000/ch/records@" + goodDigest:  StepDone + ": ",
+		"registry:5000/ch/records@" + good2Digest: StepKept + ": not built by platform build for this service; left in place",
+		"registry:5000/ch/base@" + badDigest:      StepKept + ": not built by platform build for this service; left in place",
+		"registry:5000/ch/records@" + shared:      StepKept + ": still referenced by records-restore (release records-restore/r1); left in place",
+	}
+	if len(got) != len(want) {
 		t.Fatalf("image steps %v", got)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s: %q, want %q", k, got[k], v)
+		}
 	}
 	if count(rt.calls, "destroy registry-manifest") != 1 {
 		t.Fatalf("calls %v", rt.calls)

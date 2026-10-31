@@ -117,8 +117,8 @@ func (e *Engine) destroy(ctx context.Context, op *Operation, service string) err
 // destroyStepTimeout bounds each destroy step.
 const destroyStepTimeout = 2 * time.Minute
 
-// imagesOfOtherServices maps each image a release of another stored service
-// references to that release.
+// imagesOfOtherServices maps each image another stored service references,
+// in a release or in its build record, to that service.
 func (e *Engine) imagesOfOtherServices(service string) (map[string]string, error) {
 	ids, err := e.store.List()
 	if err != nil {
@@ -133,9 +133,12 @@ func (e *Engine) imagesOfOtherServices(service string) (map[string]string, error
 		if err != nil {
 			return nil, err
 		}
+		for _, img := range other.Images {
+			out[img] = id + " (build record)"
+		}
 		for _, r := range other.Releases {
 			if r.Manifest != nil {
-				out[r.Manifest.Image] = r.ReleaseID
+				out[r.Manifest.Image] = id + " (release " + r.ReleaseID + ")"
 			}
 		}
 	}
@@ -175,12 +178,10 @@ func planDestroy(svc *Service, others map[string]string) []*DestroyStep {
 	for _, img := range names {
 		step := &DestroyStep{Kind: "registry-manifest", Name: img, State: StepPending}
 		switch {
-		case !ownRepository(svc.ID, img):
-			step.State, step.Detail = StepKept, "the image is not in the service's repository on "+contracts.Registry+"; left in place"
-		case !recorded[img]:
-			step.State, step.Detail = StepKept, "platform build did not record this image for the service; left in place"
+		case !recorded[img] || !ownRepository(svc.ID, img):
+			step.State, step.Detail = StepKept, "not built by platform build for this service; left in place"
 		case others[img] != "":
-			step.State, step.Detail = StepKept, "release "+others[img]+" of another service uses it; left in place"
+			step.State, step.Detail = StepKept, "still referenced by "+others[img]+"; left in place"
 		}
 		steps = append(steps, step)
 	}
@@ -197,8 +198,9 @@ func ownRepository(service, image string) bool {
 }
 
 // RecordImage records an image platform build pushed for the service, so a
-// later destroy may delete it. It runs as an operation, so it never races a
-// deploy's state writes.
+// later destroy may delete it. It holds the service like any operation (so
+// it never races a deploy's state writes) but runs before it returns: the
+// record is saved before the caller is answered.
 func (e *Engine) RecordImage(service, image, runID string) (*Operation, error) {
 	if !ownRepository(service, image) || !digestRef.MatchString(image) {
 		return nil, fmt.Errorf("%w: the image is not <%s/ch/%s[-drillbad]>@sha256:<64 hex>", ErrNotOwnImage, contracts.Registry, service)
@@ -207,24 +209,25 @@ func (e *Engine) RecordImage(service, image, runID string) (*Operation, error) {
 	if err != nil {
 		return nil, err
 	}
-	snapshot := *op
-	e.launch(op, func(ctx context.Context, op *Operation) error {
-		svc, err := e.loadOrNew(service)
-		if err != nil {
-			return err
+	e.complete(op, e.recordImage(op, service, image))
+	return e.snapshot(op), nil
+}
+
+func (e *Engine) recordImage(op *Operation, service, image string) error {
+	svc, err := e.loadOrNew(service)
+	if err != nil {
+		return err
+	}
+	if svc.Destroy != nil {
+		return e.fail(op, ReasonServiceDestroying, errors.New("the service is being destroyed"))
+	}
+	for _, img := range svc.Images {
+		if img == image {
+			return nil
 		}
-		if svc.Destroy != nil {
-			return e.fail(op, ReasonServiceDestroying, errors.New("the service is being destroyed"))
-		}
-		for _, img := range svc.Images {
-			if img == image {
-				return nil
-			}
-		}
-		svc.Images = append(svc.Images, image)
-		return e.store.Save(svc)
-	})
-	return &snapshot, nil
+	}
+	svc.Images = append(svc.Images, image)
+	return e.store.Save(svc)
 }
 
 // ErrNotOwnImage: an image outside the service's own repositories.

@@ -7,6 +7,8 @@
 # outputs) are copied next to it. Steps: context build up test
 # test-integration lint toolchain validate-live build-check demo
 # failure-deploys interrupted-destroy check-compose clean fresh-clone negctl.
+# No set -e: every step runs and its own exit status is recorded; nothing
+# here is a function called inside a condition.
 set -u
 out=${1:?usage: $0 <output dir> <step>...}
 shift
@@ -19,15 +21,18 @@ for step in "$@"; do
   rc=0
   case $step in
     context)
-      { echo "commit: $(git rev-parse HEAD)"
+      ( set -e
+        echo "commit: $(git rev-parse HEAD)"
         echo "git status --porcelain lines: $(git status --porcelain | wc -l)"
         echo "date: $(date -u +%FT%TZ)"
         echo "host: $(uname -srm), $(nproc) CPUs, $(free -g | awk '/Mem:/{print $2}') GiB RAM; docker $(docker version --format '{{.Server.Version}}'); $(docker compose version)"
         echo "host id -u $(id -u); workspace fs $(stat -f -c %T .); core.fileMode=$(git config core.fileMode)"
         echo "jobs.team=ch containers running: $(docker ps -q --filter label=jobs.team=ch | wc -l)"
-        git ls-tree HEAD bin/ scripts/; } > "$file" 2>&1 || rc=$? ;;
+        git ls-tree HEAD bin/ scripts/ ) > "$file" 2>&1; rc=$? ;;
     validate-live) docker compose run --rm dev scripts/validate-live.sh > "$file" 2>&1 || rc=$? ;;
-    negctl) make down > "$file.down" 2>&1; scripts/check-compose-negctl.sh "${file%.txt}" > "$file" 2>&1 || rc=$? ;;
+    negctl)
+      make down > "${file%.txt}.down.txt" 2>&1; rc=$?
+      if [ "$rc" = 0 ]; then scripts/check-compose-negctl.sh "${file%.txt}" > "$file" 2>&1; rc=$?; fi ;;
     fresh-clone|clean|demo|failure-deploys|interrupted-destroy|check-compose|build|up|test|test-integration|lint|toolchain|build-check)
       make "$step" > "$file" 2>&1 || rc=$? ;;
     *) echo "evidence: unknown step $step" > "$file"; rc=2 ;;

@@ -265,12 +265,18 @@ func (a *API) inventory(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, inv)
 }
 
+// imageBody names an image platform build pushed: repository is
+// registry:5000/ch/<service>, or .../ch/<service>-drillbad with variant
+// "drillbad".
 type imageBody struct {
-	Image string `json:"image"`
+	Digest     string `json:"digest"`
+	Repository string `json:"repository"`
+	Variant    string `json:"variant"`
 }
 
 // recordImage records an image platform build pushed for the service, the
-// only images a destroy of the service may delete.
+// only images a destroy of the service may delete. The record is saved
+// before the answer.
 func (a *API) recordImage(w http.ResponseWriter, r *http.Request) {
 	service := r.PathValue("id")
 	if !a.known(service) {
@@ -278,19 +284,41 @@ func (a *API) recordImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body imageBody
-	if err := readBody(r, 4096, &body); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", `send {"image": "registry:5000/ch/<service>@sha256:<64 hex>"}`)
+	var want string
+	err := readBody(r, 4096, &body)
+	if err == nil {
+		want = contracts.Registry + "/ch/" + service
+		switch body.Variant {
+		case "":
+		case "drillbad":
+			want += "-drillbad"
+		default:
+			err = errors.New("unknown variant")
+		}
+	}
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_request", `send {"digest": "sha256:<64 hex>", "repository": "registry:5000/ch/<service>", "variant": "" or "drillbad"}`)
+		return
+	}
+	if body.Repository != want {
+		writeError(w, http.StatusBadRequest, "image_not_allowed", "the repository is not the service's own on "+contracts.Registry)
 		return
 	}
 	if !a.checkLease(w, r) {
 		return
 	}
-	op, err := a.Engine.RecordImage(service, body.Image, r.Header.Get("X-Run-ID"))
-	if errors.Is(err, ErrNotOwnImage) {
-		writeError(w, http.StatusBadRequest, "image_not_allowed", "the image is not in the service's repository on "+contracts.Registry)
-		return
+	op, err := a.Engine.RecordImage(service, body.Repository+"@"+body.Digest, r.Header.Get("X-Run-ID"))
+	var busy *BusyError
+	switch {
+	case errors.Is(err, ErrNotOwnImage):
+		writeError(w, http.StatusBadRequest, "image_not_allowed", "the digest is not sha256:<64 hex>")
+	case errors.As(err, &busy) || err != nil:
+		a.accepted(w, op, err)
+	case op.State != OpSucceeded:
+		writeJSON(w, http.StatusConflict, op)
+	default:
+		writeJSON(w, http.StatusOK, op)
 	}
-	a.accepted(w, op, err)
 }
 
 // readBody decodes a request body of at most max bytes strictly: valid

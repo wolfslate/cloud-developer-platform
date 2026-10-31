@@ -82,6 +82,11 @@ func parseServices(spec string) ([]servicePort, error) {
 		if contracts.ReservedServiceID(name) {
 			return nil, fmt.Errorf("NODE_SERVICES entry %q uses a reserved service ID", item)
 		}
+		for _, o := range out {
+			if o.name == name || o.name+"-drillbad" == name || name+"-drillbad" == o.name {
+				return nil, fmt.Errorf("NODE_SERVICES entry %q names the repository of %q", item, o.name)
+			}
+		}
 		out = append(out, servicePort{name, p})
 	}
 	return out, nil

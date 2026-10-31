@@ -5,11 +5,16 @@
 
 # step NAME CMD...: runs CMD with its output in $out/NAME.txt and in the
 # drill log, and records "<drill>: NAME -> exit status N" in $out/steps.txt.
-# It never stops the drill; expect does.
+# It never stops the drill; expect does. CMD runs in a subshell with set -e,
+# outside any condition: a shell function called from if, &&, || or ! runs
+# with set -e off, so a failing command inside it would not fail the step.
 step() {
   name=$1; shift
-  rc=0
-  "$@" > "$out/$name.txt" 2>&1 || rc=$?
+  case $- in *e*) errexit=1 ;; *) errexit= ;; esac
+  set +e
+  ( set -e; "$@" ) > "$out/$name.txt" 2>&1
+  rc=$?
+  [ -z "$errexit" ] || set -e
   { echo "\$ $*"; cat "$out/$name.txt"; } >> "$out/$drill.log"
   echo "$drill: $name -> exit status $rc" | tee -a "$out/steps.txt" "$out/$drill.log"
   return 0

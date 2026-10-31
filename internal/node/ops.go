@@ -173,42 +173,47 @@ func (e *Engine) launch(op *Operation, fn func(ctx context.Context, op *Operatio
 	e.wg.Add(1)
 	go func() {
 		defer e.wg.Done()
-		err := fn(context.Background(), op)
-		e.mu.Lock()
-		if err != nil {
-			op.State = OpFailed
-			if op.ErrorCode == "" {
-				op.ErrorCode = "internal"
-			}
-			op.Error = err.Error()
-		} else {
-			op.State = OpSucceeded
-		}
-		op.Finished = e.stamp()
-		final := *op
-		delete(e.busy, op.Service)
-		e.mu.Unlock()
-		if err != nil {
-			slog.Warn("operation failed", "op", op.ID, "kind", op.Kind, "service", op.Service, "code", final.ErrorCode, "error", final.Error)
-		}
-		if e.OnFinish != nil {
-			e.OnFinish(final)
-		}
-		// Record the outcome on the service, if it still has state.
-		if svc, lerr := e.store.Load(op.Service); lerr == nil && svc != nil {
-			svc.Op = &final
-			if serr := e.store.Save(svc); serr != nil {
-				slog.Error("saving operation outcome", "op", op.ID, "error", serr)
-			}
-			// A serving process that exited while this operation held
-			// the service is brought back now that it is free.
-			if rel := svc.serving(); rel != nil && svc.Destroy == nil && op.Kind != "relaunch" && !e.rt.Alive(rel) {
-				if _, rerr := e.Relaunch(op.Service); rerr != nil {
-					slog.Warn("relaunch not started", "release", rel.ReleaseID, "error", rerr)
-				}
-			}
-		}
+		e.complete(op, fn(context.Background(), op))
 	}()
+}
+
+// complete records op's outcome, releases the service, and relaunches the
+// serving release if its process exited while op held the service.
+func (e *Engine) complete(op *Operation, err error) {
+	e.mu.Lock()
+	if err != nil {
+		op.State = OpFailed
+		if op.ErrorCode == "" {
+			op.ErrorCode = "internal"
+		}
+		op.Error = err.Error()
+	} else {
+		op.State = OpSucceeded
+	}
+	op.Finished = e.stamp()
+	final := *op
+	delete(e.busy, op.Service)
+	e.mu.Unlock()
+	if err != nil {
+		slog.Warn("operation failed", "op", op.ID, "kind", op.Kind, "service", op.Service, "code", final.ErrorCode, "error", final.Error)
+	}
+	if e.OnFinish != nil {
+		e.OnFinish(final)
+	}
+	// Record the outcome on the service, if it still has state.
+	if svc, lerr := e.store.Load(op.Service); lerr == nil && svc != nil {
+		svc.Op = &final
+		if serr := e.store.Save(svc); serr != nil {
+			slog.Error("saving operation outcome", "op", op.ID, "error", serr)
+		}
+		// A serving process that exited while this operation held
+		// the service is brought back now that it is free.
+		if rel := svc.serving(); rel != nil && svc.Destroy == nil && op.Kind != "relaunch" && !e.rt.Alive(rel) {
+			if _, rerr := e.Relaunch(op.Service); rerr != nil {
+				slog.Warn("relaunch not started", "release", rel.ReleaseID, "error", rerr)
+			}
+		}
+	}
 }
 
 // snapshot copies op under the engine lock, for storing in a service.

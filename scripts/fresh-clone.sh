@@ -27,7 +27,17 @@ if [ -n "$running" ]; then
   exit 1
 fi
 note "main project $main stopped (volumes kept); no container of this repo running"
-leftover="containers=$(docker ps -aq --filter label=com.docker.compose.project=$fresh | wc -l) volumes=$(docker volume ls -q --filter label=com.docker.compose.project=$fresh | wc -l) networks=$(docker network ls -q --filter label=com.docker.compose.project=$fresh | wc -l) images=$(docker images --format '{{.Repository}}' | grep -c "^$fresh-" || true) backups=$(docker volume ls -q | grep -cx "$fresh-backups" || true)"
+# count CMD...: the number of lines CMD prints; a failing CMD stops the
+# script (an assignment, not a pipeline, so its status is not lost).
+count() { lines=$("$@"); printf '%s' "$lines" | grep -c . || true; }
+containers=$(count docker ps -aq --filter label=com.docker.compose.project=$fresh)
+volumes=$(count docker volume ls -q --filter label=com.docker.compose.project=$fresh)
+networks=$(count docker network ls -q --filter label=com.docker.compose.project=$fresh)
+names=$(docker images --format '{{.Repository}}')
+images=$(printf '%s\n' "$names" | grep -c "^$fresh-" || true)
+names=$(docker volume ls -q)
+backups=$(printf '%s\n' "$names" | grep -cx "$fresh-backups" || true)
+leftover="containers=$containers volumes=$volumes networks=$networks images=$images backups=$backups"
 if [ "$leftover" != "containers=0 volumes=0 networks=0 images=0 backups=0" ]; then
   note "refusing: project $fresh is not empty ($leftover); remove what an earlier run left first"
   exit 1

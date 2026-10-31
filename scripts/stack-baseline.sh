@@ -35,7 +35,12 @@ snapshot() {
   docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}} {{.Id}} {{.State.StartedAt}}' $ids | sort
 }
 entry() { awk -v s="$1" '$1 == s' "$2"; }
-current() { snapshot | awk -v s="$1" '$1 == s'; }
+# current SERVICE: its snapshot line. No pipeline from snapshot, so a failing
+# docker command fails the caller instead of reading as "not running".
+current() {
+  snap=$(snapshot)
+  printf '%s\n' "$snap" | awk -v s="$1" '$1 == s'
+}
 
 case "${1:-}" in
   up)
@@ -49,9 +54,9 @@ case "${1:-}" in
     done < "$baseline"
     before=$(mktemp) after=$(mktemp) updated=$(mktemp)
     trap 'rm -f "$before" "$after" "$updated"' EXIT
-    snapshot > "$before"
+    snap=$(snapshot); printf '%s\n' "$snap" | sed '/^$/d' > "$before"
     docker compose up -d --wait
-    snapshot > "$after"
+    snap=$(snapshot); printf '%s\n' "$snap" | sed '/^$/d' > "$after"
     while read -r service id started; do
       old=$(entry "$service" "$baseline")
       pre=$(entry "$service" "$before")
@@ -73,8 +78,8 @@ case "${1:-}" in
     [ -n "$now" ] || fail "$service is not running"
     [ "$now" = "$(entry "$service" "$baseline")" ] || fail "$service is '$now', not its baseline '$(entry "$service" "$baseline")'"
     id=$(echo "$now" | cut -d' ' -f2)
-    events=$(docker exec "$id" cat /sys/fs/cgroup/memory.events \
-      | awk '$1 == "max" || $1 == "oom" || $1 == "oom_kill" { printf "%s%s=%s", (n++ ? " " : ""), $1, $2 } END { print "" }')
+    raw=$(docker exec "$id" cat /sys/fs/cgroup/memory.events)
+    events=$(printf '%s\n' "$raw" | awk '$1 == "max" || $1 == "oom" || $1 == "oom_kill" { printf "%s%s=%s", (n++ ? " " : ""), $1, $2 } END { print "" }')
     [ "$events" = "max=0 oom=0 oom_kill=0" ] || fail "$service memory.events before the deliberate action: $events"
     printf '%s\n%s\n' "$now" "$events" > "$out"
     echo "pre-action $service: $now; $events" ;;

@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/google/go-containerregistry/pkg/name"
 )
@@ -100,15 +99,16 @@ func (a app) build(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stdout, "built %s (tag %s); wrote %s\n", image, tag, out)
 	// Record the image with the node: a destroy deletes only images that
-	// platform build recorded for the service (ownership by record).
+	// platform build recorded for the service (ownership by record). The
+	// node saves the record before it answers.
 	var op operation
-	if err := a.node.do(http.MethodPost, "/v1/services/"+id+"/images", map[string]string{"image": image}, &op); err != nil {
+	if err := a.node.do(http.MethodPost, "/v1/services/"+id+"/images",
+		map[string]string{"digest": ref.DigestStr(), "repository": repo, "variant": *variant}, &op); err != nil {
 		fmt.Fprintf(stderr, "platform build: recording the image with the node: %s (a destroy will leave it in place)\n", errText(err))
 		return exitFor(err)
 	}
-	op, err = a.node.await(op, time.Minute, stderr)
-	if err != nil || op.State != "succeeded" {
-		return finish(op, err, stdout, stderr)
+	if op.State != "succeeded" {
+		return finish(op, nil, stdout, stderr)
 	}
 	fmt.Fprintf(stdout, "recorded %s with the node (operation %s)\n", image, esc(op.ID))
 	return 0
