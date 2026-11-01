@@ -1,0 +1,53 @@
+{
+  "destroyed": [
+    {
+      "finished": "2026-10-12T13:51:38.117Z",
+      "service": "records",
+      "steps": [
+        {
+          "kind": "process",
+          "name": "records/a",
+          "state": "removed"
+        },
+        {
+          "kind": "process",
+          "name": "records/b",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records/r1",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records/r2",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records/r3",
+          "state": "removed"
+        },
+        {
+          "kind": "registry-manifest",
+          "name": "registry:5000/ch/records@sha256:78334b62bf6abb52f1012d1605873e5ed0605ca7566a38217d2788bc7b6a3864",
+          "state": "removed"
+        },
+        {
+          "kind": "database",
+          "name": "records",
+          "state": "removed"
+        }
+      ]
+    }
+  ],
+  "lease": {
+    "acquired": "2026-10-12T13:51:13.201234509Z",
+    "heartbeat": "2026-10-12T13:51:28.360379639Z",
+    "owner": "demo",
+    "runId": "demo-20261012T135112Z-7"
+  },
+  "releaseDirs": [],
+  "services": []
+}

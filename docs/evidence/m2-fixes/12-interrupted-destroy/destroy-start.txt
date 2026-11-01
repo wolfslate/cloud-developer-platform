@@ -1,0 +1,4 @@
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+platform: operation op-22 still running after 1s; it continues on the node (platform status records)

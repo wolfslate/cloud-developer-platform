@@ -1,0 +1,8 @@
+check-compose: host id -u 1000, id -g 1000 (expected user 1000:1000 and process uid 1000 for host-user services)
+ Volume "ch-cdp-negctl-285137_gomodcache"  Creating
+ Volume "ch-cdp-negctl-285137_gomodcache"  Created
+ Volume "ch-cdp-negctl-285137_gocache"  Creating
+ Volume "ch-cdp-negctl-285137_gocache"  Created
+ Container ch-cdp-negctl-285137-secrets-init-1  Created
+ Container ch-cdp-negctl-285137-secrets-init-1  Starting
+ Container ch-cdp-negctl-285137-secrets-init-1  Started

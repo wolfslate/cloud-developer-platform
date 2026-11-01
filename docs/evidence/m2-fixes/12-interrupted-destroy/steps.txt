@@ -1,0 +1,21 @@
+interrupted-destroy: unknown-before-lease -> exit status 1
+interrupted-destroy: lease -> exit status 0
+interrupted-destroy: unknown-under-lease -> exit status 1
+interrupted-destroy: create -> exit status 0
+interrupted-destroy: build -> exit status 0
+interrupted-destroy: deploy -> exit status 0
+interrupted-destroy: heartbeat -> exit status 0
+interrupted-destroy: own-before-destroy -> exit status 0
+interrupted-destroy: pre-action -> exit status 0
+interrupted-destroy: destroy-start -> exit status 1
+interrupted-destroy: kill -> exit status 0
+interrupted-destroy: node killed at 2026-10-12T13:52:40.646Z
+interrupted-destroy: node-up -> exit status 0
+interrupted-destroy: node restarted at 2026-10-12T13:52:47.704Z
+interrupted-destroy: accept -> exit status 0
+interrupted-destroy: status-after-restart -> exit status 0
+interrupted-destroy: own-before-rerun -> exit status 0
+interrupted-destroy: destroy-rerun -> exit status 0
+interrupted-destroy: inventory -> exit status 0
+interrupted-destroy: release -> exit status 0
+interrupted-destroy: passed; outputs in runs/interrupted-destroy-20261012T135219Z-528438

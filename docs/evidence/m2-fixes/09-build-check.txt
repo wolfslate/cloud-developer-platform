@@ -1,0 +1,37 @@
+docker compose run --rm dev go test -count=1 -v -tags e2e ./tests/e2e/
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+=== RUN   TestSameCommitGivesSameDigest
+    build_test.go:58: commit 0bae8bc093e5f7decdb3a493485b114abd0c2290; git status --porcelain lines: 0
+    build_test.go:70: build 1: registry:5000/ch/records:0bae8bc@sha256:10abbdacbed5e1f2e8546617fa11f0460db8436fa95e49654ac3ae5f573e753b
+    build_test.go:71: build 2: registry:5000/ch/records:0bae8bc@sha256:10abbdacbed5e1f2e8546617fa11f0460db8436fa95e49654ac3ae5f573e753b (GOCACHE /tmp/TestSameCommitGivesSameDigest2756218494/001: 0 entries before, 258 after)
+--- PASS: TestSameCommitGivesSameDigest (47.26s)
+=== RUN   TestDrillbadBuildDiffersAndCarriesItsTag
+    build_test.go:89: records:          registry:5000/ch/records:0bae8bc@sha256:10abbdacbed5e1f2e8546617fa11f0460db8436fa95e49654ac3ae5f573e753b
+    build_test.go:90: records-drillbad: registry:5000/ch/records-drillbad:0bae8bc@sha256:ccc30c8cdca9c2594e3b4d09827213380538493c8d3bc91b3f0ed71a019c5d69
+--- PASS: TestDrillbadBuildDiffersAndCarriesItsTag (2.77s)
+=== RUN   TestPullByDigest
+    build_test.go:126: unknown digest: GET http://registry:5000/v2/ch/records/manifests/sha256:3637df3bd986bab7cacaa45221cb593c21ce8a2c8c7ad1195f818b37d9dde9a0: MANIFEST_UNKNOWN: manifest unknown; unknown manifest name=ch/records revision=sha256:3637df3bd986bab7cacaa45221cb593c21ce8a2c8c7ad1195f818b37d9dde9a0
+--- PASS: TestPullByDigest (0.90s)
+=== RUN   TestBaseIsMirrored
+--- PASS: TestBaseIsMirrored (0.00s)
+=== RUN   TestFailedDeploysKeepServing
+    lifecycle_test.go:210: records_app_a settings: lock_timeout=4s,statement_timeout=10s; rolcanlogin=true
+    lifecycle_test.go:210: records_app_b settings: lock_timeout=4s,statement_timeout=10s; rolcanlogin=false
+    lifecycle_test.go:210: TEMPORARY on database records: records_app_a=false records_app_b=false platform_ops=false PUBLIC=false; records_app writes schema_migrations=false
+    lifecycle_test.go:213: serving records/r1; probe reading /v1/records/1 through http://node:8080 every 50 ms
+    lifecycle_test.go:283: records-db-owner: refused by the CLI (exit 2) and the node (400 secret_not_allowed); the secret endpoint answers 404
+    lifecycle_test.go:283: records-db-app-a: refused by the CLI (exit 2) and the node (400 secret_not_allowed); the secret endpoint answers 404
+    lifecycle_test.go:283: records-restore-db-app: refused by the CLI (exit 2) and the node (400 secret_not_allowed); the secret endpoint answers 404
+    lifecycle_test.go:293: bad image: exit 1; op op-3 failed image_pull; release records/r2 failed(image_pull); serving records/r1; probe so far ok=31 failed=0
+    lifecycle_test.go:293: missing secret: exit 1; op op-4 failed secret_missing; release records/r3 failed(secret_missing); serving records/r1; probe so far ok=42 failed=0
+    lifecycle_test.go:293: failed readiness: exit 1; op op-5 failed readiness_timeout; release records/r4 failed(readiness_timeout); serving records/r1; probe so far ok=273 failed=0
+    lifecycle_test.go:309: rotation: release records/r5 rotation serving; serving records/r5; probe so far ok=406 failed=0
+    lifecycle_test.go:313: records_app_a settings: lock_timeout=4s,statement_timeout=10s; rolcanlogin=false
+    lifecycle_test.go:313: records_app_b settings: lock_timeout=4s,statement_timeout=10s; rolcanlogin=true
+    lifecycle_test.go:313: TEMPORARY on database records: records_app_a=false records_app_b=false platform_ops=false PUBLIC=false; records_app writes schema_migrations=false
+    lifecycle_test.go:318: probe: 406 requests answered 200, 0 failed
+--- PASS: TestFailedDeploysKeepServing (32.86s)
+PASS
+ok  	ch.local/cloud-developer-platform/tests/e2e	83.794s
