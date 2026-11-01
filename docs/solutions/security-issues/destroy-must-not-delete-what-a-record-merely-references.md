@@ -1,6 +1,7 @@
 ---
 title: Destroy deleted the shared base image because a release record referenced it; delete only what the platform provably created
 date: 2026-10-12
+last_updated: 2026-10-12
 category: security-issues
 module: local node destroy (internal/node/destroy.go)
 problem_type: security_issue
@@ -34,28 +35,32 @@ This is the fourth time across the workspace's tracks that cleanup has deleted s
 - **"Delete what the record references."** A record names things it *uses*: the image it tried to run, a secret, a database. Using something is not creating it. The failure check's whole point is to reference something the service does not own.
 - **Relying on later steps to notice.** The self-healing `make up` turned a destructive bug into an invisible one. A cleanup bug that another step repairs is still a bug; it just waits for the run order that skips the repair.
 - **Treating failed releases as harmless.** A failed release is exactly where a record points at something unexpected (a wrong digest, someone else's image).
+- **Ownership by namespace (the first fix, 6c09881).** Deleting only images in `ch/<service>` and `ch/<service>-drillbad` still trusted a name. The service ID pattern accepted `base` and `records-drillbad`. A service called `base` would have owned the shared mirror, and a service called `records-drillbad` would have owned the records service's drill repository. A digest that `ko-build.sh` pushed into `ch/records` by hand, or one a second service also deploys, also sat inside the namespace without being this service's build. The M2 review accepted the incident fix but required ownership by record (ID61).
 
 ## Solution
 
-Destroy deletes only what lies in the service's own namespace or carries the node's own marker. Everything else a record references is reported as `retained`, with the reason (plan ID47 amended, ID55):
+Destroy deletes only what the platform recorded creating for this service. Everything else a record references is reported as `retained`, with the reason (plan ID47, ID55, ID60, ID61, ID64):
 
-- **Registry images:** only manifests in `ch/<service>` and `ch/<service>-drillbad`, the repositories `platform build` pushes to (`ownRepository` in `internal/node/destroy.go`). Any other image a release referenced gets the step state `retained`: "the image is not in the service's repository; left in place".
+- **Registry images: ownership by recorded build digest (ID61).** After a successful push, `platform build` registers `{digest, repository, variant}` with the node (`POST /v1/services/{id}/images`, admin token plus the run's lease). The repository must be the service's own. The node saves the record before it answers. Destroy plans a registry deletion only for recorded digests. Every other referenced digest is `retained`, "not built by platform build for this service". Before deleting a recorded digest, destroy also checks that no other stored service references it; if one does, it is `retained`, "still referenced by <service> (…)". Deletes go only to `registry:5000` (ID62).
+- **Names that could collide are refused.** `base` and every `*-drillbad` service ID are reserved (`contracts.ReservedServiceID` in `internal/contracts/manifest.go`). The node's `NODE_SERVICES` also refuses an ID that is another service's, or that names another service's drill repository.
 - **Release directories:** removed only when the marker the node wrote into the directory names that release.
-- **Database objects:** dropped only when the node's own record says it created them.
+- **Database objects:** the node records each role and database before its `CREATE`, and drops only recorded objects. Objects of the service that exist without a record are reported as `retained` with their names, never `removed` (ID64).
+- **Demos and drills touch only services they created (ID60).** They refuse a service the node already knows. Before destroying, they require every release to carry their own run ID.
 - **Failures are never skipped:** a remove that fails is `failed-to-delete` with its error, and the destroy ends `destroy_incomplete`.
 
-`TestDestroyKeepsImagesOutsideTheServiceRepositories` deploys a release naming `ch/base` and asserts that destroy never calls the registry for it and lists it as retained. It failed before the fix ("destroy touched the shared base image", `docs/evidence/m2/17-red-destroy-keeps-foreign-images.txt`) and passes after. In the M2 evidence run, the failure check deployed the base, the destroy left it in place, and the next `make up` found it `already present`.
+Tests in `internal/node/destroy_test.go`:
+- `TestDestroyKeepsImagesOutsideTheServiceRepositories` failed before the first fix ("destroy touched the shared base image", `docs/evidence/m2/17-red-destroy-keeps-foreign-images.txt`).
+- `TestDestroyDeletesOnlyRecordedImagesNoOtherServiceUses` deploys four images: the recorded build, a digest `ko-build.sh` pushed under `ch/records` that was never recorded, the shared base, and a recorded digest that `records-restore` also uses. It asserts that only the recorded build is deleted and that the other three are retained, each with its reason.
+
+The M2 review accepted the result at 86b0fa5 (evidence `docs/evidence/m2.md`, `m2-fixes/`).
 
 ## Why This Works
 
-Ownership has to come from how the thing was created, not from how it is referred to. The platform pushes service images only into the service's repositories and creates release directories with a marker naming the release. It creates databases through its own recorded step. Those are facts the platform made true itself, so they can stand as proof. A reference in a record is just input, and the failure check proves that input can name anything.
+Ownership has to come from how the thing was created, not from how it is referred to or where it sits. The node records each image `platform build` pushed for the service, each release directory it marked and each database object it was about to create. It writes the record before the thing exists or before it answers. Those are facts the platform made true itself, so they can stand as proof. A reference in a release record is just input, and the failure check proves that input can name anything. A repository or service name is also just input, and reserved names only close the collisions known so far. The recorded digest is what makes the delete safe.
 
 ## Prevention
 
-- **Gap still open: a namespace is still a name.** The service ID pattern (`^[a-z]([a-z0-9-]{0,38}[a-z0-9])?$`, `internal/contracts/manifest.go`) accepts `base` and `records-drillbad`.
-  - A service named `base` would own `ch/base`, the shared mirror.
-  - A service named `records-drillbad` would own `ch/records-drillbad`, which holds the `records` service's drill images.
-  - Either would make destroy delete what it never built. Reserve those names in validation, and refuse a service ID that equals another service's `<id>-drillbad`, or record which digests `platform build` pushed for the service and delete only those. Raised to the M2 review on 2026-10-12.
+- Name-based ownership is the wrong tool even after narrowing it: the first fix (namespace only) was still unsafe for reserved-looking IDs and hand-pushed digests. Start every new cleanup from "what did we record creating?", never from "what is in our namespace?".
 - Every new cleanup path in this repo states its ownership proof before it deletes anything:
   - restore-target removal (U13): only the `restore-db` it started and `records-restore`;
   - `make purge-backups`: only the labelled external backup volume;

@@ -1,6 +1,7 @@
 ---
 title: ko images use absolute tar paths, key build configs by main package, and change digest with KO_DATA_DATE_EPOCH
 date: 2026-10-12
+last_updated: 2026-10-12
 category: build-errors
 module: image builds (scripts/ko-build.sh, .ko.yaml, tests/e2e)
 problem_type: build_error
@@ -13,7 +14,7 @@ root_cause: wrong_api
 resolution_type: code_fix
 severity: medium
 retire_when: "ko changes any of these behaviors. Check with a ko upgrade: list an image's tar entries (crane export <ref> - | tar -t | grep ko-app), add two .ko.yaml builds for one main package and see whether ko errors, and build one commit with and without KO_DATA_DATE_EPOCH and compare digests"
-tags: [ko, go-containerregistry, oci-image, tar, absolute-path, reproducible-builds, digest, ko-data-date-epoch, source-date-epoch, ko-yaml]
+tags: [ko, image-refs, repo-tag-digest, dirty-tree, vcs-modified, go-containerregistry, oci-image, tar, absolute-path, reproducible-builds, digest, ko-data-date-epoch, source-date-epoch, ko-yaml]
 ---
 
 # ko images use absolute tar paths, key build configs by main package, and change digest with KO_DATA_DATE_EPOCH
@@ -62,9 +63,13 @@ The platform builds service images with `ko` and later extracts them in the loca
 
 ko builds image layers itself instead of using a Dockerfile, and it writes the binary's layer with the path it will have at runtime, `/ko-app/<name>`. go-containerregistry passes tar names through unchanged, so every consumer has to normalize them. ko resolves `.ko.yaml` builds by import path, because a build is selected by the package given on the command line. The kodata layer exists in every ko image, so its timestamps, which `KO_DATA_DATE_EPOCH` sets, are part of the digest whatever `SOURCE_DATE_EPOCH` says.
 
-## Prevention
+### Two more from the M2 review fix round
 
-- Every digest comparison (plan KTD6, the U2 build check, the incident drill's bad-revision check) goes through `scripts/ko-build.sh`, never a hand-typed `ko build`.
+4. **ko prints the pushed reference as `repo:tag@sha256:…` when `--tags` is set.** `scripts/ko-build.sh` passes `--tags=<short sha>`, so its `--image-refs` output is `registry:5000/ch/records:<sha>@sha256:…`. On 4206ecc, `scripts/validate-live.sh` matched only `registry:5000/ch/records@sha256:*` and treated a successful build as a failure (exit 1). Fixed in 694922b: accept both forms (`repo@sha256:*` and `repo:*@sha256:*`). Anything that parses ko's output must allow the optional tag, or take the digest after `@`.
+5. **A dirty working tree changes the image.** Go stamps `vcs.modified=true` into the binary's build info when the tree has uncommitted changes, so the binary bytes and the digest differ from a clean build of the same commit. `ko-build.sh` also tags the push `<sha>-dirty`. The evidence run on 4206ecc wrote its outputs into the repo while building, so its builds were `-dirty`, and the run was discarded. M1's ID8 comparison ran with an uncommitted plan edit in the tree and recorded it (`docs/evidence/m0/16-id8-drillbad-config-equivalence.txt`). Evidence runs write outside the repo and copy in afterwards, and the evidence header records `git status --porcelain` and the build tag.
+
+
+- Every digest comparison (plan KTD6, the U2 build check, the incident drill's bad-revision check) goes through `scripts/ko-build.sh`, never a hand-typed `ko build`, from a clean tree. A tag ending `-dirty` means the digest is not the commit's.
 - U6 extractor tests include a ko image entry with an absolute name (`/ko-app/<name>`) and assert that it lands at `<root>/ko-app/<name>`. They also keep the existing check that `../` escapes are rejected.
 - U7's `platform build` for created services under `services/<id>/` must keep one `.ko.yaml` build per main package, or pass flags in the script. The `TestDrillbadBuildDiffersAndCarriesItsTag` check (the binary's build info carries `-tags=drillbad`, the plain one does not) catches a variant that silently collapsed.
 
