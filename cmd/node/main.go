@@ -79,17 +79,28 @@ func parseServices(spec string) ([]servicePort, error) {
 		if !ok || err != nil || name == "" || p < 1024 || p > 65535 {
 			return nil, fmt.Errorf("NODE_SERVICES entry %q is not name=port", item)
 		}
+		if !contracts.ValidServiceID(name) {
+			return nil, fmt.Errorf("NODE_SERVICES entry %q is not a service ID (a lower-case DNS label of at most 40 characters)", item)
+		}
 		if contracts.ReservedServiceID(name) {
 			return nil, fmt.Errorf("NODE_SERVICES entry %q uses a reserved service ID", item)
 		}
 		for _, o := range out {
-			if o.name == name || o.name+"-drillbad" == name || name+"-drillbad" == o.name {
-				return nil, fmt.Errorf("NODE_SERVICES entry %q names the repository of %q", item, o.name)
+			if collides(name, o.name) || collides(o.name, name) {
+				return nil, fmt.Errorf("NODE_SERVICES entry %q collides with %q", item, o.name)
 			}
 		}
 		out = append(out, servicePort{name, p})
 	}
 	return out, nil
+}
+
+// collides reports whether service a takes something of service b: the same
+// ID, b's drill repository (<b>-drillbad), or b's database secrets by prefix
+// (<b>-db would own <b>-db-app under longest-prefix ownership; so would
+// <b>-db-app own <b>-db-app-<x>).
+func collides(a, b string) bool {
+	return a == b || a == b+"-drillbad" || a == b+"-db" || a == b+"-db-app"
 }
 
 func run() error {

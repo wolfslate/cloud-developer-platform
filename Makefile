@@ -1,6 +1,11 @@
 # Host entry points. The host needs only Docker, git and make; every
 # toolchain command runs in the dev container.
 
+# Every recipe line runs in bash with errexit, nounset and pipefail, so a
+# failing command in a pipeline or a list fails the target.
+SHELL := bash
+.SHELLFLAGS := -euo pipefail -c
+
 export UID := $(shell id -u)
 export GID := $(shell id -g)
 

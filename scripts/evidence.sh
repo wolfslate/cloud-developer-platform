@@ -15,20 +15,45 @@ shift
 mkdir -p "$out"
 n=0
 latest() { ls -d runs/"$1"-*/ 2>/dev/null | tail -n 1; }
+# context: what the run is about. Runs in a subshell with set -e, outside any
+# condition; every command substitution is assigned to a variable before it
+# is used, so a failing git or docker fails the step (an argument
+# substitution is never checked).
+context() {
+  head=$(git rev-parse HEAD)
+  porcelain=$(git status --porcelain)
+  date=$(date -u +%FT%TZ)
+  kernel=$(uname -srm)
+  cpus=$(nproc)
+  mem=$(free -g)
+  mem=$(printf '%s\n' "$mem" | awk '/Mem:/{print $2}')
+  server=$(docker version --format '{{.Server.Version}}')
+  compose=$(docker compose version)
+  uid=$(id -u)
+  fs=$(stat -f -c %T .)
+  filemode=$(git config core.fileMode)
+  ids=$(docker ps -q --filter label=jobs.team=ch)
+  tree=$(git ls-tree HEAD bin/ scripts/)
+  dirty=$(lines "$porcelain")
+  running=$(lines "$ids")
+  echo "commit: $head"
+  echo "git status --porcelain lines: $dirty"
+  echo "date: $date"
+  echo "host: $kernel, $cpus CPUs, $mem GiB RAM; docker $server; $compose"
+  echo "host id -u $uid; workspace fs $fs; core.fileMode=$filemode"
+  echo "jobs.team=ch containers running: $running"
+  printf '%s\n' "$tree"
+}
+# lines TEXT: the number of non-empty lines (pure shell, cannot fail).
+lines() { [ -z "$1" ] && echo 0 || printf '%s\n' "$1" | grep -c .; }
 for step in "$@"; do
   n=$((n + 1))
   file=$(printf '%s/%02d-%s.txt' "$out" "$n" "$step")
   rc=0
   case $step in
     context)
-      ( set -e
-        echo "commit: $(git rev-parse HEAD)"
-        echo "git status --porcelain lines: $(git status --porcelain | wc -l)"
-        echo "date: $(date -u +%FT%TZ)"
-        echo "host: $(uname -srm), $(nproc) CPUs, $(free -g | awk '/Mem:/{print $2}') GiB RAM; docker $(docker version --format '{{.Server.Version}}'); $(docker compose version)"
-        echo "host id -u $(id -u); workspace fs $(stat -f -c %T .); core.fileMode=$(git config core.fileMode)"
-        echo "jobs.team=ch containers running: $(docker ps -q --filter label=jobs.team=ch | wc -l)"
-        git ls-tree HEAD bin/ scripts/ ) > "$file" 2>&1; rc=$? ;;
+      ( set -e; context ) > "$file" 2>&1
+      rc=$? ;;
     validate-live) docker compose run --rm dev scripts/validate-live.sh > "$file" 2>&1 || rc=$? ;;
     negctl)
       make down > "${file%.txt}.down.txt" 2>&1; rc=$?
@@ -45,4 +70,10 @@ for step in "$@"; do
     fresh-clone) d=$(latest fresh-clone); [ -n "$d" ] && mkdir -p "${file%.txt}" && cp "$d"* "${file%.txt}/" ;;
   esac
 done
-echo "evidence: git status --porcelain lines at the end: $(git status --porcelain | wc -l)" | tee -a "$out/steps.txt"
+if porcelain=$(git status --porcelain); then
+  dirty=$(lines "$porcelain")
+  echo "evidence: git status --porcelain lines at the end: $dirty" | tee -a "$out/steps.txt"
+else
+  echo "evidence: git status --porcelain failed at the end" | tee -a "$out/steps.txt"
+  exit 1
+fi

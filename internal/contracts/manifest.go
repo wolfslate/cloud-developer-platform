@@ -39,6 +39,10 @@ const Registry = "registry:5000"
 // reservedEnv are set by the platform itself on every release.
 var reservedEnv = map[string]bool{"LISTEN_ADDR": true, "ADMIN_ADDR": true, "DATABASE_USER": true, "GOMEMLIMIT": true, "GOMAXPROCS": true}
 
+// ValidServiceID reports whether id is a service ID: a lower-case DNS label
+// of at most 40 characters.
+func ValidServiceID(id string) bool { return serviceIDPattern.MatchString(id) }
+
 // ReservedServiceID reports IDs no service may take: "base" names the shared
 // base image's repository, and <id>-drillbad names another service's drill
 // repository.
