@@ -116,7 +116,7 @@ func BuildRestore(in RestoreInput) RestoreReport {
 		Summarise("restore point to declared failure", in.Attempts, in.RestorePoint, in.FailureTS),
 		Summarise("whole run", in.Attempts, in.RunStart, in.RunEnd.Add(time.Millisecond)),
 	}
-	r.Counts = CheckCounts(in.Attempts, in.CountsBefore, in.CountsAfter, 0.01)
+	r.Counts = CheckCounts(in.Attempts, in.CountsBefore, in.CountsAfter, DefaultCountTolerance)
 	for _, c := range r.Counts {
 		if c.Flagged {
 			r.Flags = append(r.Flags, fmt.Sprintf("count_mismatch: %s JSONL %d, Prometheus %.0f", c.Outcome, c.JSONL, c.Prom))

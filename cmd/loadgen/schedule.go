@@ -303,9 +303,6 @@ func (r *Run) Stop() error {
 	return err
 }
 
-// Done is closed when the schedule has ended.
-func (r *Run) Done() <-chan struct{} { return r.done }
-
 // Status is a run's counters.
 type Status struct {
 	RunID  string           `json:"runId"`

@@ -192,6 +192,10 @@ func nearestRank(n int, p float64) int {
 	return i
 }
 
+// DefaultCountTolerance is the share by which the JSONL and the Prometheus
+// counter may differ before a report flags it (KTD13).
+const DefaultCountTolerance = 0.01
+
 // CountCheck compares the JSONL count of one outcome with the Prometheus
 // counter's increase over the same run.
 type CountCheck struct {

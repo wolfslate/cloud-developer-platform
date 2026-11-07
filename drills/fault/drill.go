@@ -83,18 +83,11 @@ func setup(ctx context.Context, e *drill.Env, cfg Config, tl *Timeline) (cleanup
 		err := prev
 		_, _ = e.LoadCall("stop") // a no-op when the run has stopped
 		if deployed {
-			if derr := e.RequireOwnReleases(svc); derr != nil && err == nil {
+			if derr := e.DestroyOwn(svc, ""); derr != nil && err == nil {
 				err = derr
-			} else if derr == nil {
-				if _, derr := e.MustStep(0, "destroy", "platform", "destroy", svc); derr != nil && err == nil {
-					err = derr
-				}
-				_, _ = e.MustStep(0, "inventory", "platform", "inventory")
 			}
 		}
-		if b, rerr := os.ReadFile(filepath.Join(created, ".platform-created")); rerr == nil && string(bytes.TrimSpace(b)) == svc {
-			_ = os.RemoveAll(created)
-		}
+		e.RemoveCreated(svc)
 		e.ReleaseLease(lease)
 		return err
 	}
@@ -130,7 +123,7 @@ func setup(ctx context.Context, e *drill.Env, cfg Config, tl *Timeline) (cleanup
 	if err := e.LoadPhase("warmup"); err != nil {
 		return fail(err)
 	}
-	if err := sleep(ctx, time.Duration(cfg.WarmupSeconds)*time.Second); err != nil {
+	if err := drill.Sleep(ctx, time.Duration(cfg.WarmupSeconds)*time.Second); err != nil {
 		return fail(err)
 	}
 	return cleanup, nil
@@ -202,7 +195,7 @@ func RunOutage(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 			_ = resp.Body.Close()
 		}
 		codes[code]++
-		if err := sleep(ctx, time.Second); err != nil {
+		if err := drill.Sleep(ctx, time.Second); err != nil {
 			return err
 		}
 	}
@@ -212,7 +205,7 @@ func RunOutage(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 	if err := e.LoadPhase("recovery"); err != nil {
 		return err
 	}
-	if err := sleep(ctx, time.Duration(cfg.ObserveSeconds)*time.Second); err != nil {
+	if err := drill.Sleep(ctx, time.Duration(cfg.ObserveSeconds)*time.Second); err != nil {
 		return err
 	}
 	after, err := e.Status(cfg.Service)
@@ -268,7 +261,7 @@ func RunRotation(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 	if err := e.LoadPhase("after-rotation"); err != nil {
 		return err
 	}
-	if err := sleep(ctx, time.Duration(cfg.ObserveSeconds)*time.Second); err != nil {
+	if err := drill.Sleep(ctx, time.Duration(cfg.ObserveSeconds)*time.Second); err != nil {
 		return err
 	}
 	var after struct {
@@ -303,15 +296,6 @@ func RunRotation(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 	return finish(e, tl)
 }
 
-func sleep(ctx context.Context, d time.Duration) error {
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-time.After(d):
-		return nil
-	}
-}
-
 // Rebuild builds the report from a run directory's raw files alone.
 func Rebuild(dir string) (report.FaultReport, error) {
 	var tl Timeline
@@ -326,14 +310,9 @@ func Rebuild(dir string) (report.FaultReport, error) {
 	if err != nil {
 		return report.FaultReport{}, err
 	}
-	var start, end time.Time
-	for _, ev := range events {
-		switch ev.Name {
-		case "start":
-			start = ev.TS
-		case "stop":
-			end = ev.TS
-		}
+	start, end, err := drill.RunBounds(events)
+	if err != nil {
+		return report.FaultReport{}, err
 	}
 	maxFailures := tl.Config.OutageMaxFailures
 	if tl.Kind == "rotation" {

@@ -64,24 +64,24 @@ func (c Config) Report() report.RestoreConfig {
 // Timeline holds the raw readings the report is built from, besides the
 // JSONL.
 type Timeline struct {
-	RunID             string               `json:"runId"`
-	Config            Config               `json:"config"`
-	RestorePoint      time.Time            `json:"restorePoint"`
-	MaxAcknowledgedID int64                `json:"maxAcknowledgedId"`
-	FailureTS         time.Time            `json:"failureTs"`
-	Steps             map[string]time.Time `json:"steps"`
-	VerifiedTS        time.Time            `json:"verifiedTs"`
-	Checks            []report.Check       `json:"checks"`
-	Negatives         []report.Check       `json:"negatives"`
-	Retained          []string             `json:"retained"`
-	Source            Summary              `json:"source"`
-	Target            Summary              `json:"target"`
-	Manifest          contracts.BackupManifest
-	PromStartBefore   float64            `json:"promStartBefore"`
-	PromStartAfter    float64            `json:"promStartAfter"`
-	CountsBefore      map[string]float64 `json:"countsBefore"`
-	CountsAfter       map[string]float64 `json:"countsAfter"`
-	Meta              map[string]string  `json:"meta"`
+	RunID             string                   `json:"runId"`
+	Config            Config                   `json:"config"`
+	RestorePoint      time.Time                `json:"restorePoint"`
+	MaxAcknowledgedID int64                    `json:"maxAcknowledgedId"`
+	FailureTS         time.Time                `json:"failureTs"`
+	Steps             map[string]time.Time     `json:"steps"`
+	VerifiedTS        time.Time                `json:"verifiedTs"`
+	Checks            []report.Check           `json:"checks"`
+	Negatives         []report.Check           `json:"negatives"`
+	Retained          []string                 `json:"retained"`
+	Source            Summary                  `json:"source"`
+	Target            Summary                  `json:"target"`
+	Manifest          contracts.BackupManifest `json:"manifest"`
+	PromStartBefore   float64                  `json:"promStartBefore"`
+	PromStartAfter    float64                  `json:"promStartAfter"`
+	CountsBefore      map[string]float64       `json:"countsBefore"`
+	CountsAfter       map[string]float64       `json:"countsAfter"`
+	Meta              map[string]string        `json:"meta"`
 }
 
 // Drain waits until inflight reports 0, polling every `every`; it fails when
@@ -204,11 +204,7 @@ func Run(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 	if _, err := os.Lstat(created); err == nil {
 		return e.Fail("services/%s exists; remove it first", svc)
 	}
-	defer func() {
-		if b, rerr := os.ReadFile(filepath.Join(created, ".platform-created")); rerr == nil && string(bytes.TrimSpace(b)) == svc {
-			_ = os.RemoveAll(created)
-		}
-	}()
+	defer e.RemoveCreated(svc)
 	for _, step := range [][]string{
 		{"create", "platform", "create", svc},
 		{"build", "platform", "build", svc},
@@ -219,7 +215,7 @@ func Run(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 		}
 	}
 	defer func() {
-		if derr := destroy(e, svc); derr != nil && err == nil {
+		if derr := e.DestroyOwn(svc, "-"+svc); derr != nil && err == nil {
 			err = derr
 		}
 	}()
@@ -241,7 +237,7 @@ func Run(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 	if err := e.LoadPhase("warmup"); err != nil {
 		return err
 	}
-	if err := sleep(ctx, time.Duration(cfg.WarmupSeconds)*time.Second); err != nil {
+	if err := drill.Sleep(ctx, time.Duration(cfg.WarmupSeconds)*time.Second); err != nil {
 		return err
 	}
 
@@ -324,7 +320,7 @@ func Run(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 	}
 
 	// 5. The simulated failure, declared after the delay.
-	if err := sleep(ctx, time.Duration(cfg.FailureDelaySeconds)*time.Second); err != nil {
+	if err := drill.Sleep(ctx, time.Duration(cfg.FailureDelaySeconds)*time.Second); err != nil {
 		return err
 	}
 	tl.FailureTS = time.Now().UTC()
@@ -378,7 +374,7 @@ func Run(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 		if st, serr := e.Status(rsvc); serr == nil && st == nil {
 			return // the deploy never reached the node
 		}
-		if derr := destroy(e, rsvc); derr != nil && err == nil {
+		if derr := e.DestroyOwn(rsvc, "-"+rsvc); derr != nil && err == nil {
 			err = derr
 		}
 	}()
@@ -637,29 +633,6 @@ func restoreManifest(path, rsvc string) ([]byte, error) {
 	return []byte(s), nil
 }
 
-func destroy(e *drill.Env, svc string) error {
-	if err := e.RequireOwnReleases(svc); err != nil {
-		return err
-	}
-	if _, err := e.MustStep(0, "destroy-"+svc, "platform", "destroy", svc); err != nil {
-		return err
-	}
-	if st, err := e.Status(svc); err != nil || st != nil {
-		return e.Fail("%s still known to the node after destroy (%v)", svc, err)
-	}
-	_, err := e.MustStep(0, "inventory-after-"+svc, "platform", "inventory")
-	return err
-}
-
-func sleep(ctx context.Context, d time.Duration) error {
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-time.After(d):
-		return nil
-	}
-}
-
 // Rebuild builds the report from a run directory's raw files alone.
 func Rebuild(dir string) (report.RestoreReport, error) {
 	var tl Timeline
@@ -674,14 +647,9 @@ func Rebuild(dir string) (report.RestoreReport, error) {
 	if err != nil {
 		return report.RestoreReport{}, err
 	}
-	var start, end time.Time
-	for _, ev := range events {
-		switch ev.Name {
-		case "start":
-			start = ev.TS
-		case "stop":
-			end = ev.TS
-		}
+	start, end, err := drill.RunBounds(events)
+	if err != nil {
+		return report.RestoreReport{}, err
 	}
 	r := report.BuildRestore(report.RestoreInput{Config: tl.Config.Report(), RunID: tl.RunID, Attempts: attempts, RestorePoint: tl.RestorePoint,
 		MaxAcknowledgedID: tl.MaxAcknowledgedID, FailureTS: tl.FailureTS, Steps: tl.Steps, VerifiedTS: tl.VerifiedTS, Checks: tl.Checks,

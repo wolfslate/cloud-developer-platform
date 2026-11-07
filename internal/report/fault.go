@@ -96,7 +96,7 @@ func BuildFault(in FaultInput) FaultReport {
 		Summarise("fault", in.Attempts, in.FaultStart, in.FaultEnd),
 		Summarise("after the fault", in.Attempts, in.FaultEnd, in.RunEnd.Add(time.Millisecond)),
 	}
-	r.Counts = CheckCounts(in.Attempts, in.CountsBefore, in.CountsAfter, 0.01)
+	r.Counts = CheckCounts(in.Attempts, in.CountsBefore, in.CountsAfter, DefaultCountTolerance)
 	for _, c := range r.Counts {
 		if c.Flagged {
 			r.Flags = append(r.Flags, fmt.Sprintf("count_mismatch: %s JSONL %d, Prometheus %.0f", c.Outcome, c.JSONL, c.Prom))

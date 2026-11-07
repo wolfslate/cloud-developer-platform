@@ -30,6 +30,17 @@ compose=$(docker compose version --short)
 info=$(docker info --format '{{.NCPU}} CPUs, {{.MemTotal}} bytes')
 printf 'docker %s; compose %s; %s\n' "$server" "$compose" "$info" > "$out/host-context.txt"
 
+# run_action ACTION LOG: runs perform ACTION with its output appended to LOG
+# and its exit status in $action_rc. The step runs with set -e in a subshell
+# outside any condition, so a failing command inside it fails the step
+# (ID68).
+run_action() {
+  set +e
+  ( set -e; perform "$1" ) >> "$2" 2>&1
+  action_rc=$?
+  set -e
+}
+
 # perform ACTION: one allowlisted host step.
 perform() {
   case $1 in
@@ -64,12 +75,8 @@ while :; do
     [ ! -e "$base.done" ] || continue
     action=$(cat "$req")
     log "host step $action requested"
-    # The step runs with set -e in a subshell outside any condition, so a
-    # failing command inside it fails the step (ID68).
-    set +e
-    ( set -e; perform "$action" ) > "$base.out" 2>&1
-    rc=$?
-    set -e
+    run_action "$action" "$base.out"
+    rc=$action_rc
     at=$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)
     printf 'status=%s at=%s\n' "$rc" "$at" > "$base.done.tmp"
     mv "$base.done.tmp" "$base.done"
@@ -86,14 +93,16 @@ docker rm "$name" > /dev/null
 restore=$(docker ps -aq --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=restore-db")
 if [ -n "$restore" ]; then
   log "cleanup: restore-db still exists; removing it"
-  set +e; ( set -e; perform restore-db-remove ) >> "$out/host.log" 2>&1; crc=$?; set -e
+  run_action restore-db-remove "$out/host.log"
+  crc=$action_rc
   log "cleanup: restore-db-remove -> exit status $crc"
   [ "$crc" = 0 ] || rc=1
 fi
 pg=$(docker compose ps -q postgres)
 if [ -z "$pg" ]; then
   log "cleanup: postgres is not running; starting it"
-  set +e; ( set -e; perform postgres-start ) >> "$out/host.log" 2>&1; crc=$?; set -e
+  run_action postgres-start "$out/host.log"
+  crc=$action_rc
   log "cleanup: postgres-start -> exit status $crc"
   [ "$crc" = 0 ] || rc=1
 fi

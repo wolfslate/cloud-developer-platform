@@ -8,7 +8,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -103,11 +102,7 @@ func Run(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 	if _, err := os.Lstat(created); err == nil {
 		return e.Fail("services/%s exists; remove it first", svc)
 	}
-	defer func() {
-		if b, rerr := os.ReadFile(filepath.Join(created, ".platform-created")); rerr == nil && string(bytes.TrimSpace(b)) == svc {
-			_ = os.RemoveAll(created)
-		}
-	}()
+	defer e.RemoveCreated(svc)
 	for _, step := range [][]string{
 		{"create", "platform", "create", svc},
 		{"build", "platform", "build", svc},
@@ -122,7 +117,7 @@ func Run(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 	}
 	// From here on the service is ours: destroy it whatever happens.
 	defer func() {
-		if derr := destroy(e, svc); derr != nil && err == nil {
+		if derr := e.DestroyOwn(svc, ""); derr != nil && err == nil {
 			err = derr
 		}
 	}()
@@ -150,7 +145,7 @@ func Run(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 	if err := e.LoadPhase("warmup"); err != nil {
 		return err
 	}
-	if err := sleep(ctx, time.Duration(cfg.WarmupSeconds)*time.Second); err != nil {
+	if err := drill.Sleep(ctx, time.Duration(cfg.WarmupSeconds)*time.Second); err != nil {
 		return err
 	}
 
@@ -204,7 +199,7 @@ func Run(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 			e.Logf("alert firing at %s (active since %s)", drill.Stamp(p.TS), drill.Stamp(p.ActiveAt))
 			break
 		}
-		if err := sleep(ctx, every); err != nil {
+		if err := drill.Sleep(ctx, every); err != nil {
 			return err
 		}
 	}
@@ -233,13 +228,20 @@ func Run(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 	// Observe until the recovery rule completes, or fails at its bound.
 	rcfg := cfg.Report()
 	bound := tl.RollbackTS.Add(rcfg.RecoveryBound + rcfg.Window)
+	lastCheck := time.Now()
 	for time.Now().Before(bound) {
-		if err := sleep(ctx, every); err != nil {
+		if err := drill.Sleep(ctx, every); err != nil {
 			return err
 		}
 		if _, err := poll(); err != nil {
 			e.Logf("alert poll: %v", err)
 		}
+		// A window can only complete once per window length: re-read the
+		// whole JSONL that often, not at every alert poll.
+		if time.Since(lastCheck) < rcfg.Window {
+			continue
+		}
+		lastCheck = time.Now()
 		raw, err := e.DownloadAttempts()
 		if err != nil {
 			continue
@@ -300,17 +302,6 @@ func Run(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 	return nil
 }
 
-func destroy(e *drill.Env, svc string) error {
-	if err := e.RequireOwnReleases(svc); err != nil {
-		return err
-	}
-	if _, err := e.MustStep(0, "destroy", "platform", "destroy", svc); err != nil {
-		return err
-	}
-	_, err := e.MustStep(0, "inventory", "platform", "inventory")
-	return err
-}
-
 func imageOf(st *drill.Service, rel string) string {
 	if r, ok := st.Release(rel); ok {
 		return r.ImageDigest
@@ -323,15 +314,6 @@ func hashOf(st *drill.Service, rel string) string {
 		return r.ManifestHash
 	}
 	return "unknown"
-}
-
-func sleep(ctx context.Context, d time.Duration) error {
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-time.After(d):
-		return nil
-	}
 }
 
 // Rebuild builds the report from a run directory's raw files alone and
@@ -365,7 +347,7 @@ func Rebuild(dir string) (report.IncidentReport, error) {
 		}
 		polls = append(polls, p)
 	}
-	start, end, err := runBounds(events)
+	start, end, err := drill.RunBounds(events)
 	if err != nil {
 		return report.IncidentReport{}, err
 	}
@@ -383,21 +365,4 @@ func Rebuild(dir string) (report.IncidentReport, error) {
 		return r, err
 	}
 	return r, os.WriteFile(filepath.Join(dir, "report.md"), []byte(r.Markdown()), 0o644)
-}
-
-// runBounds is the load's start and stop events.
-func runBounds(events []report.Event) (time.Time, time.Time, error) {
-	var start, end time.Time
-	for _, ev := range events {
-		switch ev.Name {
-		case "start":
-			start = ev.TS
-		case "stop":
-			end = ev.TS
-		}
-	}
-	if start.IsZero() || end.IsZero() {
-		return start, end, errors.New("the JSONL lacks the run's start or stop event")
-	}
-	return start, end, nil
 }

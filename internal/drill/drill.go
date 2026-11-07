@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"ch.local/cloud-developer-platform/internal/contracts"
+	"ch.local/cloud-developer-platform/internal/report"
 	"ch.local/cloud-developer-platform/internal/safejson"
 )
 
@@ -38,6 +39,7 @@ type Env struct {
 	HostTimeout                  time.Duration
 
 	client  *http.Client
+	token   string // the node admin token, read once
 	logMu   sync.Mutex
 	log     *os.File
 	hostSeq int
@@ -53,11 +55,18 @@ func NewEnv(kind, runID, root string) (*Env, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Env{Kind: kind, RunID: runID, Out: out, Root: root,
+	e := &Env{Kind: kind, RunID: runID, Out: out, Root: root,
 		NodeURL: env("DRILL_NODE_URL", "http://node:7070"), LoadgenURL: env("DRILL_LOADGEN_URL", "http://loadgen:7071"),
 		PromURL: env("DRILL_PROM_URL", "http://prometheus:9090"), TokenFile: "/secrets/ops/node-admin-token",
 		HostTimeout: 5 * time.Minute,
-		client:      &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}, log: f}, nil
+		client:      &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}, log: f}
+	tok, err := os.ReadFile(e.TokenFile)
+	if err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	e.token = strings.TrimSpace(string(tok))
+	return e, nil
 }
 
 func env(name, def string) string {
@@ -80,7 +89,62 @@ func (e *Env) Logf(format string, args ...any) {
 }
 
 // Stamp formats a time as RFC 3339 UTC with milliseconds.
-func Stamp(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }
+func Stamp(t time.Time) string { return t.UTC().Format(report.TimeLayout) }
+
+// Sleep waits d or until ctx ends.
+func Sleep(ctx context.Context, d time.Duration) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(d):
+		return nil
+	}
+}
+
+// RemoveCreated removes services/<svc> only when the marker `platform
+// create` wrote there names svc (delete only what you provably created).
+func (e *Env) RemoveCreated(svc string) {
+	dir := filepath.Join(e.Root, "services", svc)
+	if b, err := os.ReadFile(filepath.Join(dir, ".platform-created")); err == nil && string(bytes.TrimSpace(b)) == svc {
+		_ = os.RemoveAll(dir)
+	}
+}
+
+// DestroyOwn destroys svc through the node after checking that every
+// release carries this run's ID (ID60), checks the node has forgotten it,
+// and records the inventory. suffix distinguishes the step files when a
+// drill destroys more than one service.
+func (e *Env) DestroyOwn(svc, suffix string) error {
+	if err := e.RequireOwnReleases(svc); err != nil {
+		return err
+	}
+	if _, err := e.MustStep(0, "destroy"+suffix, "platform", "destroy", svc); err != nil {
+		return err
+	}
+	if st, err := e.Status(svc); err != nil || st != nil {
+		return e.Fail("%s still known to the node after destroy (%v)", svc, err)
+	}
+	_, err := e.MustStep(0, "inventory"+suffix, "platform", "inventory")
+	return err
+}
+
+// RunBounds is the load's start and stop events; a JSONL without either is
+// refused, so no report is built from a partial file.
+func RunBounds(events []report.Event) (time.Time, time.Time, error) {
+	var start, end time.Time
+	for _, ev := range events {
+		switch ev.Name {
+		case "start":
+			start = ev.TS
+		case "stop":
+			end = ev.TS
+		}
+	}
+	if start.IsZero() || end.IsZero() {
+		return start, end, errors.New("the JSONL lacks the run's start or stop event")
+	}
+	return start, end, nil
+}
 
 // WriteJSON writes v as indented JSON to <out>/<name>.
 func (e *Env) WriteJSON(name string, v any) error {
@@ -175,10 +239,6 @@ func (n *NodeError) Error() string { return fmt.Sprintf("node answered %d %s", n
 
 // Node calls the node's admin API with the admin token and the run ID.
 func (e *Env) Node(method, path string, body, out any) error {
-	tok, err := os.ReadFile(e.TokenFile)
-	if err != nil {
-		return err
-	}
 	var rd io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -191,7 +251,7 @@ func (e *Env) Node(method, path string, body, out any) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(tok)))
+	req.Header.Set("Authorization", "Bearer "+e.token)
 	req.Header.Set("X-Run-ID", e.RunID)
 	req.Header.Set("Content-Type", "application/json")
 	return e.do(req, out, func(status int, b []byte) error {
@@ -376,7 +436,10 @@ func (e *Env) ReleaseLease(l *Lease) {
 func (e *Env) Loadgen(method, path string, body, out any) error {
 	var rd io.Reader
 	if body != nil {
-		b, _ := json.Marshal(body)
+		b, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
 		rd = bytes.NewReader(b)
 	}
 	req, err := http.NewRequest(method, e.LoadgenURL+path, rd)

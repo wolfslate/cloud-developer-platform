@@ -246,9 +246,12 @@ type AdminCaller interface {
 // count, KTD14 step 2).
 func (a *API) servingAdmin(w http.ResponseWriter, r *http.Request, method, path string, body []byte) {
 	service := r.PathValue("id")
-	caller, ok := any(a.Runtime).(AdminCaller)
+	var caller AdminCaller
+	if a.Runtime != nil {
+		caller = a.Runtime
+	}
 	svc := a.Engine.Status(service)
-	if !ok || a.Runtime == nil || svc == nil || svc.serving() == nil {
+	if caller == nil || svc == nil || svc.serving() == nil {
 		writeError(w, http.StatusConflict, "not_serving", "no release of the service is serving")
 		return
 	}

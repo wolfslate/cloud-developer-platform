@@ -61,3 +61,22 @@ func TestConfigsAreStrict(t *testing.T) {
 		t.Fatal("an unknown key was accepted")
 	}
 }
+
+// A JSONL without the run's stop event (a partial file) builds no report.
+func TestRebuildRefusesAPartialJSONL(t *testing.T) {
+	dir := t.TempDir()
+	tl := `{"runId":"r","config":{"service":"records","restoreService":"records-restore","rtoSeconds":600,"rpoSeconds":300,"failureDelaySeconds":60,"drainTimeoutSeconds":10,"warmupSeconds":1,"backupDir":"/b","restoreUrl":"u"},` +
+		`"restorePoint":"2026-10-12T10:00:00Z","maxAcknowledgedId":0,"failureTs":"2026-10-12T10:01:00Z","steps":{},"verifiedTs":"2026-10-12T10:02:00Z","checks":[],"negatives":[],"retained":[],` +
+		`"source":{"records":0,"receipts":0,"maxId":0,"sequenceLast":0,"schemaVersion":1,"checksum":""},"target":{"records":0,"receipts":0,"maxId":0,"sequenceLast":0,"schemaVersion":1,"checksum":""},` +
+		`"manifest":{"backupId":"","environment":"","schemaVersion":0,"backupTimestamp":"0001-01-01T00:00:00Z","maxAcknowledgedId":0,"rowCounts":null,"logicalChecksum":"","artifactChecksum":""},` +
+		`"promStartBefore":1,"promStartAfter":1,"countsBefore":{},"countsAfter":{},"meta":{}}`
+	_ = os.WriteFile(filepath.Join(dir, "timeline.json"), []byte(tl), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, "attempts.jsonl"), []byte(`{"type":"event","run_id":"r","event":"start","ts":"2026-10-12T10:00:00.000Z","seq":0}`+"\n"), 0o644)
+	if _, err := Rebuild(dir); err == nil || !strings.Contains(err.Error(), "start or stop event") {
+		t.Fatalf("a JSONL without its stop event: %v", err)
+	}
+	_ = os.WriteFile(filepath.Join(dir, "attempts.jsonl"), []byte(`{"type":"event","run_id":"r","event":"start","ts":"2026-10-12T10:00:00.000Z","seq":0}`+"\n"+`{"type":"event","run_id":"r","event":"stop","ts":"2026-10-12T10:03:00.000Z","seq":0}`+"\n"), 0o644)
+	if _, err := Rebuild(dir); err != nil {
+		t.Fatalf("a complete JSONL: %v", err)
+	}
+}
