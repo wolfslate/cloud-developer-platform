@@ -29,3 +29,23 @@ func TestParseServicesRefusesBadAndCollidingIDs(t *testing.T) {
 		}
 	}
 }
+
+func TestParseDBTargets(t *testing.T) {
+	services := []string{"records", "records-restore"}
+	got, err := parseDBTargets("records-restore=restore-db:records:/secrets/ops/restore-db-superuser", services)
+	if err != nil || got["records-restore"].Host != "restore-db" || got["records-restore"].Identity != "records" {
+		t.Fatalf("%v %v", got, err)
+	}
+	for _, bad := range []string{
+		"records-restore=restore-db:records",
+		"records-restore=restore-db:billing:/x",
+		"other=restore-db:records:/x",
+		"records=restore-db:records:/x",
+		"records-restore=:records:/x",
+		"records-restore=restore-db:records:relative",
+	} {
+		if _, err := parseDBTargets(bad, services); err == nil {
+			t.Errorf("%s: accepted", bad)
+		}
+	}
+}

@@ -23,7 +23,7 @@ func TestDropPlanDropsOnlyWhatTheNodeCreated(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			drop, keep := dropPlan(&secretState{Created: c.created}, "records")
+			drop, keep := NewSecrets(t.TempDir(), t.TempDir(), t.TempDir(), "postgres").dropPlan(&secretState{Created: c.created}, "records")
 			if strings.Join(drop, " ") != c.drop || strings.Join(keep, " ") != c.keepAll {
 				t.Fatalf("drop %v keep %v", drop, keep)
 			}
@@ -77,5 +77,45 @@ func TestRemoveMarkedDirRemovesOnlyItsOwnRelease(t *testing.T) {
 	}
 	if err := removeMarkedDir(linked, "records/r5"); err == nil {
 		t.Fatal("followed a marker symlink")
+	}
+}
+
+// A restore instance uses its identity's roles, database and secrets on its
+// own server; its created objects are recorded under that host and never
+// confused with the live server's.
+func TestRestoreTargetUsesItsIdentityOnItsServer(t *testing.T) {
+	dir := t.TempDir()
+	for _, n := range []string{"records-db-app-a", "records-db-app-b", "records-db-owner"} {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte("v-"+n), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := NewSecrets(dir, t.TempDir(), t.TempDir(), "postgres")
+	s.SetTarget("records-restore", DBTarget{Host: "restore-db", SuperuserFile: "/x", Identity: "records"})
+	if !s.Alias("records-restore") || s.Alias("records") {
+		t.Fatal("alias")
+	}
+	if v, err := s.Version("records-restore-db-app"); err != nil || v != 1 {
+		t.Fatalf("version of the alias: %v %v", v, err)
+	}
+	if m, _ := s.ActiveMember("records-restore"); m != "records_app_a" {
+		t.Fatalf("active member %s", m)
+	}
+	env, err := s.Materialize("records-restore", map[string]string{"DATABASE_PASSWORD_FILE": "secret://records-restore-db-app"}, t.TempDir(), "")
+	if err != nil || !strings.Contains(strings.Join(env, " "), "DATABASE_USER=records_app_a") {
+		t.Fatalf("materialize %v %v", env, err)
+	}
+	// Live-server objects (unprefixed) do not count as the restore
+	// server's, and the restore target also drops the platform_ops role it
+	// created there.
+	st := &secretState{Created: []string{"database:records", "role:records_owner", "restore-db/database:records", "restore-db/role:platform_ops"}}
+	drop, keep := s.dropPlan(st, "records-restore")
+	if strings.Join(drop, " ") != "database:records role:platform_ops" ||
+		strings.Join(keep, " ") != "role:records_app_a role:records_app_b role:records_app role:records_owner" {
+		t.Fatalf("drop %v keep %v", drop, keep)
+	}
+	drop, _ = s.dropPlan(st, "records")
+	if strings.Join(drop, " ") != "database:records role:records_owner" {
+		t.Fatalf("live drop %v", drop)
 	}
 }

@@ -95,6 +95,30 @@ func parseServices(spec string) ([]servicePort, error) {
 	return out, nil
 }
 
+// parseDBTargets reads NODE_DB_TARGETS: comma-separated
+// <service>=<host>:<identity>:<superuser password file>, a service whose
+// database is on another server under another service's identity (the
+// restore instance, KTD14). Both services must be configured.
+func parseDBTargets(spec string, services []string) (map[string]node.DBTarget, error) {
+	out := map[string]node.DBTarget{}
+	if spec == "" {
+		return out, nil
+	}
+	known := map[string]bool{}
+	for _, s := range services {
+		known[s] = true
+	}
+	for _, item := range strings.Split(spec, ",") {
+		svc, rest, ok := strings.Cut(strings.TrimSpace(item), "=")
+		parts := strings.Split(rest, ":")
+		if !ok || len(parts) != 3 || !known[svc] || !known[parts[1]] || svc == parts[1] || parts[0] == "" || !strings.HasPrefix(parts[2], "/") {
+			return nil, fmt.Errorf("NODE_DB_TARGETS entry %q is not <service>=<host>:<identity service>:<absolute superuser file> with both services configured", item)
+		}
+		out[svc] = node.DBTarget{Host: parts[0], Identity: parts[1], SuperuserFile: parts[2]}
+	}
+	return out, nil
+}
+
 // collides reports whether service a takes something of service b: the same
 // ID, b's drill repository (<b>-drillbad), or b's database secrets by prefix
 // (<b>-db would own <b>-db-app under longest-prefix ownership; so would
@@ -123,6 +147,13 @@ func run() error {
 	}
 	tokenFile := env("NODE_TOKEN_FILE", "/secrets/ops/node-admin-token")
 	secrets := node.NewSecrets(env("NODE_SECRETS_DIR", "/secrets/node"), env("NODE_BOOTSTRAP_DIR", "/secrets/bootstrap"), stateDir, env("PGHOST", "postgres"))
+	targets, err := parseDBTargets(os.Getenv("NODE_DB_TARGETS"), names)
+	if err != nil {
+		return err
+	}
+	for svc, t := range targets {
+		secrets.SetTarget(svc, t)
+	}
 	rt := node.NewRealRuntime(node.Config{StateDir: stateDir, Services: names, SlotBase: slotBase,
 		Limits: node.ExtractLimits{MaxBytes: 512 << 20, MaxFiles: 20000}}, secrets)
 	engine := node.NewEngine(node.NewStore(stateDir), rt, readiness)

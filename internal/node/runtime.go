@@ -1,9 +1,11 @@
 package node
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/http"
 	"net/url"
@@ -393,6 +395,37 @@ func removeMarkedDir(dir, owner string) error {
 		return fmt.Errorf("%s is marked for another release; not removing it", dir)
 	}
 	return os.RemoveAll(dir)
+}
+
+// Alias implements Rotator.
+func (rt *RealRuntime) Alias(service string) bool { return rt.secrets.Alias(service) }
+
+// PrepareDatabase implements DatabasePreparer.
+func (rt *RealRuntime) PrepareDatabase(ctx context.Context, service string) error {
+	return rt.secrets.EnsureDatabase(ctx, service)
+}
+
+// AdminCall sends a request to the admin listener of rel's slot and returns
+// the status and body (at most 64 KiB). Only the node reaches that listener.
+func (rt *RealRuntime) AdminCall(ctx context.Context, rel *Release, method, path string, body []byte) (int, []byte, error) {
+	_, admin, err := rt.slotPorts(rel.ServiceID, rel.Slot)
+	if err != nil {
+		return 0, nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, method, fmt.Sprintf("http://127.0.0.1:%d%s", admin, path), bytes.NewReader(body))
+	if err != nil {
+		return 0, nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := (&http.Client{Transport: &http.Transport{DisableKeepAlives: true}}).Do(req)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	return resp.StatusCode, b, err
 }
 
 // Rotation implements Rotator.

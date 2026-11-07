@@ -142,6 +142,10 @@ RUN mkdir -p /var/lib/node /secrets/bootstrap /secrets/node /secrets/ops \
 USER ${UID}:${GID}
 ENTRYPOINT ["/usr/local/bin/node"]
 
+# The restore drill's target: the same PostgreSQL, without the live
+# server's init script (the node sets up roles there, KTD14 step 6).
+FROM postgres-base AS restore-db
+
 # The synthetic client (plan U10, KTD11). debian-slim, like the node, so
 # check-compose can read its memory.events with cat.
 FROM go AS loadgen-build

@@ -331,6 +331,46 @@ func (e *Engine) Rollback(service, runID string) (*Operation, error) {
 type Rotator interface {
 	BeginRotation(ctx context.Context, service string) (string, error)
 	FinishRotation(ctx context.Context, service, member string, ok bool) error
+	// Alias reports a service that uses another service's credentials (a
+	// restore instance); it cannot rotate them.
+	Alias(service string) bool
+}
+
+// DatabasePreparer sets up a service's roles and database without starting
+// a release (the restore drill restores into them first, KTD14 step 6).
+type DatabasePreparer interface {
+	PrepareDatabase(ctx context.Context, service string) error
+}
+
+// ReasonDatabaseSetup: the roles or database could not be set up.
+const ReasonDatabaseSetup = "database_setup"
+
+// PrepareDatabase runs the role and database setup for service as an
+// operation of kind "database".
+func (e *Engine) PrepareDatabase(service, runID string) (*Operation, error) {
+	op, err := e.begin(service, "database", runID)
+	if err != nil {
+		return nil, err
+	}
+	snapshot := *op
+	e.launch(op, func(ctx context.Context, op *Operation) error {
+		p, ok := e.rt.(DatabasePreparer)
+		if !ok {
+			return e.fail(op, ReasonDatabaseSetup, errors.New("this runtime cannot set up databases"))
+		}
+		svc, err := e.store.Load(service)
+		if err != nil {
+			return err
+		}
+		if svc != nil && svc.Destroy != nil {
+			return e.fail(op, ReasonServiceDestroying, errors.New("the service is being destroyed"))
+		}
+		if err := p.PrepareDatabase(ctx, service); err != nil {
+			return e.fail(op, ReasonDatabaseSetup, err)
+		}
+		return nil
+	})
+	return &snapshot, nil
 }
 
 // Rotate starts a credential rotation: a new password on the inactive login
@@ -357,6 +397,9 @@ func (e *Engine) Rotate(service, secret, runID string) (*Operation, error) {
 		rot, ok := e.rt.(Rotator)
 		if !ok {
 			return e.fail(op, "unsupported_secret", errors.New("this runtime cannot rotate"))
+		}
+		if rot.Alias(service) {
+			return e.fail(op, "unsupported_secret", errors.New("this service uses another service's credentials; rotate them there"))
 		}
 		cur := svc.serving()
 		versions, err := e.rt.SecretVersions(ctx, secretNames(cur.Manifest))

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"ch.local/cloud-developer-platform/internal/scram"
 )
@@ -34,15 +35,75 @@ type Secrets struct {
 	bootstrapDir string // bootstrap-secrets
 	stateFile    string
 	dbHost       string
+	targets      map[string]DBTarget // services whose database is elsewhere
 
 	mu sync.Mutex
 }
 
+// DBTarget is where a service's database lives (plan KTD14). By default it
+// is the live server, with the service's own roles, database and secrets. A
+// restore instance (records-restore) uses another server and the roles,
+// database and secrets of the service it restores, its identity, because
+// pg_restore preserves ownership and grants by role name.
+type DBTarget struct {
+	Host          string // PostgreSQL host
+	SuperuserFile string // that server's superuser password file
+	Identity      string // the service whose roles, database and secrets it uses
+}
+
+// SetTarget places service's database on another server under identity.
+func (s *Secrets) SetTarget(service string, t DBTarget) {
+	if s.targets == nil {
+		s.targets = map[string]DBTarget{}
+	}
+	s.targets[service] = t
+}
+
+func (s *Secrets) target(service string) DBTarget {
+	if t, ok := s.targets[service]; ok {
+		return t
+	}
+	return DBTarget{Host: s.dbHost, SuperuserFile: filepath.Join(s.bootstrapDir, "postgres-superuser"), Identity: service}
+}
+
+// Alias reports whether service runs under another service's identity.
+func (s *Secrets) Alias(service string) bool { return s.target(service).Identity != service }
+
+// alias maps a secret name of a restore instance to its identity's name:
+// records-restore-db-app is records-db-app.
+func (s *Secrets) alias(name string) string {
+	for svc, t := range s.targets {
+		if rest, ok := strings.CutPrefix(name, svc+"-"); ok && t.Identity != svc {
+			return t.Identity + "-" + rest
+		}
+	}
+	return name
+}
+
+// key names a created object in the node's record. Objects on the live
+// server keep the unprefixed key; others carry their host.
+func (s *Secrets) key(t DBTarget, kind, name string) string {
+	if t.Host == s.dbHost {
+		return kind + ":" + name
+	}
+	return t.Host + "/" + kind + ":" + name
+}
+
 type secretState struct {
-	Versions map[string]int    `json:"versions"` // secret name -> current version
-	Active   map[string]string `json:"active"`   // pair name -> "a" or "b"
-	Rotating map[string]string `json:"rotating"` // pair name -> member being rotated in
-	Created  []string          `json:"created"`  // databases and roles the node created
+	Versions map[string]int          `json:"versions"`          // secret name -> current version
+	Active   map[string]string       `json:"active"`            // pair name -> "a" or "b"
+	Rotating map[string]string       `json:"rotating"`          // pair name -> member being rotated in
+	Created  []string                `json:"created"`           // databases and roles the node created
+	Retired  map[string]RetiredCheck `json:"retired,omitempty"` // pair name -> the last retired member's login check
+}
+
+// RetiredCheck is the node's own proof, after a rotation, that the retired
+// member can no longer log in with the password it had (plan U14).
+type RetiredCheck struct {
+	Member  string `json:"member"`
+	Refused bool   `json:"refused"`
+	Code    string `json:"code"` // SQLSTATE of the refusal (28000 or 28P01)
+	At      string `json:"at"`
 }
 
 // dbTimeout bounds every database setup, teardown or rotation step.
@@ -150,7 +211,7 @@ func (s *Secrets) Version(name string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return s.version(st, name)
+	return s.version(st, s.alias(name))
 }
 
 func (s *Secrets) version(st *secretState, name string) (int, error) {
@@ -180,7 +241,7 @@ func (s *Secrets) Versions(names []string) (map[string]int, error) {
 	}
 	out := map[string]int{}
 	for _, n := range names {
-		v, err := s.version(st, n)
+		v, err := s.version(st, s.alias(n))
 		if err != nil {
 			return nil, err
 		}
@@ -201,8 +262,9 @@ func (s *Secrets) ActiveMember(service string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	_, _, _, members := dbNames(service)
-	if st.Active[service+"-db-app"] == "b" {
+	identity := s.target(service).Identity
+	_, _, _, members := dbNames(identity)
+	if st.Active[identity+"-db-app"] == "b" {
 		return members[1], nil
 	}
 	return members[0], nil
@@ -225,7 +287,7 @@ func (s *Secrets) Materialize(service string, refs map[string]string, dir, dbUse
 	}
 	var env []string
 	for envName, ref := range refs {
-		name := strings.TrimPrefix(ref, "secret://")
+		name := s.alias(strings.TrimPrefix(ref, "secret://"))
 		file := name
 		if pairOf(name) {
 			// The member's file: <svc>-db-app-a or -b, after the role's suffix.
@@ -250,7 +312,7 @@ func (s *Secrets) Materialize(service string, refs map[string]string, dir, dbUse
 // and a cleanup that removes the directory. CleanOwnerFiles removes any left
 // by a node that died during migrate.
 func (s *Secrets) OwnerFile(service, tmpRoot string) (string, func(), error) {
-	value, err := s.readValue(service + "-db-owner")
+	value, err := s.readValue(s.target(service).Identity + "-db-owner")
 	if err != nil {
 		return "", func() {}, err
 	}
@@ -289,11 +351,16 @@ func CleanOwnerFiles(tmpRoot string) error {
 
 // superuser connects to the live PostgreSQL as its superuser.
 func (s *Secrets) superuser(ctx context.Context, db string) (*pgx.Conn, error) {
-	b, err := os.ReadFile(filepath.Join(s.bootstrapDir, "postgres-superuser"))
+	return s.superuserAt(ctx, s.target(""), db)
+}
+
+// superuserAt connects to t's server as its superuser.
+func (s *Secrets) superuserAt(ctx context.Context, t DBTarget, db string) (*pgx.Conn, error) {
+	b, err := os.ReadFile(t.SuperuserFile)
 	if err != nil {
 		return nil, fmt.Errorf("superuser password: %w", err)
 	}
-	cfg, err := pgx.ParseConfig(fmt.Sprintf("host=%s user=postgres dbname=%s sslmode=disable connect_timeout=5", s.dbHost, db))
+	cfg, err := pgx.ParseConfig(fmt.Sprintf("host=%s user=postgres dbname=%s sslmode=disable connect_timeout=5", t.Host, db))
 	if err != nil {
 		return nil, err
 	}
@@ -350,8 +417,9 @@ const (
 func (s *Secrets) EnsureDatabase(ctx context.Context, service string) error {
 	ctx, cancel := context.WithTimeout(ctx, dbTimeout)
 	defer cancel()
-	db, owner, group, members := dbNames(service)
-	pair := service + "-db-app"
+	t := s.target(service)
+	db, owner, group, members := dbNames(t.Identity)
+	pair := t.Identity + "-db-app"
 	st, err := s.snapshot()
 	if err != nil {
 		return err
@@ -360,11 +428,11 @@ func (s *Secrets) EnsureDatabase(ctx context.Context, service string) error {
 	if active == "" {
 		active = "a"
 	}
-	ownerV, err := s.verifierOf(service + "-db-owner")
+	ownerV, err := s.verifierOf(t.Identity + "-db-owner")
 	if err != nil {
 		return err
 	}
-	conn, err := s.superuser(ctx, "postgres")
+	conn, err := s.superuserAt(ctx, t, "postgres")
 	if err != nil {
 		return err
 	}
@@ -377,7 +445,7 @@ func (s *Secrets) EnsureDatabase(ctx context.Context, service string) error {
 		verb := "ALTER"
 		if !ok {
 			verb = "CREATE"
-			if err := s.update(func(st *secretState) { st.addCreated("role:" + name) }); err != nil {
+			if err := s.update(func(st *secretState) { st.addCreated(s.key(t, "role", name)) }); err != nil {
 				return err
 			}
 		}
@@ -390,6 +458,14 @@ func (s *Secrets) EnsureDatabase(ctx context.Context, service string) error {
 			}
 		}
 		return nil
+	}
+	// The database grants read access to platform_ops (ID13). The live
+	// server's init script creates it; on another server (a restore target)
+	// the node creates it without login, so the dump's grants restore.
+	if t.Host != s.dbHost {
+		if err := ensureRole("platform_ops", "NOLOGIN"); err != nil {
+			return err
+		}
 	}
 	// Bound what a session can wait for or run (CLAUDE.md, PostgreSQL
 	// privilege hygiene). An application lock wait gives up before the
@@ -422,7 +498,7 @@ func (s *Secrets) EnsureDatabase(ctx context.Context, service string) error {
 		return err
 	}
 	if !ok {
-		if err := s.update(func(st *secretState) { st.addCreated("database:" + db) }); err != nil {
+		if err := s.update(func(st *secretState) { st.addCreated(s.key(t, "database", db)) }); err != nil {
 			return err
 		}
 		if _, err := conn.Exec(ctx, "CREATE DATABASE "+id(db)+" OWNER "+id(owner)+" TEMPLATE template0"); err != nil {
@@ -430,7 +506,7 @@ func (s *Secrets) EnsureDatabase(ctx context.Context, service string) error {
 		}
 	}
 
-	dbc, err := s.superuser(ctx, db)
+	dbc, err := s.superuserAt(ctx, t, db)
 	if err != nil {
 		return err
 	}
@@ -461,8 +537,9 @@ func (s *Secrets) EnsureDatabase(ctx context.Context, service string) error {
 func (s *Secrets) RestrictMigrations(ctx context.Context, service string) error {
 	ctx, cancel := context.WithTimeout(ctx, dbTimeout)
 	defer cancel()
-	db, _, group, _ := dbNames(service)
-	conn, err := s.superuser(ctx, db)
+	t := s.target(service)
+	db, _, group, _ := dbNames(t.Identity)
+	conn, err := s.superuserAt(ctx, t, db)
 	if err != nil {
 		return err
 	}
@@ -472,12 +549,19 @@ func (s *Secrets) RestrictMigrations(ctx context.Context, service string) error 
 	return err
 }
 
-// dropPlan splits a service's database objects into those the node's record
-// says it created (to drop, database first) and the rest (to keep).
-func dropPlan(st *secretState, service string) (drop, keep []string) {
-	db, owner, group, members := dbNames(service)
-	for _, item := range []string{"database:" + db, "role:" + members[0], "role:" + members[1], "role:" + group, "role:" + owner} {
-		if st.created(item) {
+// dropPlan splits a service's database objects on its server into those the
+// node's record says it created (to drop, database first) and the rest (to
+// keep). Items are "kind:name".
+func (s *Secrets) dropPlan(st *secretState, service string) (drop, keep []string) {
+	t := s.target(service)
+	db, owner, group, members := dbNames(t.Identity)
+	items := []string{"database:" + db, "role:" + members[0], "role:" + members[1], "role:" + group, "role:" + owner}
+	if t.Host != s.dbHost {
+		items = append(items, "role:platform_ops")
+	}
+	for _, item := range items {
+		kind, name, _ := strings.Cut(item, ":")
+		if st.created(s.key(t, kind, name)) {
 			drop = append(drop, item)
 		} else {
 			keep = append(keep, item)
@@ -497,8 +581,9 @@ func (s *Secrets) DropDatabase(ctx context.Context, service string) ([]string, e
 	if err != nil {
 		return nil, err
 	}
-	drop, keep := dropPlan(st, service)
-	conn, err := s.superuser(ctx, "postgres")
+	t := s.target(service)
+	drop, keep := s.dropPlan(st, service)
+	conn, err := s.superuserAt(ctx, t, "postgres")
 	if err != nil {
 		return nil, err
 	}
@@ -512,7 +597,7 @@ func (s *Secrets) DropDatabase(ctx context.Context, service string) ([]string, e
 		if _, err := conn.Exec(ctx, stmt); err != nil {
 			return nil, err
 		}
-		if err := s.update(func(st *secretState) { st.removeCreated(item) }); err != nil {
+		if err := s.update(func(st *secretState) { st.removeCreated(s.key(t, kind, name)) }); err != nil {
 			return nil, err
 		}
 	}
@@ -531,6 +616,9 @@ func (s *Secrets) DropDatabase(ctx context.Context, service string) ([]string, e
 			kept = append(kept, item)
 		}
 	}
+	if t.Identity != service {
+		return kept, nil // the identity's pair state belongs to the identity
+	}
 	pair := service + "-db-app"
 	err = s.update(func(st *secretState) {
 		delete(st.Active, pair)
@@ -538,6 +626,42 @@ func (s *Secrets) DropDatabase(ctx context.Context, service string) ([]string, e
 		delete(st.Rotating, pair)
 	})
 	return kept, err
+}
+
+// loginRefused tries to log in as member with password and reports whether
+// the server refused it for authentication (SQLSTATE class 28).
+func (s *Secrets) loginRefused(ctx context.Context, service, member, password string) RetiredCheck {
+	t := s.target(service)
+	db, _, _, _ := dbNames(t.Identity)
+	c := RetiredCheck{Member: member, At: time.Now().UTC().Format("2006-01-02T15:04:05.000Z")}
+	cfg, err := pgx.ParseConfig(fmt.Sprintf("host=%s dbname=%s sslmode=disable connect_timeout=5", t.Host, db))
+	if err != nil {
+		c.Code = "config"
+		return c
+	}
+	cfg.User, cfg.Password = member, password
+	conn, err := pgx.ConnectConfig(ctx, cfg)
+	if err == nil {
+		_ = conn.Close(context.Background())
+		return c
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && strings.HasPrefix(pgErr.Code, "28") {
+		c.Refused, c.Code = true, pgErr.Code
+		return c
+	}
+	c.Code = "connect_error" // neither accepted nor refused for authentication
+	return c
+}
+
+// RetiredLogin returns the last retired-login check of a pair, if any.
+func (s *Secrets) RetiredLogin(name string) (RetiredCheck, bool) {
+	st, err := s.snapshot()
+	if err != nil {
+		return RetiredCheck{}, false
+	}
+	c, ok := st.Retired[s.alias(name)]
+	return c, ok
 }
 
 // BeginRotation brings in the inactive member of the pair: it records the
@@ -625,10 +749,19 @@ func (s *Secrets) FinishRotation(ctx context.Context, service, newMember string,
 		return err
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
+	// The retired member's last password, to prove below that it no longer
+	// logs in.
+	retireLetter := retire[len(retire)-1:]
+	oldValue, oldErr := s.readValue(pair + "-" + retireLetter)
 	if _, err := conn.Exec(ctx, "ALTER ROLE "+id(retire)+" NOLOGIN PASSWORD '"+v+"'"); err != nil {
 		return err
 	}
-	return s.update(func(st *secretState) {
+	var check *RetiredCheck
+	if ok && oldErr == nil {
+		c := s.loginRefused(ctx, service, retire, oldValue)
+		check = &c
+	}
+	if err := s.update(func(st *secretState) {
 		delete(st.Rotating, pair)
 		if ok {
 			st.Active[pair] = newLetter
@@ -637,7 +770,19 @@ func (s *Secrets) FinishRotation(ctx context.Context, service, newMember string,
 			}
 			st.Versions[pair]++
 		}
-	})
+		if check != nil {
+			if st.Retired == nil {
+				st.Retired = map[string]RetiredCheck{}
+			}
+			st.Retired[pair] = *check
+		}
+	}); err != nil {
+		return err
+	}
+	if check != nil && !check.Refused {
+		return fmt.Errorf("the retired member %s still logs in with its previous password", retire)
+	}
+	return nil
 }
 
 func randomPassword() (string, error) {

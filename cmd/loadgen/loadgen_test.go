@@ -15,6 +15,8 @@ import (
 	"time"
 
 	dto "github.com/prometheus/client_model/go"
+
+	"ch.local/cloud-developer-platform/internal/report"
 )
 
 // line is either kind of JSONL line.
@@ -365,6 +367,16 @@ func TestJSONLMatchesTheCounters(t *testing.T) {
 	}
 	if gauge(t, met) == 0 {
 		t.Fatal("last-attempt gauge not set")
+	}
+	// The report builder reads the same file strictly.
+	f, err := os.Open(r.log.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	parsed, events, err := report.ParseJSONL(f, "match")
+	if err != nil || len(parsed) != len(attempts) || len(events) != 2 {
+		t.Fatalf("report.ParseJSONL: %d attempts, %d events, %v", len(parsed), len(events), err)
 	}
 }
 

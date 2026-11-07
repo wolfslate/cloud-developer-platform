@@ -512,3 +512,64 @@ func TestRedeployOfADeadServingReleaseStartsANewOne(t *testing.T) {
 		t.Fatalf("op %+v; %s", op, phases(svc))
 	}
 }
+
+// rotatingRuntime adds rotation and database setup to the fake.
+type rotatingRuntime struct {
+	*fakeRuntime
+	alias    map[string]bool
+	prepared []string
+	prepErr  error
+}
+
+func (r *rotatingRuntime) BeginRotation(_ context.Context, service string) (string, error) {
+	r.log("begin rotation %s", service)
+	return "records_app_b", nil
+}
+
+func (r *rotatingRuntime) FinishRotation(_ context.Context, service, member string, ok bool) error {
+	r.log("finish rotation %s %s %v", service, member, ok)
+	return nil
+}
+
+func (r *rotatingRuntime) Alias(service string) bool { return r.alias[service] }
+
+func (r *rotatingRuntime) PrepareDatabase(_ context.Context, service string) error {
+	r.prepared = append(r.prepared, service)
+	return r.prepErr
+}
+
+func TestRestoreInstanceCannotRotateItsIdentitysCredentials(t *testing.T) {
+	store := NewStore(t.TempDir())
+	rt := &rotatingRuntime{fakeRuntime: newFakeRuntime(), alias: map[string]bool{"records": true}}
+	e := NewEngine(store, rt, time.Second)
+	deploy(t, e, manifest(goodDigest, "info"))
+	op := run(t, e, func() (*Operation, error) { return e.Rotate("records", "records-db-app", "") })
+	if op.State != OpFailed || op.ErrorCode != "unsupported_secret" {
+		t.Fatalf("rotation of an alias: %+v", op)
+	}
+	for _, c := range rt.calls {
+		if strings.HasPrefix(c, "begin rotation") {
+			t.Fatalf("rotation began: %v", rt.calls)
+		}
+	}
+	rt.alias = nil
+	if op := run(t, e, func() (*Operation, error) { return e.Rotate("records", "records-db-app", "") }); op.State != OpSucceeded {
+		t.Fatalf("rotation of its own credentials: %+v", op)
+	}
+}
+
+func TestPrepareDatabaseIsAnOperation(t *testing.T) {
+	store := NewStore(t.TempDir())
+	rt := &rotatingRuntime{fakeRuntime: newFakeRuntime()}
+	e := NewEngine(store, rt, time.Second)
+	if op := run(t, e, func() (*Operation, error) { return e.PrepareDatabase("records", "") }); op.State != OpSucceeded || op.Kind != "database" {
+		t.Fatalf("prepare: %+v", op)
+	}
+	rt.prepErr = errors.New("boom")
+	if op := run(t, e, func() (*Operation, error) { return e.PrepareDatabase("records", "") }); op.State != OpFailed || op.ErrorCode != ReasonDatabaseSetup {
+		t.Fatalf("failed prepare: %+v", op)
+	}
+	if strings.Join(rt.prepared, ",") != "records,records" {
+		t.Fatalf("prepared %v", rt.prepared)
+	}
+}

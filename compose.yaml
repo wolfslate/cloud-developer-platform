@@ -107,6 +107,8 @@ services:
     labels: *labels
     environment:
       NODE_SERVICES: records=8080,records-restore=8081
+      # The restore instance runs as records on restore-db (plan KTD14).
+      NODE_DB_TARGETS: records-restore=restore-db:records:/secrets/ops/restore-db-superuser
       PGHOST: postgres
     volumes:
       - node-state:/var/lib/node
@@ -178,6 +180,40 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
+
+  # The restore drill's empty target server (plan KTD14), started and
+  # removed by the drill's host steps. It sees one file of ops-secrets, its
+  # own superuser password, through a volume subpath. Runs as the image's
+  # own postgres user, joining the host GID to read that 0640 file.
+  restore-db:
+    build:
+      context: .
+      target: restore-db
+      labels: *labels
+    image: ${COMPOSE_PROJECT_NAME:-ch-cloud-developer-platform}-restore-db:local
+    profiles: [restore]
+    user: postgres
+    group_add: ["${GID:-1000}"]
+    cpus: "0.2"
+    mem_limit: 256m
+    memswap_limit: 256m
+    labels: *labels
+    environment:
+      POSTGRES_PASSWORD_FILE: /secrets/restore-db-superuser
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - restore-data:/var/lib/postgresql/data
+      - type: volume
+        source: ops-secrets
+        target: /secrets/restore-db-superuser
+        read_only: true
+        volume:
+          subpath: restore-db-superuser
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
 
   # The synthetic client (plan KTD11): two valid attempts per second against
   # records through the node's proxy, controlled on loadgen:7071. Its JSONL
@@ -262,6 +298,8 @@ volumes:
   grafana-data:
     labels: *labels
   loadgen-runs:
+    labels: *labels
+  restore-data:
     labels: *labels
 
 networks:

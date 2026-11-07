@@ -217,3 +217,16 @@ func jsonString(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
 }
+
+func TestWriteGateNeedsAServingRelease(t *testing.T) {
+	srv, _, _ := newTestAPI(t)
+	if code, out := call(t, srv, "POST", "/v1/services/records/write-gate", "tok", `{"open":false}`); code != 409 || out["error"] != "not_serving" {
+		t.Fatalf("write gate without a serving release: %d %v", code, out)
+	}
+	if code, _ := call(t, srv, "POST", "/v1/services/records/write-gate", "tok", `{"open":"no"}`); code != 400 {
+		t.Fatalf("bad body: %d", code)
+	}
+	if code, _ := call(t, srv, "GET", "/v1/services/records/inflight", "", ""); code != 401 {
+		t.Fatalf("inflight without the token: %d", code)
+	}
+}

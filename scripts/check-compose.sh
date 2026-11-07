@@ -46,6 +46,7 @@ node - up 500000000 671088640 $uid:$gid $uid null volume:bootstrap-secrets:/secr
 postgres - up 400000000 536870912 postgres 999 [\"$gid\"] volume:bootstrap-secrets:/secrets/bootstrap:ro,volume:pg-data:/var/lib/postgresql/data:rw
 prometheus - up 250000000 402653184 $uid:$gid $uid null volume:prometheus-data:/prometheus:rw
 loadgen - up 100000000 134217728 $uid:$gid $uid null volume:loadgen-runs:/runs:rw
+restore-db restore up 200000000 268435456 postgres 999 [\"$gid\"] volume:ops-secrets:/secrets/restore-db-superuser:ro,volume:restore-data:/var/lib/postgresql/data:rw
 grafana - up 200000000 402653184 472 472 null volume:grafana-data:/var/lib/grafana:rw"
 
 # A running container whose memory.events counts `max` (it reached its cap
@@ -93,7 +94,18 @@ KEYS
 out=$(docker compose up -d --wait 2>&1) || { echo "$out" >&2; exit 1; }
 
 started="" # containers this script started; removed on exit
-trap 'for c in $started; do docker rm -f "$c" >/dev/null 2>&1; done' EXIT
+upped=""   # profile services this script brought up; removed on exit
+cleanup() {
+  for c in $started; do docker rm -f "$c" >/dev/null 2>&1; done
+  for svc in $upped; do
+    docker compose --profile '*' rm -sf "$svc" >/dev/null 2>&1
+  done
+  # restore-db's data volume, only when this script created it.
+  [ -z "$restore_data_created" ] || docker volume rm "${project}_restore-data" >/dev/null 2>&1
+}
+restore_data_created=""
+docker volume inspect "${project}_restore-data" >/dev/null 2>&1 || restore_data_created=1
+trap cleanup EXIT
 while read -r svc profile start _; do
   [ "$profile" != - ] || continue
   case $start in
@@ -102,6 +114,9 @@ while read -r svc profile start _; do
       docker compose --profile "$profile" run -d --name "$name" "$svc" sleep 300 >/dev/null
       started="$started $name" ;;
     *)
+      if [ -z "$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$svc")" ]; then
+        upped="$upped $svc"
+      fi
       out=$(docker compose --profile "$profile" up -d --wait "$svc" 2>&1) || { echo "$out" >&2; exit 1; } ;;
   esac
 done <<EXPECTED
@@ -199,6 +214,16 @@ done <<EXPECTED
 $expected
 EXPECTED
 [ "$inspected" -gt 0 ] && [ "$inspected" = "$rows" ] || fail "inspected $inspected of $rows services"
+
+# restore-db sees one file of ops-secrets, its own superuser password,
+# through a volume subpath (the plan's M0 note on U13); the mount row above
+# cannot tell a subpath from the whole volume.
+c=$(container_of restore-db)
+if [ -n "$c" ]; then
+  sub=$(docker inspect --format '{{range .HostConfig.Mounts}}{{if eq .Target "/secrets/restore-db-superuser"}}{{if .VolumeOptions}}{{.VolumeOptions.Subpath}}{{end}}{{end}}{{end}}' "$c")
+  [ "$sub" = restore-db-superuser ] || fail "restore-db: ops-secrets is mounted with subpath '$sub', want restore-db-superuser"
+  echo "check-compose: observed restore-db ops-secrets subpath $sub"
+fi
 
 # The whole track, not one service at a time: every running jobs.team=ch
 # container (this stack, the containers started above, anything else of the

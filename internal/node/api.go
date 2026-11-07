@@ -1,6 +1,7 @@
 package node
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -48,6 +49,9 @@ func (a *API) Handler() http.Handler {
 	mux.Handle("POST /v1/services/{id}/destroy", auth(a.mutate("destroy")))
 	mux.Handle("POST /v1/services/{id}/rotate/{secret}", auth(a.mutate("rotate")))
 	mux.Handle("POST /v1/services/{id}/images", auth(a.recordImage))
+	mux.Handle("POST /v1/services/{id}/database", auth(a.mutate("database")))
+	mux.Handle("POST /v1/services/{id}/write-gate", auth(a.writeGate))
+	mux.Handle("GET /v1/services/{id}/inflight", auth(a.inflight))
 	mux.Handle("GET /v1/services/{id}", auth(a.status))
 	mux.Handle("GET /v1/operations/{id}", auth(a.operation))
 	mux.Handle("GET /v1/secrets/{name}", auth(a.secret))
@@ -143,6 +147,8 @@ func (a *API) mutate(kind string) http.HandlerFunc {
 			op, err = a.Engine.Destroy(service, run)
 		case "rotate":
 			op, err = a.Engine.Rotate(service, r.PathValue("secret"), run)
+		case "database":
+			op, err = a.Engine.PrepareDatabase(service, run)
 		}
 		a.accepted(w, op, err)
 	}
@@ -223,7 +229,59 @@ func (a *API) secret(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "secret_not_found", "the node has no such secret")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"name": name, "version": v})
+	out := map[string]any{"name": name, "version": v}
+	if c, ok := a.Secrets.RetiredLogin(name); ok {
+		out["retiredLogin"] = c
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// AdminCaller reaches a release's admin listener (RealRuntime).
+type AdminCaller interface {
+	AdminCall(ctx context.Context, rel *Release, method, path string, body []byte) (int, []byte, error)
+}
+
+// servingAdmin answers through the serving release's admin listener, which
+// only the node can reach (the restore drill's write gate and in-flight
+// count, KTD14 step 2).
+func (a *API) servingAdmin(w http.ResponseWriter, r *http.Request, method, path string, body []byte) {
+	service := r.PathValue("id")
+	caller, ok := any(a.Runtime).(AdminCaller)
+	svc := a.Engine.Status(service)
+	if !ok || a.Runtime == nil || svc == nil || svc.serving() == nil {
+		writeError(w, http.StatusConflict, "not_serving", "no release of the service is serving")
+		return
+	}
+	code, b, err := caller.AdminCall(r.Context(), svc.serving(), method, path, body)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "admin_unreachable", "the serving release's admin listener did not answer")
+		return
+	}
+	var v any
+	if code != http.StatusOK || safejson.DecodeLoose(b, &v) != nil {
+		writeError(w, http.StatusBadGateway, "admin_error", "the serving release's admin listener answered "+http.StatusText(code))
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+func (a *API) writeGate(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Open *bool `json:"open"`
+	}
+	if err := readBody(r, 1024, &body); err != nil || body.Open == nil {
+		writeError(w, http.StatusBadRequest, "invalid_request", `send {"open": true} or {"open": false}`)
+		return
+	}
+	if !a.checkLease(w, r) {
+		return
+	}
+	b, _ := json.Marshal(map[string]bool{"open": *body.Open})
+	a.servingAdmin(w, r, http.MethodPost, "/admin/write-gate", b)
+}
+
+func (a *API) inflight(w http.ResponseWriter, r *http.Request) {
+	a.servingAdmin(w, r, http.MethodGet, "/admin/inflight", nil)
 }
 
 // NodeInventory is the node's view of what it holds (KTD15).
