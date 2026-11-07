@@ -60,7 +60,7 @@ for step in "$@"; do
       make down > "${file%.txt}.down.txt" 2>&1; rc=$?
       if [ "$rc" = 0 ]; then scripts/check-compose-negctl.sh "${file%.txt}" > "$file" 2>&1; rc=$?; fi ;;
     sample-memory-grafana) scripts/sample-memory.sh grafana 30 10 > "$file" 2>&1; rc=$? ;;
-    fresh-clone|clean|demo|failure-deploys|interrupted-destroy|check-compose|build|up|test|test-integration|lint|toolchain|build-check|rules-test|incident-drill|restore-drill|fault-drill)
+    fresh-clone|clean|demo|failure-deploys|interrupted-destroy|check-compose|build|down|up|test|test-integration|lint|toolchain|build-check|rules-test|incident-drill|restore-drill|fault-drill)
       make "$step" > "$file" 2>&1 || rc=$? ;;
     *) echo "evidence: unknown step $step" > "$file"; rc=2 ;;
   esac
