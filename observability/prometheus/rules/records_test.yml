@@ -1,0 +1,161 @@
+# promtool test rules records_test.yml (plan U11). Input series are sampled
+# every 5 s, as Prometheus scrapes; rules are evaluated every 15 s.
+# loadgen_last_attempt_timestamp_seconds is given as the sample time itself
+# ("0+5x...") while the client is healthy.
+rule_files:
+  - records.yml
+evaluation_interval: 15s
+
+tests:
+  # 120 valid attempts in 5 minutes with 7 failures (5.8%): fires after
+  # for: 1m. At 1 minute the window holds under 100 valid attempts: no alert.
+  # The 30 invalid requests in 5 minutes must not count: with them the
+  # ratio would be 7/150, under 5%.
+  - interval: 5s
+    input_series:
+      - series: 'loadgen_attempts_total{outcome="ok"}'
+        values: '0+1.88333333x200'
+      - series: 'loadgen_attempts_total{outcome="http_error"}'
+        values: '0+0.11666667x200'
+      - series: 'loadgen_attempts_total{outcome="timeout"}'
+        values: '0x200'
+      - series: 'loadgen_attempts_total{outcome="conn_error"}'
+        values: '0x200'
+      - series: 'loadgen_attempts_total{outcome="invalid"}'
+        values: '0+0.5x200'
+      - series: 'loadgen_last_attempt_timestamp_seconds'
+        values: '0+5x200'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: RecordsFailureRatioHigh
+        exp_alerts: []
+      # The condition holds from about 4m15s (the 100-attempt floor): pending
+      # at 5m, firing at 5m30s. for: 2m or 30s would fail one of these.
+      - eval_time: 5m
+        alertname: RecordsFailureRatioHigh
+        exp_alerts: []
+      - eval_time: 5m30s
+        alertname: RecordsFailureRatioHigh
+        exp_alerts:
+          - exp_labels:
+              severity: page
+            exp_annotations:
+              summary: More than 5% of valid record requests failed in 5 minutes
+              runbook: docs/runbooks/incident.md
+      - eval_time: 10m
+        alertname: RecordsFailureRatioHigh
+        exp_alerts:
+          - exp_labels:
+              severity: page
+            exp_annotations:
+              summary: More than 5% of valid record requests failed in 5 minutes
+              runbook: docs/runbooks/incident.md
+      - eval_time: 10m
+        alertname: LoadgenTelemetryMissing
+        exp_alerts: []
+
+  # The same 120 valid attempts with 5 failures (4.2%): no alert. Many
+  # invalid requests do not count.
+  - interval: 5s
+    input_series:
+      - series: 'loadgen_attempts_total{outcome="ok"}'
+        values: '0+1.91666667x200'
+      - series: 'loadgen_attempts_total{outcome="http_error"}'
+        values: '0+0.08333333x200'
+      - series: 'loadgen_attempts_total{outcome="invalid"}'
+        values: '0+5x200'
+      - series: 'loadgen_last_attempt_timestamp_seconds'
+        values: '0+5x200'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: RecordsFailureRatioHigh
+        exp_alerts: []
+
+  # 90 valid attempts in 5 minutes with 50 failures: below the 100-attempt
+  # floor, no alert.
+  - interval: 5s
+    input_series:
+      - series: 'loadgen_attempts_total{outcome="ok"}'
+        values: '0+0.66666667x200'
+      - series: 'loadgen_attempts_total{outcome="timeout"}'
+        values: '0+0.83333333x200'
+      - series: 'loadgen_last_attempt_timestamp_seconds'
+        values: '0+5x200'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: RecordsFailureRatioHigh
+        exp_alerts: []
+
+  # AE4: the client's series stop after 5 minutes. Two minutes later the
+  # no-data alert fires, and the failure ratio has no series (it never
+  # reports a healthy 0); while the client was healthy it had one.
+  - interval: 5s
+    input_series:
+      - series: 'loadgen_attempts_total{outcome="ok"}'
+        values: '0+1.9x60 _x24'
+      - series: 'loadgen_attempts_total{outcome="http_error"}'
+        values: '0+0.1x60 _x24'
+      - series: 'loadgen_last_attempt_timestamp_seconds'
+        values: '0+5x60 _x24'
+    promql_expr_test:
+      - expr: round(loadgen:failure_ratio:5m, 0.0001)
+        eval_time: 4m
+        exp_samples:
+          - labels: '{}'
+            value: 0.05
+      - expr: loadgen:failure_ratio:5m
+        eval_time: 7m
+        exp_samples: []
+      - expr: loadgen:valid_attempts:increase5m
+        eval_time: 7m
+        exp_samples: []
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: LoadgenTelemetryMissing
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: LoadgenTelemetryMissing
+        exp_alerts:
+          - exp_labels:
+              severity: page
+            exp_annotations:
+              summary: The synthetic client's telemetry is missing or stale
+              runbook: docs/runbooks/incident.md
+      - eval_time: 7m
+        alertname: RecordsFailureRatioHigh
+        exp_alerts: []
+
+  # The last attempt stops advancing at 2 minutes while the series is still
+  # scraped. It is more than 60 s old from 3 minutes on: pending, then
+  # firing after for: 1m.
+  - interval: 5s
+    input_series:
+      - series: 'loadgen_last_attempt_timestamp_seconds'
+        values: '0+5x24 120x100'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: LoadgenTelemetryMissing
+        exp_alerts: []
+      - eval_time: 3m45s
+        alertname: LoadgenTelemetryMissing
+        exp_alerts: []
+      - eval_time: 4m30s
+        alertname: LoadgenTelemetryMissing
+        exp_alerts:
+          - exp_labels:
+              severity: page
+            exp_annotations:
+              summary: The synthetic client's telemetry is missing or stale
+              runbook: docs/runbooks/incident.md
+
+  # A fresh client that has made no attempt yet (gauge 0) counts as no data.
+  - interval: 5s
+    input_series:
+      - series: 'loadgen_last_attempt_timestamp_seconds'
+        values: '0x60'
+      - series: 'loadgen_attempts_total{outcome="ok"}'
+        values: '0x60'
+    promql_expr_test:
+      - expr: loadgen:failure_ratio:5m
+        eval_time: 4m
+        exp_samples: []

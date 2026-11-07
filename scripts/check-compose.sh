@@ -45,13 +45,15 @@ registry - up 100000000 134217728 $uid:$gid $uid null volume:registry-data:/var/
 node - up 500000000 671088640 $uid:$gid $uid null volume:bootstrap-secrets:/secrets/bootstrap:ro,volume:node-secrets:/secrets/node:rw,volume:node-state:/var/lib/node:rw,volume:ops-secrets:/secrets/ops:ro
 postgres - up 400000000 536870912 postgres 999 [\"$gid\"] volume:bootstrap-secrets:/secrets/bootstrap:ro,volume:pg-data:/var/lib/postgresql/data:rw
 prometheus - up 250000000 402653184 $uid:$gid $uid null volume:prometheus-data:/prometheus:rw
+loadgen - up 100000000 134217728 $uid:$gid $uid null volume:loadgen-runs:/runs:rw
 grafana - up 200000000 402653184 472 472 null volume:grafana-data:/var/lib/grafana:rw"
 
 # A running container whose memory.events counts `max` (it reached its cap
 # and was reclaimed) fails unless it has a waiver here, one per line:
 #   service|cap bytes|image|measured anonymous memory|reason|retire when
 # A waiver holds only for the cap and image it was measured at (it lapses
-# when either changes), and only while memory.stat `anon` stays at or below
+# when either changes; an image built on a pinned base is identified by its
+# jobs.base-image label, ID70), and only while memory.stat `anon` stays at or below
 # 80% of the cap, which check-compose reads for every waived service.
 # OOM (memory.events oom, oom_kill, State.OOMKilled) is never waived.
 max_waivers="grafana|402653184|grafana/grafana:13.2.3@sha256:b28bae15e219c998fb0e0424ed724930cc61b1f61fb404d47c862f9a23f9e572|anon 187-231 MiB (49-60% of the cap) over 5 minutes after a fresh start on 2026-10-12, while max rose to 17131 within the first minute|page cache fills the rest of the cap and the kernel reclaims it (oom=0)|retire when a fresh start keeps memory.events max at 0 over an hour"
@@ -172,7 +174,7 @@ while read -r svc profile start cpus mem user puid groups mounts; do
       waiver=$(echo "$max_waivers" | grep "^$svc|" || true)
       if [ -n "$waiver" ]; then
         wcap=$(echo "$waiver" | cut -d'|' -f2) wimage=$(echo "$waiver" | cut -d'|' -f3)
-        cimage=$(docker inspect --format '{{.Config.Image}}' "$c")
+        cimage=$(docker inspect --format '{{if index .Config.Labels "jobs.base-image"}}{{index .Config.Labels "jobs.base-image"}}{{else}}{{.Config.Image}}{{end}}' "$c")
         if [ "$wcap" != "$mem" ] || [ "$wimage" != "$cimage" ]; then
           events="$events (waiver lapsed: measured at cap $wcap image $wimage; the container has cap $mem image $cimage)"
           waiver=""
@@ -273,6 +275,12 @@ admin=$(docker exec "$dev" curl -s -o /dev/null -w '%{http_code}' -u admin:admin
 login=$(docker exec "$dev" curl -s -H 'Content-Type: application/json' -d '{"user":"admin","password":"admin"}' http://grafana:3000/login || true)
 case $login in *auth.client.notConfigured*) ;; *) fail "grafana: login form answered '$login', want auth.client.notConfigured" ;; esac
 echo "check-compose: observed grafana anonymous /api/org=$anon, admin:admin /api/admin/settings=$admin, POST /login=$login"
+# The provisioned dashboard and data source load (plan U11).
+dash=$(docker exec "$dev" curl -s -o /dev/null -w '%{http_code}' http://grafana:3000/api/dashboards/uid/records || true)
+[ "$dash" = 200 ] || fail "grafana: the records dashboard answered $dash, want 200"
+ds=$(docker exec "$dev" curl -s -o /dev/null -w '%{http_code}' http://grafana:3000/api/datasources/uid/prometheus/health || true)
+[ "$ds" = 200 ] || fail "grafana: the Prometheus data source health answered $ds, want 200"
+echo "check-compose: observed grafana dashboard records=$dash, data source prometheus health=$ds"
 
 [ "$failed" = 0 ] || exit 1
 echo "check-compose: PASS for $(echo "$expected" | cut -d' ' -f1 | paste -sd' ' -) (project $project)"

@@ -13,6 +13,8 @@ FROM registry:3.1.2@sha256:ddf754342cfc8acc51a56d5d0ab6af06826461864460636d8bd5c
 FROM debian:trixie-slim@sha256:a29215f6a35e51e22adffa17f89e9d2ef06214e64a2bad10d765c46aea49f11f AS node-base
 # postgres:17.11-trixie
 FROM postgres:17.11-trixie@sha256:2d2b8998d31037bf721cfdf764d76ba74171b4fab3431b7f72c27c56ddbdf9e3 AS postgres-base
+# grafana/grafana:13.2.3
+FROM grafana/grafana:13.2.3@sha256:b28bae15e219c998fb0e0424ed724930cc61b1f61fb404d47c862f9a23f9e572 AS grafana-base
 
 # secrets-init runs this binary from the dev image without the repo mount.
 FROM go AS secretsinit-build
@@ -106,7 +108,19 @@ ARG UID=1000
 ARG GID=1000
 USER root
 RUN chown "${UID}:${GID}" /prometheus
+# Scrape targets and the alert rules (plan U11), unit-tested with promtool.
+COPY --chmod=0644 observability/prometheus/prometheus.yml /etc/prometheus/prometheus.yml
+COPY --chmod=0644 observability/prometheus/rules/records.yml /etc/prometheus/rules/records.yml
 USER ${UID}:${GID}
+
+# Grafana with its data source and the record service dashboard provisioned;
+# it keeps the image's own grafana user (uid 472).
+FROM grafana-base AS grafana
+# check-compose keys Grafana's memory waiver to this base image (ID70).
+LABEL jobs.base-image="grafana/grafana:13.2.3@sha256:b28bae15e219c998fb0e0424ed724930cc61b1f61fb404d47c862f9a23f9e572"
+COPY --chmod=0755 observability/grafana/provisioning/datasources/ /etc/grafana/provisioning/datasources/
+COPY --chmod=0755 observability/grafana/provisioning/dashboards/ /etc/grafana/provisioning/dashboards/
+COPY --chmod=0755 observability/grafana/dashboards/ /var/lib/grafana-dashboards/
 
 # The local node: one static Go binary. It runs release binaries (static, by
 # KTD1) from its state volume as its own user.
@@ -127,6 +141,24 @@ RUN mkdir -p /var/lib/node /secrets/bootstrap /secrets/node /secrets/ops \
     && chmod 0750 /var/lib/node /secrets/bootstrap /secrets/node /secrets/ops
 USER ${UID}:${GID}
 ENTRYPOINT ["/usr/local/bin/node"]
+
+# The synthetic client (plan U10, KTD11). debian-slim, like the node, so
+# check-compose can read its memory.events with cat.
+FROM go AS loadgen-build
+WORKDIR /src
+COPY go.* ./
+RUN --mount=type=cache,target=/root/go/pkg/mod GOTOOLCHAIN=local go mod download
+COPY cmd/loadgen ./cmd/loadgen
+COPY internal ./internal
+RUN --mount=type=cache,target=/root/go/pkg/mod CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -o /out/loadgen ./cmd/loadgen
+
+FROM node-base AS loadgen
+ARG UID=1000
+ARG GID=1000
+COPY --from=loadgen-build /out/loadgen /usr/local/bin/loadgen
+RUN mkdir -p /runs && chown "${UID}:${GID}" /runs && chmod 0750 /runs
+USER ${UID}:${GID}
+ENTRYPOINT ["/usr/local/bin/loadgen"]
 
 # Only `dev` gets the repo bind mount, so the init script is baked in.
 FROM postgres-base AS postgres

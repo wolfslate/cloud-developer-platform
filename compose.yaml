@@ -179,11 +179,41 @@ services:
       timeout: 3s
       retries: 12
 
+  # The synthetic client (plan KTD11): two valid attempts per second against
+  # records through the node's proxy, controlled on loadgen:7071. Its JSONL
+  # stays on its own volume; drills download it through the control API.
+  loadgen:
+    build:
+      context: .
+      target: loadgen
+      args: *build-args
+      labels: *labels
+    image: ${COMPOSE_PROJECT_NAME:-ch-cloud-developer-platform}-loadgen:local
+    user: "${UID:-1000}:${GID:-1000}"
+    cpus: "0.1"
+    mem_limit: 128m
+    memswap_limit: 128m
+    labels: *labels
+    environment:
+      LOADGEN_TARGET: http://node:8080
+    volumes:
+      - loadgen-runs:/runs
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/loadgen", "healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
   # Runs as the image's own grafana user (uid 472). Anonymous Viewer only:
   # no login form and no basic auth, so the default admin login is unusable.
+  # Built on grafana/grafana:13.2.3 (pinned in the Dockerfile) with its data
+  # source and dashboard provisioned.
   grafana:
-    # grafana/grafana:13.2.3
-    image: grafana/grafana:13.2.3@sha256:b28bae15e219c998fb0e0424ed724930cc61b1f61fb404d47c862f9a23f9e572
+    build:
+      context: .
+      target: grafana
+      labels: *labels
+    image: ${COMPOSE_PROJECT_NAME:-ch-cloud-developer-platform}-grafana:local
     cpus: "0.2"
     # 384 MB, not 256: at 256 MB with swap capped it reached its cap at
     # startup (memory.events max > 1000; plan KTD16, CH/BLOCKERS.md B5).
@@ -230,6 +260,8 @@ volumes:
   prometheus-data:
     labels: *labels
   grafana-data:
+    labels: *labels
+  loadgen-runs:
     labels: *labels
 
 networks:

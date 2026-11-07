@@ -1,0 +1,58 @@
+# Alert and SLI rules for the record service (plan R18, R19, KTD12). The
+# client's attempts are the SLI source: outcome ok, http_error, timeout and
+# conn_error are valid attempts; invalid is excluded. Every rule is
+# unit-tested in records_test.yml with promtool.
+groups:
+  - name: records
+    interval: 15s
+    rules:
+      # 1 while the client's last attempt is at most 60 s old. No series
+      # when the client is absent, so the ratios below are absent too.
+      - record: loadgen:telemetry_fresh
+        expr: (time() - max(loadgen_last_attempt_timestamp_seconds) <= bool 60) == 1
+
+      - record: loadgen:valid_attempts:increase5m
+        expr: sum(increase(loadgen_attempts_total{outcome=~"ok|http_error|timeout|conn_error"}[5m])) and on() loadgen:telemetry_fresh
+
+      - record: loadgen:failed_attempts:increase5m
+        expr: sum(increase(loadgen_attempts_total{outcome=~"http_error|timeout|conn_error"}[5m])) and on() loadgen:telemetry_fresh
+
+      # Failures over valid attempts in 5 minutes. Never 0 for no data:
+      # without fresh telemetry, or with no valid attempt, there is no
+      # series (AE4).
+      - record: loadgen:failure_ratio:5m
+        expr: loadgen:failed_attempts:increase5m / (loadgen:valid_attempts:increase5m > 0)
+
+      # Proposed latency SLI (R18): the share of valid attempts within 250 ms.
+      - record: loadgen:latency_within_250ms:ratio5m
+        expr: |
+          (sum(increase(loadgen_attempt_duration_seconds_bucket{le="0.25"}[5m]))
+            / (sum(increase(loadgen_attempt_duration_seconds_count[5m])) > 0))
+          and on() loadgen:telemetry_fresh
+
+      # R19: failures above 5% of valid attempts in 5 minutes, with at least
+      # 100 valid attempts in that window.
+      - alert: RecordsFailureRatioHigh
+        expr: |
+          (sum(increase(loadgen_attempts_total{outcome=~"http_error|timeout|conn_error"}[5m]))
+            / sum(increase(loadgen_attempts_total{outcome=~"ok|http_error|timeout|conn_error"}[5m])) > 0.05)
+          and on() (sum(increase(loadgen_attempts_total{outcome=~"ok|http_error|timeout|conn_error"}[5m])) >= 100)
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: More than 5% of valid record requests failed in 5 minutes
+          runbook: docs/runbooks/incident.md
+
+      # R19: client telemetry is missing (absent for a minute) or stale (the
+      # last attempt is more than 60 s old).
+      - alert: LoadgenTelemetryMissing
+        expr: |
+          (time() - max(loadgen_last_attempt_timestamp_seconds) > 60)
+          or on() absent_over_time(loadgen_last_attempt_timestamp_seconds[1m])
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: The synthetic client's telemetry is missing or stale
+          runbook: docs/runbooks/incident.md

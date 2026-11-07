@@ -55,7 +55,13 @@ case "${1:-}" in
     before=$(mktemp) after=$(mktemp) updated=$(mktemp)
     trap 'rm -f "$before" "$after" "$updated"' EXIT
     snap=$(snapshot); printf '%s\n' "$snap" | sed '/^$/d' > "$before"
+    # A failed up still created or started containers: record them, then
+    # fail. Otherwise the next up would see them unchanged and keep entries
+    # of containers that no longer exist.
+    set +e
     docker compose up -d --wait
+    up_rc=$?
+    set -e
     snap=$(snapshot); printf '%s\n' "$snap" | sed '/^$/d' > "$after"
     while read -r service id started; do
       old=$(entry "$service" "$baseline")
@@ -70,7 +76,8 @@ case "${1:-}" in
     sort "$updated" > "$baseline.new"
     mv "$baseline.new" "$baseline"
     echo "stack baseline ($baseline):"
-    cat "$baseline" ;;
+    cat "$baseline"
+    [ "$up_rc" = 0 ] || fail "docker compose up exited $up_rc" ;;
   pre-action)
     service=${2:?usage: pre-action SERVICE OUT}
     out=${3:?usage: pre-action SERVICE OUT}
