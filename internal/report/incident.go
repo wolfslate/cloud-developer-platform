@@ -136,7 +136,7 @@ func BuildIncident(in IncidentInput) IncidentReport {
 	if in.RollbackTS.IsZero() {
 		outcome = append(outcome, "FAIL: no_recovery_action")
 	} else {
-		r.Windows = recoveryWindows(in.Attempts, in.RollbackTS, cfg, in.RunEnd)
+		r.Windows = RecoveryWindows(in.Attempts, in.RollbackTS, cfg, in.RunEnd)
 		if len(r.Windows) > 0 && r.Windows[len(r.Windows)-1].CleanRun >= cfg.CleanWindows {
 			r.Times["recovered"] = r.Windows[len(r.Windows)-1].End
 		} else {
@@ -179,9 +179,9 @@ func BuildIncident(in IncidentInput) IncidentReport {
 	return r
 }
 
-// recoveryWindows walks consecutive windows from the rollback switch until
+// RecoveryWindows walks consecutive windows from the rollback switch until
 // recovery completes, the bound passes, or the data ends.
-func recoveryWindows(attempts []Attempt, from time.Time, cfg IncidentConfig, dataEnd time.Time) []Window {
+func RecoveryWindows(attempts []Attempt, from time.Time, cfg IncidentConfig, dataEnd time.Time) []Window {
 	var out []Window
 	run := 0
 	for start := from; start.Before(from.Add(cfg.RecoveryBound)); start = start.Add(cfg.Window) {

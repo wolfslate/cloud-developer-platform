@@ -1,0 +1,9 @@
+# Fault drills (plan U14, R21), declared before the run.
+service: records
+warmupSeconds: 60          # load before the fault
+outageSeconds: 30          # PostgreSQL stays stopped this long
+observeSeconds: 60         # load after the fault ends
+recoveryBoundSeconds: 60   # the first success must come within this of the fault's end
+outageMaxFailures: 120     # bound on failed valid attempts for a 30 s outage at 2/s plus recovery
+rotationMaxFailures: 0     # a rotation's target is no failed request
+proxyUrl: http://node:8080

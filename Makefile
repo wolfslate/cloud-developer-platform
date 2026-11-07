@@ -94,5 +94,23 @@ purge-backups:
 fresh-clone:
 	./scripts/one-runner.sh ./scripts/fresh-clone.sh
 
-incident-drill restore-drill fault-drill helm-check rules-test ci:
-	@echo "make $@: not implemented in this milestone (M2)" >&2; exit 2
+# promtool: the Prometheus configuration and rules, and the rule unit tests
+# (plan U11).
+rules-test: backups-volume
+	$(DEV) sh -c 'promtool check rules observability/prometheus/rules/records.yml && cd observability/prometheus/rules && promtool test rules records_test.yml'
+
+# The operational drills (plan U12-U14). Each runs its driver detached in dev
+# and performs the host steps it asks for (scripts/drill.sh); outputs in
+# runs/<run-id>/.
+incident-drill: up
+	./scripts/one-runner.sh ./scripts/drill.sh incident
+
+restore-drill: up
+	./scripts/one-runner.sh ./scripts/drill.sh restore
+
+fault-drill: up
+	./scripts/one-runner.sh ./scripts/drill.sh fault-outage
+	./scripts/one-runner.sh ./scripts/drill.sh fault-rotation
+
+helm-check ci:
+	@echo "make $@: not implemented in this milestone (M3)" >&2; exit 2

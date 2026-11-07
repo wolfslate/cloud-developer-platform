@@ -66,6 +66,12 @@ func (s *Secrets) target(service string) DBTarget {
 	return DBTarget{Host: s.dbHost, SuperuserFile: filepath.Join(s.bootstrapDir, "postgres-superuser"), Identity: service}
 }
 
+// Owner is the owner role a service's migrations run as: its identity's.
+func (s *Secrets) Owner(service string) string {
+	_, owner, _, _ := dbNames(s.target(service).Identity)
+	return owner
+}
+
 // Alias reports whether service runs under another service's identity.
 func (s *Secrets) Alias(service string) bool { return s.target(service).Identity != service }
 

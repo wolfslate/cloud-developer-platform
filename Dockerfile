@@ -109,8 +109,8 @@ ARG GID=1000
 USER root
 RUN chown "${UID}:${GID}" /prometheus
 # Scrape targets and the alert rules (plan U11), unit-tested with promtool.
-COPY --chmod=0644 observability/prometheus/prometheus.yml /etc/prometheus/prometheus.yml
-COPY --chmod=0644 observability/prometheus/rules/records.yml /etc/prometheus/rules/records.yml
+COPY --chmod=0755 observability/prometheus/prometheus.yml /etc/prometheus/prometheus.yml
+COPY --chmod=0755 observability/prometheus/rules/records.yml /etc/prometheus/rules/records.yml
 USER ${UID}:${GID}
 
 # Grafana with its data source and the record service dashboard provisioned;

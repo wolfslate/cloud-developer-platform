@@ -1,0 +1,18 @@
+# Incident drill (plan U12, R20), declared before the run. The load itself is
+# the client's fixed KTD11 schedule: 2 valid attempts per second, at most 8
+# in flight, 2 s timeout, no retries, one invalid request every 30 s.
+service: records
+attemptsPerSecond: 2
+warmupSeconds: 360        # the 5-minute window holds >= 100 valid attempts at the fault
+alertBoundSeconds: 600    # wait for the failure alert at most this long
+pollSeconds: 5            # /api/v1/alerts polling
+windowSeconds: 60         # recovery window
+minAttempts: 20           # valid attempts a clean window needs
+cleanWindows: 5           # consecutive clean windows that complete recovery
+recoveryBoundSeconds: 900 # no recovery within this long after the rollback fails the drill
+countTolerance: 0.01      # JSONL against Prometheus counters
+# Proposed SLO targets from the source doc (R18). The drill reports its own
+# counts against them; it never claims a target was met.
+targets:
+  success: "99.9% of valid requests succeed, over 30 days"
+  latency: "99% of valid requests complete within 250 ms, over 30 days"

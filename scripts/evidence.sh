@@ -6,7 +6,8 @@
 # (demo log, clean inventory, interrupted-destroy outputs, fresh-clone
 # outputs) are copied next to it. Steps: context build up test
 # test-integration lint toolchain validate-live build-check demo
-# failure-deploys interrupted-destroy check-compose clean fresh-clone negctl.
+# failure-deploys interrupted-destroy check-compose clean fresh-clone negctl
+# rules-test incident-drill restore-drill fault-drill sample-memory-grafana.
 # No set -e: every step runs and its own exit status is recorded; nothing
 # here is a function called inside a condition.
 set -u
@@ -58,7 +59,8 @@ for step in "$@"; do
     negctl)
       make down > "${file%.txt}.down.txt" 2>&1; rc=$?
       if [ "$rc" = 0 ]; then scripts/check-compose-negctl.sh "${file%.txt}" > "$file" 2>&1; rc=$?; fi ;;
-    fresh-clone|clean|demo|failure-deploys|interrupted-destroy|check-compose|build|up|test|test-integration|lint|toolchain|build-check)
+    sample-memory-grafana) scripts/sample-memory.sh grafana 30 10 > "$file" 2>&1; rc=$? ;;
+    fresh-clone|clean|demo|failure-deploys|interrupted-destroy|check-compose|build|up|test|test-integration|lint|toolchain|build-check|rules-test|incident-drill|restore-drill|fault-drill)
       make "$step" > "$file" 2>&1 || rc=$? ;;
     *) echo "evidence: unknown step $step" > "$file"; rc=2 ;;
   esac
@@ -68,6 +70,15 @@ for step in "$@"; do
     clean) d=$(latest clean); [ -n "$d" ] && mkdir -p "${file%.txt}" && cp "$d"*.txt "$d"*.json* "${file%.txt}/" 2>/dev/null ;;
     interrupted-destroy) d=$(latest interrupted-destroy); [ -n "$d" ] && mkdir -p "${file%.txt}" && cp "$d"* "${file%.txt}/" ;;
     fresh-clone) d=$(latest fresh-clone); [ -n "$d" ] && mkdir -p "${file%.txt}" && cp "$d"* "${file%.txt}/" ;;
+    incident-drill|restore-drill|fault-drill)
+      # The drill's whole run directory (report, raw JSONL, timeline, host
+      # steps), under its run ID.
+      kinds=${step%-drill}
+      [ "$step" != fault-drill ] || kinds="fault-outage fault-rotation"
+      for k in $kinds; do
+        d=$(latest "$k")
+        [ -n "$d" ] && mkdir -p "${file%.txt}" && cp -r "${d%/}" "${file%.txt}/"
+      done ;;
   esac
 done
 if porcelain=$(git status --porcelain); then

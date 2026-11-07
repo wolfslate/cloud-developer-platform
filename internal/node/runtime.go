@@ -242,7 +242,7 @@ func (rt *RealRuntime) migrate(ctx context.Context, rel *Release, bin, root, log
 		return err
 	}
 	defer cleanup()
-	_, owner, _, _ := dbNames(rel.ServiceID)
+	owner := rt.secrets.Owner(rel.ServiceID)
 	env := append(rt.baseEnv(rel), "DATABASE_USER="+owner, "DATABASE_PASSWORD_FILE="+ownerFile)
 	p, err := StartProcess(ProcSpec{Path: bin, Args: []string{"migrate"}, Dir: root, Env: env, Log: logPath})
 	if err != nil {

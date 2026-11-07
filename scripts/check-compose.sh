@@ -300,6 +300,20 @@ admin=$(docker exec "$dev" curl -s -o /dev/null -w '%{http_code}' -u admin:admin
 login=$(docker exec "$dev" curl -s -H 'Content-Type: application/json' -d '{"user":"admin","password":"admin"}' http://grafana:3000/login || true)
 case $login in *auth.client.notConfigured*) ;; *) fail "grafana: login form answered '$login', want auth.client.notConfigured" ;; esac
 echo "check-compose: observed grafana anonymous /api/org=$anon, admin:admin /api/admin/settings=$admin, POST /login=$login"
+# Prometheus loaded the alert rules and every rule is healthy (plan U11). A
+# rule file it cannot read leaves it running with no rules at all, which
+# the first incident drill found.
+rules=$(docker exec "$dev" curl -s http://prometheus:9090/api/v1/rules || true)
+for alert in RecordsFailureRatioHigh LoadgenTelemetryMissing; do
+  case $rules in *"\"name\":\"$alert\""*) ;; *) fail "prometheus: alert rule $alert is not loaded" ;; esac
+done
+case $rules in *'"health":"err"'*|*'"health":"unknown"'*) fail "prometheus: a rule is not healthy" ;; esac
+targets=$(docker exec "$dev" curl -s 'http://prometheus:9090/api/v1/targets?state=active' || true)
+for job in loadgen records node; do
+  case $targets in *"\"job\":\"$job\""*) ;; *) fail "prometheus: no scrape target for job $job" ;; esac
+done
+echo "check-compose: observed prometheus rules RecordsFailureRatioHigh and LoadgenTelemetryMissing loaded; targets for loadgen, records, node"
+
 # The provisioned dashboard and data source load (plan U11).
 dash=$(docker exec "$dev" curl -s -o /dev/null -w '%{http_code}' http://grafana:3000/api/dashboards/uid/records || true)
 [ "$dash" = 200 ] || fail "grafana: the records dashboard answered $dash, want 200"

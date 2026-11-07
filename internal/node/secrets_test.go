@@ -98,6 +98,9 @@ func TestRestoreTargetUsesItsIdentityOnItsServer(t *testing.T) {
 	if v, err := s.Version("records-restore-db-app"); err != nil || v != 1 {
 		t.Fatalf("version of the alias: %v %v", v, err)
 	}
+	if o := s.Owner("records-restore"); o != "records_owner" {
+		t.Fatalf("owner %s", o)
+	}
 	if m, _ := s.ActiveMember("records-restore"); m != "records_app_a" {
 		t.Fatalf("active member %s", m)
 	}
