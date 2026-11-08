@@ -276,11 +276,19 @@ func TestFailedDeploysKeepServing(t *testing.T) {
 		if code != 400 || !strings.Contains(string(b), "secret_not_allowed") {
 			t.Errorf("node deploy referencing %s: %d %s, want 400 secret_not_allowed", ref, code, b)
 		}
-		code, b = nodeCall(t, http.MethodGet, "/v1/secrets/"+ref, runID, nil)
-		if code != 404 {
-			t.Errorf("the node confirms %s exists: %d %s", ref, code, b)
+		// The secret endpoint never confirms an owner credential or one
+		// member of a pair. records-restore-db-app is the restore
+		// instance's own pair (a configured service, ID74), so the node
+		// answers for it: what is refused is records referencing it.
+		want := 404
+		if ref == "records-restore-db-app" {
+			want = 200
 		}
-		t.Logf("%s: refused by the CLI (exit 2) and the node (400 secret_not_allowed); the secret endpoint answers 404", ref)
+		code, b = nodeCall(t, http.MethodGet, "/v1/secrets/"+ref, runID, nil)
+		if code != want {
+			t.Errorf("secret endpoint for %s: %d %s, want %d", ref, code, b, want)
+		}
+		t.Logf("%s: refused by the CLI (exit 2) and the node (400 secret_not_allowed); the secret endpoint answers %d", ref, code)
 	}
 	if after := len(state(t, runID).Service.Releases); after != before {
 		t.Errorf("a refused deploy made a release: %d releases, was %d", after, before)
