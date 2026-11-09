@@ -390,6 +390,7 @@ func Run(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 	}
 	tl.Target = dst
 	tl.Checks = Compare(src, dst)
+	tl.Checks = append(tl.Checks, hygieneCheck(ctx, cr))
 	tl.Checks = append(tl.Checks, replayChecks(e, cfg, src)...)
 	tl.VerifiedTS = time.Now().UTC()
 	tl.Steps["verification ended"] = tl.VerifiedTS
@@ -553,6 +554,60 @@ func negatives(ctx context.Context, e *drill.Env, cr *creds, dump string, m cont
 	}
 	out = append(out, c)
 	return out, nil
+}
+
+// hygieneCheck reads the restored server's catalog: a dump carries no
+// database ACLs and the new cluster has no role settings, so the node must
+// have re-applied both after pg_restore (it runs its role setup again when
+// it starts the restore instance). TEMPORARY on the database for no one but
+// the owner; the login members with lock_timeout 4s and statement_timeout
+// 10s, the owner with 10s and 60s (CLAUDE.md, PostgreSQL privilege hygiene).
+func hygieneCheck(ctx context.Context, cr *creds) report.Check {
+	c := report.Check{Name: "privilege hygiene after restore"}
+	conn, err := cr.target(ctx, "records")
+	if err != nil {
+		c.Detail = "connect: " + err.Error()
+		return c
+	}
+	defer func() { _ = conn.Close(context.Background()) }()
+	var tempA, tempB, tempOps, tempPublic bool
+	if err := conn.QueryRow(ctx, `SELECT has_database_privilege('records_app_a', 'records', 'TEMPORARY'),
+		has_database_privilege('records_app_b', 'records', 'TEMPORARY'),
+		has_database_privilege('platform_ops', 'records', 'TEMPORARY'),
+		EXISTS (SELECT 1 FROM pg_database d, aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) a
+		        WHERE d.datname = 'records' AND a.grantee = 0 AND a.privilege_type = 'TEMPORARY')`).Scan(&tempA, &tempB, &tempOps, &tempPublic); err != nil {
+		c.Detail = "TEMPORARY: " + err.Error()
+		return c
+	}
+	settings := map[string]string{}
+	rows, err := conn.Query(ctx, `SELECT rolname, coalesce(array_to_string(rolconfig, ','), '') FROM pg_roles WHERE rolname IN ('records_app_a', 'records_app_b', 'records_owner') ORDER BY rolname`)
+	if err != nil {
+		c.Detail = "role settings: " + err.Error()
+		return c
+	}
+	for rows.Next() {
+		var name, cfg string
+		if err := rows.Scan(&name, &cfg); err != nil {
+			c.Detail = "role settings: " + err.Error()
+			return c
+		}
+		settings[name] = cfg
+	}
+	has := func(role string, want ...string) bool {
+		for _, w := range want {
+			if !strings.Contains(settings[role], w) {
+				return false
+			}
+		}
+		return true
+	}
+	c.Pass = !tempA && !tempB && !tempOps && !tempPublic &&
+		has("records_app_a", "lock_timeout=4s", "statement_timeout=10s") && has("records_app_b", "lock_timeout=4s", "statement_timeout=10s") &&
+		has("records_owner", "lock_timeout=10s") &&
+		(has("records_owner", "statement_timeout=60s") || has("records_owner", "statement_timeout=1min"))
+	c.Detail = fmt.Sprintf("TEMPORARY on records: records_app_a %v, records_app_b %v, platform_ops %v, PUBLIC %v; settings %v (catalog read as restore-db's superuser)",
+		tempA, tempB, tempOps, tempPublic, settings)
+	return c
 }
 
 // replayChecks: an acknowledged write replayed with its original key returns
