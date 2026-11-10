@@ -15,7 +15,18 @@ out=${1:?usage: $0 <output dir> <step>...}
 shift
 mkdir -p "$out"
 n=0
-latest() { ls -d runs/"$1"-*/ 2>/dev/null | tail -n 1; }
+# latest KIND: the newest runs/KIND-*/ created by the current step, or none.
+latest() {
+  for d in $(ls -d runs/"$1"-*/ 2>/dev/null); do
+    case "
+$before
+" in *"
+$d
+"*) ;; *) newest=$d ;; esac
+  done
+  echo "${newest:-}"
+  newest=
+}
 # context: what the run is about. Runs in a subshell with set -e, outside any
 # condition; every command substitution is assigned to a variable before it
 # is used, so a failing git or docker fails the step (an argument
@@ -51,6 +62,9 @@ for step in "$@"; do
   n=$((n + 1))
   file=$(printf '%s/%02d-%s.txt' "$out" "$n" "$step")
   rc=0
+  # The run directories that exist before the step: a step's artifacts are
+  # only the ones it created (an old run of the same kind is never copied).
+  before=$(ls -d runs/*/ 2>/dev/null || true)
   case $step in
     context)
       ( set -e; context ) > "$file" 2>&1

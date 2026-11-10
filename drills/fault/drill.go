@@ -180,13 +180,18 @@ func RunOutage(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 	if err := e.LoadPhase("outage"); err != nil {
 		return err
 	}
-	tl.Steps["stop requested"] = time.Now().UTC()
-	if tl.FaultStart, err = e.HostStep(ctx, "postgres-stop"); err != nil {
+	// The outage begins when the stop is requested: PostgreSQL goes down
+	// while `docker compose stop` runs, before the host reports it done
+	// (a 503 came 80 ms before the done time in an evidence run).
+	tl.FaultStart = time.Now().UTC()
+	stopped, err := e.HostStep(ctx, "postgres-stop")
+	if err != nil {
 		return err
 	}
+	tl.Steps["postgres stopped (host done)"] = stopped
 	// Readiness through the proxy while PostgreSQL is down.
 	codes := map[int]int{}
-	until := tl.FaultStart.Add(time.Duration(cfg.OutageSeconds) * time.Second)
+	until := stopped.Add(time.Duration(cfg.OutageSeconds) * time.Second)
 	client := &http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}
 	for time.Now().Before(until) {
 		code := 0
@@ -202,6 +207,7 @@ func RunOutage(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 	if tl.FaultEnd, err = e.HostStep(ctx, "postgres-start"); err != nil {
 		return err
 	}
+	tl.Steps["postgres started and healthy (host done)"] = tl.FaultEnd
 	if err := e.LoadPhase("recovery"); err != nil {
 		return err
 	}
@@ -218,7 +224,7 @@ func RunOutage(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 			Detail: fmt.Sprintf("serving %s before, %s after; proxy target %q", before.Service.Serving, after.Service.Serving, after.ProxyTarget)},
 	}
 	tl.Meta = e.Conditions(map[string]string{
-		"outage":       fmt.Sprintf("docker compose stop postgres for %d s, then start (host steps; the postgres restart is accepted into the container baseline)", cfg.OutageSeconds),
+		"outage":       fmt.Sprintf("docker compose stop postgres, %d s after it is done docker compose up --wait postgres (host steps; the restart is accepted into the container baseline); the fault runs from the stop request to the healthy start", cfg.OutageSeconds),
 		"bounds":       fmt.Sprintf("at most %d failed valid attempts, all between the stop and the first success; first success within %d s of the start", cfg.OutageMaxFailures, cfg.RecoveryBoundSeconds),
 		"observation":  fmt.Sprintf("%d s warm-up, %d s after the start", cfg.WarmupSeconds, cfg.ObserveSeconds),
 		"load":         "open loop, 2 valid attempts per second (KTD11)",
