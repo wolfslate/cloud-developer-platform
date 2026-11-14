@@ -230,6 +230,11 @@ func (a *API) secret(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := map[string]any{"name": name, "version": v}
+	if svc, ok := strings.CutSuffix(name, "-db-app"); ok {
+		if m, err := a.Secrets.ActiveMember(svc); err == nil {
+			out["activeMember"] = m // a role name, never a value
+		}
+	}
 	if c, ok := a.Secrets.RetiredLogin(name); ok {
 		out["retiredLogin"] = c
 	}

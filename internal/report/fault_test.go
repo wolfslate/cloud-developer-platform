@@ -30,6 +30,11 @@ func TestOutageWindowFailuresAndFirstSuccess(t *testing.T) {
 	if want := in.FaultEnd.Add(4 * time.Second); !r.FirstSuccess.Equal(want) || *r.RecoverySeconds != 4 {
 		t.Fatalf("first success %s (%v s)", Stamp(r.FirstSuccess), *r.RecoverySeconds)
 	}
+	// The last failure starts at back-500ms; the first success after it at
+	// back: 34 s after the stop.
+	if want := in.FaultEnd.Add(4 * time.Second); !r.FirstSuccessAfterLastFailure.Equal(want) || *r.ImpactSeconds != 34 {
+		t.Fatalf("first success after the last failure %s, impact %v", Stamp(r.FirstSuccessAfterLastFailure), *r.ImpactSeconds)
+	}
 	if !strings.Contains(r.Markdown(), "| Failed valid attempts | 68 (bound 100)") {
 		t.Fatal(r.Markdown())
 	}

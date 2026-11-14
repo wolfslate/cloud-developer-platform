@@ -226,7 +226,8 @@ func RunRotation(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 	}
 	defer func() { err = cleanup(err) }()
 	var before struct {
-		Version int `json:"version"`
+		Version      int    `json:"version"`
+		ActiveMember string `json:"activeMember"`
 	}
 	if err := e.Node(http.MethodGet, "/v1/secrets/"+cfg.Service+"-db-app", nil, &before); err != nil {
 		return e.Fail("secret version before: %v", err)
@@ -266,10 +267,10 @@ func RunRotation(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 		return e.Fail("secret version after: %v", err)
 	}
 	refused, detail := false, "the node recorded no retired-login check"
-	if after.RetiredLogin != nil {
-		refused = after.RetiredLogin.Refused
-		detail = fmt.Sprintf("member %s with its previous password: refused %v, SQLSTATE %s, at %s (the node's own check, ID76)",
-			after.RetiredLogin.Member, after.RetiredLogin.Refused, after.RetiredLogin.Code, after.RetiredLogin.At)
+	if r := after.RetiredLogin; r != nil {
+		refused = RetiredCheckHolds(r.Refused, r.Member, r.At, before.ActiveMember, tl.FaultStart)
+		detail = fmt.Sprintf("member %s (active before the rotation: %s) with its previous password: refused %v, SQLSTATE %s, at %s, rotation started %s (the node's own check, ID76)",
+			r.Member, before.ActiveMember, r.Refused, r.Code, r.At, drill.Stamp(tl.FaultStart))
 	}
 	tl.Checks = []report.Check{
 		{Name: "rotation release serving", Pass: rel.Kind == "rotation", Detail: fmt.Sprintf("%s kind %s from %s", rel.ReleaseID, rel.Kind, rel.Source)},
@@ -283,6 +284,14 @@ func RunRotation(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 		"load":        "open loop, 2 valid attempts per second (KTD11)",
 	})
 	return finish(e, tl)
+}
+
+// RetiredCheckHolds reports whether the node's retired-login check proves
+// this rotation: refused, about the member that was active before it, and
+// made at or after the rotation started (not left from an earlier one).
+func RetiredCheckHolds(refused bool, member, at, activeBefore string, started time.Time) bool {
+	t, err := time.Parse(time.RFC3339Nano, at)
+	return refused && activeBefore != "" && member == activeBefore && err == nil && !t.Before(started)
 }
 
 // Rebuild builds the report from a run directory's raw files alone.

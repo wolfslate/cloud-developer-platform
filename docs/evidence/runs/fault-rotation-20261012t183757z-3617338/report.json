@@ -9,6 +9,8 @@
   "lastFailure": "0001-01-01T00:00:00Z",
   "firstSuccessAfter": "2026-10-12T18:39:05.122Z",
   "recoverySeconds": 0.129,
+  "firstSuccessAfterLastFailure": "0001-01-01T00:00:00Z",
+  "impactSeconds": null,
   "failures": 0,
   "failuresOutside": 0,
   "byOutcome": {},

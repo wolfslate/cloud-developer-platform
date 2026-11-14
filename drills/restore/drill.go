@@ -513,7 +513,7 @@ func negatives(ctx context.Context, e *drill.Env, cr *creds, dump string, m cont
 		if _, err := conn.Exec(ctx, "CREATE DATABASE noroles TEMPLATE template0"); err != nil {
 			return c, err
 		}
-		code, _ := cr.pgTool(e, "negative-pg-restore-without-roles", "pg_restore", "--exit-on-error", "--single-transaction", "-h", "restore-db", "-U", "postgres", "-d", "noroles", dump)
+		code, output := cr.pgTool(e, "negative-pg-restore-without-roles", "pg_restore", "--exit-on-error", "--single-transaction", "-h", "restore-db", "-U", "postgres", "-d", "noroles", dump)
 		tc, err := cr.target(ctx, "noroles")
 		if err != nil {
 			return c, err
@@ -527,8 +527,10 @@ func negatives(ctx context.Context, e *drill.Env, cr *creds, dump string, m cont
 		if _, err := conn.Exec(ctx, "DROP DATABASE noroles"); err != nil {
 			return c, err
 		}
-		c.Pass = code != 0 && tables == 0
-		c.Detail = fmt.Sprintf("pg_restore exited %d; tables left in public: %d", code, tables)
+		// The failure must be the missing role, not anything else.
+		cause := strings.Contains(output, `role "records_owner" does not exist`)
+		c.Pass = code != 0 && tables == 0 && cause
+		c.Detail = fmt.Sprintf("pg_restore exited %d; cause role \"records_owner\" does not exist: %v; tables left in public: %d", code, cause, tables)
 		return c, nil
 	}
 	c, err := noRoles()

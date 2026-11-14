@@ -33,26 +33,31 @@ type FaultInput struct {
 
 // FaultReport is the result.
 type FaultReport struct {
-	RunID           string               `json:"runId"`
-	Kind            string               `json:"kind"`
-	Outcome         string               `json:"outcome"`
-	Label           string               `json:"label"`
-	FaultStart      time.Time            `json:"faultStart"`
-	FaultEnd        time.Time            `json:"faultEnd"`
-	FirstFailure    time.Time            `json:"firstFailure"`
-	LastFailure     time.Time            `json:"lastFailure"`
-	FirstSuccess    time.Time            `json:"firstSuccessAfter"` // first ok valid attempt started at or after FaultEnd
-	RecoverySeconds *float64             `json:"recoverySeconds"`   // FirstSuccess - FaultEnd
-	Failures        int                  `json:"failures"`          // failed valid attempts in the run
-	FailuresOutside int                  `json:"failuresOutside"`   // ... started outside [FaultStart, FirstSuccess]
-	ByOutcome       map[string]int       `json:"byOutcome"`         // failed attempts by outcome
-	MaxFailures     int                  `json:"maxFailures"`
-	Checks          []Check              `json:"checks"`
-	Steps           map[string]time.Time `json:"steps"`
-	Phases          []Stats              `json:"phases"`
-	Counts          []CountCheck         `json:"counts"`
-	Flags           []string             `json:"flags"`
-	Meta            map[string]string    `json:"meta"`
+	RunID           string    `json:"runId"`
+	Kind            string    `json:"kind"`
+	Outcome         string    `json:"outcome"`
+	Label           string    `json:"label"`
+	FaultStart      time.Time `json:"faultStart"`
+	FaultEnd        time.Time `json:"faultEnd"`
+	FirstFailure    time.Time `json:"firstFailure"`
+	LastFailure     time.Time `json:"lastFailure"`
+	FirstSuccess    time.Time `json:"firstSuccessAfter"` // first ok valid attempt started at or after FaultEnd
+	RecoverySeconds *float64  `json:"recoverySeconds"`   // FirstSuccess - FaultEnd
+	// FirstSuccessAfterLastFailure is the first ok valid attempt started
+	// after the last failed one; ImpactSeconds runs to it from FaultStart
+	// (for the outage, the stop request).
+	FirstSuccessAfterLastFailure time.Time            `json:"firstSuccessAfterLastFailure"`
+	ImpactSeconds                *float64             `json:"impactSeconds"`
+	Failures                     int                  `json:"failures"`        // failed valid attempts in the run
+	FailuresOutside              int                  `json:"failuresOutside"` // ... started outside [FaultStart, FirstSuccess]
+	ByOutcome                    map[string]int       `json:"byOutcome"`       // failed attempts by outcome
+	MaxFailures                  int                  `json:"maxFailures"`
+	Checks                       []Check              `json:"checks"`
+	Steps                        map[string]time.Time `json:"steps"`
+	Phases                       []Stats              `json:"phases"`
+	Counts                       []CountCheck         `json:"counts"`
+	Flags                        []string             `json:"flags"`
+	Meta                         map[string]string    `json:"meta"`
 }
 
 // BuildFault counts the failures, where they fall, and the first success
@@ -90,6 +95,16 @@ func BuildFault(in FaultInput) FaultReport {
 	if !r.FirstSuccess.IsZero() {
 		s := r.FirstSuccess.Sub(in.FaultEnd).Seconds()
 		r.RecoverySeconds = &s
+	}
+	if !r.LastFailure.IsZero() {
+		for _, a := range in.Attempts {
+			if a.Valid() && a.Outcome == "ok" && a.Start.After(r.LastFailure) {
+				r.FirstSuccessAfterLastFailure = a.Start
+				s := a.Start.Sub(in.FaultStart).Seconds()
+				r.ImpactSeconds = &s
+				break
+			}
+		}
 	}
 	r.Phases = []Stats{
 		Summarise("before the fault", in.Attempts, in.RunStart, in.FaultStart),
@@ -137,13 +152,16 @@ func (r FaultReport) Markdown() string {
 	for _, f := range r.Flags {
 		fmt.Fprintf(&b, "- Flag: %s\n", f)
 	}
-	rec := "none"
+	rec, impact := "none", "none"
 	if r.RecoverySeconds != nil {
 		rec = fmt.Sprintf("%.1f s", *r.RecoverySeconds)
 	}
-	fmt.Fprintf(&b, "| | |\n|---|---|\n| Fault start | %s |\n| Fault end | %s |\n| Failed valid attempts | %d (bound %d), by outcome %s |\n| First and last failure (start) | %s, %s |\n| Failures outside the fault | %d |\n| First success after the fault | %s |\n| Recovery (first success after the fault ended) | %s |\n\n",
+	if r.ImpactSeconds != nil {
+		impact = fmt.Sprintf("%.1f s", *r.ImpactSeconds)
+	}
+	fmt.Fprintf(&b, "| | |\n|---|---|\n| Fault start | %s |\n| Fault end | %s |\n| Failed valid attempts | %d (bound %d), by outcome %s |\n| First and last failure (start) | %s, %s |\n| Failures outside the fault | %d |\n| First success after the fault | %s |\n| Recovery (first success after the fault ended) | %s |\n| First success after the last failure | %s |\n| Impact (fault start to that success) | %s |\n\n",
 		Stamp(r.FaultStart), Stamp(r.FaultEnd), r.Failures, r.MaxFailures, outcomes(r.ByOutcome), Stamp(r.FirstFailure), Stamp(r.LastFailure),
-		r.FailuresOutside, Stamp(r.FirstSuccess), rec)
+		r.FailuresOutside, Stamp(r.FirstSuccess), rec, Stamp(r.FirstSuccessAfterLastFailure), impact)
 	b.WriteString("## Checks\n\n| Check | Pass | Detail |\n|---|---|---|\n")
 	for _, c := range r.Checks {
 		fmt.Fprintf(&b, "| %s | %v | %s |\n", c.Name, c.Pass, c.Detail)

@@ -11,6 +11,8 @@ Outcome: **PASS**. Scope: local. Every figure is a drill measurement, not an SLO
 | Failures outside the fault | 0 |
 | First success after the fault | 2026-10-12T18:39:05.122Z |
 | Recovery (first success after the fault ended) | 0.1 s |
+| First success after the last failure | none |
+| Impact (fault start to that success) | none |
 
 ## Checks
 

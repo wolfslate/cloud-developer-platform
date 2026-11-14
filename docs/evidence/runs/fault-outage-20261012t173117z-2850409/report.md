@@ -11,6 +11,8 @@ Outcome: **FAIL: failures_outside_the_fault**. Scope: local. Every figure is a d
 | Failures outside the fault | 1 |
 | First success after the fault | 2026-10-12T17:33:00.669Z |
 | Recovery (first success after the fault ended) | 0.2 s |
+| First success after the last failure | 2026-10-12T17:32:55.169Z |
+| Impact (fault start to that success) | 31.9 s |
 
 ## Checks
 

@@ -138,6 +138,10 @@ func TestSecretEndpointNeverReturnsTheValue(t *testing.T) {
 	if code, _ := call(t, srv, "GET", "/v1/secrets/missing", "tok", ""); code != 404 {
 		t.Fatalf("missing secret: %d", code)
 	}
+	// A pair answers its active member's role name, never a value.
+	if code, out := call(t, srv, "GET", "/v1/secrets/records-db-app", "tok", ""); code != 200 || out["activeMember"] != "records_app_a" || strings.Contains(jsonString(out), `"x"`) {
+		t.Fatalf("pair: %d %v", code, out)
+	}
 }
 
 // The endpoint never confirms an owner credential, one member of a pair,
