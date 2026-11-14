@@ -84,27 +84,25 @@ type Timeline struct {
 func Run(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 	svc := cfg.Service
 	tl := Timeline{RunID: e.RunID, Config: cfg}
-	if err := e.RequireUnknown(svc, "before the lease"); err != nil {
-		return err
-	}
 	if err := e.RequireRules("RecordsFailureRatioHigh", "LoadgenTelemetryMissing"); err != nil {
 		return err
 	}
-	lease, err := e.AcquireLease()
+	session, err := e.Begin(svc)
 	if err != nil {
 		return err
 	}
-	defer e.ReleaseLease(lease)
-	if err := e.RequireUnknown(svc, "under the lease"); err != nil {
-		return err
-	}
-	created := filepath.Join(e.Root, "services", svc)
-	if _, err := os.Lstat(created); err == nil {
-		return e.Fail("services/%s exists; remove it first", svc)
-	}
-	defer e.RemoveCreated(svc)
+	defer func() {
+		if cerr := session.Close(); cerr != nil && err == nil {
+			err = cerr
+		}
+	}()
+	// Whatever happens from here, the node forgets what this run deployed.
+	defer func() {
+		if derr := e.DestroyIfKnown(svc, ""); derr != nil && err == nil {
+			err = derr
+		}
+	}()
 	for _, step := range [][]string{
-		{"create", "platform", "create", svc},
 		{"build", "platform", "build", svc},
 		{"build-drillbad", "platform", "build", svc, "--variant", "drillbad"},
 		{"validate", "platform", "validate", "services/" + svc + "/service.yaml"},
@@ -115,12 +113,6 @@ func Run(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 			return err
 		}
 	}
-	// From here on the service is ours: destroy it whatever happens.
-	defer func() {
-		if derr := e.DestroyOwn(svc, ""); derr != nil && err == nil {
-			err = derr
-		}
-	}()
 	st, err := e.Status(svc)
 	if err != nil || st == nil {
 		return e.Fail("status after the good deploy: %v", err)

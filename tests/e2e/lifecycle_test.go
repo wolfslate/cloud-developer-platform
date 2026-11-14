@@ -197,7 +197,7 @@ func TestFailedDeploysKeepServing(t *testing.T) {
 		t.Fatalf("services/%s exists; remove it first", service)
 	}
 	t.Cleanup(func() {
-		if b, _ := os.ReadFile(filepath.Join(dir, ".platform-created")); strings.TrimSpace(string(b)) == service {
+		if b, _ := os.ReadFile(filepath.Join(dir, ".platform-created")); string(b) == service+" run="+runID+"\n" {
 			_ = os.RemoveAll(dir)
 		}
 	})
@@ -290,6 +290,26 @@ func TestFailedDeploysKeepServing(t *testing.T) {
 		}
 		t.Logf("%s: refused by the CLI (exit 2) and the node (400 secret_not_allowed); the secret endpoint answers %d", ref, code)
 	}
+	// ID87: the restore instance cannot be pointed at the live server. The
+	// CLI and the node refuse a manifest that sets the database endpoint,
+	// and the node gains no state for records-restore.
+	restoreAtLive := strings.Replace(strings.Replace(string(manifest), "serviceId: records\n", "serviceId: records-restore\n", 1),
+		"secretRefs:\n  DATABASE_PASSWORD_FILE: secret://records-db-app\n", "secretRefs:\n  DATABASE_PASSWORD_FILE: secret://records-restore-db-app\n", 1)
+	restoreAtLive = strings.Replace(restoreAtLive, "env:\n", "env:\n  DATABASE_HOST: postgres\n", 1)
+	rpath := filepath.Join(repoRoot, "runs", runID+"-restore-at-live.yaml")
+	_ = os.WriteFile(rpath, []byte(restoreAtLive), 0o644)
+	rrel, _ := filepath.Rel(repoRoot, rpath)
+	if code, out := platform(t, runID, "deploy", rrel); code != 2 || !strings.Contains(out, "reserved_env_name") {
+		t.Errorf("CLI deploy of records-restore at the live server: exit %d\n%s", code, out)
+	}
+	if code, b := nodeCall(t, http.MethodPost, "/v1/services/records-restore/deploy", runID, map[string]any{"manifest": restoreAtLive, "renderedHash": "sha256:not-rendered"}); code != 400 || !strings.Contains(string(b), "reserved_env_name") {
+		t.Errorf("node deploy of records-restore at the live server: %d %s", code, b)
+	}
+	if code, b := nodeCall(t, http.MethodGet, "/v1/services/records-restore", runID, nil); code != 404 {
+		t.Errorf("the refused deploy left records-restore state: %d %s", code, b)
+	}
+	t.Log("records-restore with DATABASE_HOST: postgres: refused by the CLI (exit 2) and the node (400 reserved_env_name); no state")
+
 	if after := len(state(t, runID).Service.Releases); after != before {
 		t.Errorf("a refused deploy made a release: %d releases, was %d", after, before)
 	}

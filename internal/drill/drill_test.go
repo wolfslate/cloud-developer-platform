@@ -1,39 +1,129 @@
 package drill
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"ch.local/cloud-developer-platform/internal/report"
 )
 
-// RemoveCreated removes services/<svc> only when its marker names svc.
-func TestRemoveCreatedNeedsTheMarker(t *testing.T) {
+// testEnv is an Env against a fake node (known services answer 200) and a
+// fake `platform` on PATH whose create writes the real marker format.
+func testEnv(t *testing.T, known ...string) *Env {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for _, k := range known {
+			if r.URL.Path == "/v1/services/"+k {
+				_, _ = w.Write([]byte(`{"service":{"id":"` + k + `"}}`))
+				return
+			}
+		}
+		if strings.HasPrefix(r.URL.Path, "/v1/services/") {
+			w.WriteHeader(404)
+			_, _ = w.Write([]byte(`{"error":"unknown_service"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	t.Cleanup(srv.Close)
+	bin := t.TempDir()
+	script := "#!/bin/sh\ncase $1 in\n  lease) echo \"lease $2\" >> \"$FAKE_LOG\" ;;\n" +
+		"  create) [ ! -e services/$2 ] || exit 2; mkdir -p services/$2 && printf '%s run=%s\\n' \"$2\" \"$PLATFORM_RUN_ID\" > services/$2/.platform-created ;;\n" +
+		"  *) exit 2 ;;\nesac\n"
+	if err := os.WriteFile(filepath.Join(bin, "platform"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	t.Setenv("FAKE_LOG", filepath.Join(bin, "log"))
 	root := t.TempDir()
-	e := &Env{Root: root}
-	mk := func(svc, marker string) string {
-		dir := filepath.Join(root, "services", svc)
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if marker != "" {
-			_ = os.WriteFile(filepath.Join(dir, ".platform-created"), []byte(marker+"\n"), 0o644)
-		}
-		return dir
+	out := filepath.Join(root, "runs", "r1")
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		t.Fatal(err)
 	}
-	own, unmarked, other := mk("records", "records"), mk("mine", ""), mk("theirs", "records")
-	e.RemoveCreated("records")
-	e.RemoveCreated("mine")
-	e.RemoveCreated("theirs")
-	if _, err := os.Stat(own); !os.IsNotExist(err) {
-		t.Fatal("the marked copy was kept")
+	f, err := os.Create(filepath.Join(out, "driver.log"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, d := range []string{unmarked, other} {
-		if _, err := os.Stat(d); err != nil {
-			t.Fatalf("%s was removed without its own marker", d)
-		}
+	t.Cleanup(func() { _ = f.Close() })
+	return &Env{Kind: "test", RunID: "r1", Out: out, Root: root, NodeURL: srv.URL, client: srv.Client(), log: f, token: "t"}
+}
+
+func leaseCalls(t *testing.T) string {
+	b, _ := os.ReadFile(os.Getenv("FAKE_LOG"))
+	return strings.TrimSpace(string(b))
+}
+
+// A services/records this run did not create survives every refusal path,
+// and the lease is given back whenever it was taken.
+func TestBeginNeverTouchesAServiceCopyItDidNotCreate(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		marker string // "" for none
+		known  []string
+		lease  string // the lease calls expected
+	}{
+		{"another run's copy", "records run=other\n", nil, "lease acquire\nlease release"},
+		{"a copy without a marker", "", nil, "lease acquire\nlease release"},
+		{"the node already knows records", "records run=other\n", []string{"records"}, ""},
+		{"the node already knows the restore instance", "", []string{"records-restore"}, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := testEnv(t, c.known...)
+			dir := filepath.Join(e.Root, "services", "records")
+			_ = os.MkdirAll(filepath.Join(dir, "cmd"), 0o755)
+			if c.marker != "" {
+				_ = os.WriteFile(filepath.Join(dir, CreatedMarker), []byte(c.marker), 0o644)
+			}
+			s, err := e.Begin("records", "records-restore")
+			if err == nil || s != nil {
+				t.Fatalf("Begin accepted: %v", err)
+			}
+			if _, err := os.Stat(filepath.Join(dir, "cmd")); err != nil {
+				t.Fatalf("the existing copy was touched: %v", err)
+			}
+			if got := leaseCalls(t); got != c.lease {
+				t.Fatalf("lease calls %q, want %q", got, c.lease)
+			}
+		})
+	}
+}
+
+// Close removes only the copy this run created, and only while its marker
+// names this run; a changed marker is reported, not swallowed.
+func TestCloseRemovesOnlyThisRunsCopy(t *testing.T) {
+	e := testEnv(t)
+	s, err := e.Begin("records")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(e.Root, "services", "records")
+	if b, _ := os.ReadFile(filepath.Join(dir, CreatedMarker)); string(b) != MarkerFor("records", "r1") {
+		t.Fatalf("marker %q", b)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatal("this run's copy was kept")
+	}
+
+	e = testEnv(t)
+	s, err = e.Begin("records")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir = filepath.Join(e.Root, "services", "records")
+	_ = os.WriteFile(filepath.Join(dir, CreatedMarker), []byte(MarkerFor("records", "someone-else")), 0o644)
+	if err := s.Close(); err == nil || !strings.Contains(err.Error(), "does not name run r1") {
+		t.Fatalf("a marker of another run: %v", err)
+	}
+	if _, err := os.Stat(dir); err != nil {
+		t.Fatal("a copy whose marker names another run was removed")
 	}
 }
 

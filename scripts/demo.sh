@@ -27,7 +27,9 @@ cleanup() {
   kill "$heartbeat" 2>/dev/null || true
   platform lease release "$run_id" >> "$out/demo.log" 2>&1 || echo "demo: could not release the lease $run_id" >&2
   # Remove the service copy only if `platform create` made it.
-  if [ "$(cat "services/$service/.platform-created" 2>/dev/null)" = "$service" ]; then
+  # Only the copy this run's create made (its marker names this run).
+  marker=$(cat "services/$service/.platform-created" 2>/dev/null || true)
+  if [ "$marker" = "$service run=$run_id" ]; then
     rm -r "services/$service"
   fi
 }

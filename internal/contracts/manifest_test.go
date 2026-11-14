@@ -120,7 +120,7 @@ func TestUnknownFieldNamesItsPath(t *testing.T) {
 // credential written in the wrong place.
 func TestTypeErrorsDoNotEchoValues(t *testing.T) {
 	data := fixture(t, "valid", "full.yaml")
-	data = []byte(strings.Replace(string(data), "DATABASE_NAME: records", "DB_PIN: 918273", 1))
+	data = []byte(strings.Replace(string(data), "REGION: local", "DB_PIN: 918273", 1))
 	_, problems := Validate(context.Background(), data, &fakeResolver{})
 	if len(problems) != 1 || problems[0].Code != "invalid_type" || strings.Contains(problems[0].String(), "918273") {
 		t.Fatalf("got %v, want one invalid_type that does not repeat the value", problems)

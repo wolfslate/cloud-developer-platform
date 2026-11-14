@@ -4,7 +4,7 @@
 //	records migrate  apply the embedded schema migrations and exit
 //
 // Configuration comes only from the environment (plan KTD1, KTD9):
-// LISTEN_ADDR and ADMIN_ADDR, DATABASE_HOST, DATABASE_PORT, DATABASE_NAME,
+// LISTEN_ADDR and ADMIN_ADDR, LOG_LEVEL, DATABASE_HOST, DATABASE_PORT, DATABASE_NAME,
 // DATABASE_USER, and DATABASE_PASSWORD_FILE, the path of a file holding the
 // password. The password itself is never in the environment or the logs.
 package main
@@ -32,7 +32,12 @@ import (
 )
 
 func main() {
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+	// LOG_LEVEL (debug, info, warn, error) is the manifest's configuration.
+	var level slog.Level
+	if err := level.UnmarshalText([]byte(env("LOG_LEVEL", "info"))); err != nil {
+		level = slog.LevelInfo
+	}
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: level})))
 	var err error
 	switch {
 	case len(os.Args) == 1 || (len(os.Args) == 2 && os.Args[1] == "serve"):

@@ -34,6 +34,14 @@ spec:
           env:
             - name: LISTEN_ADDR
               value: {{ printf ":%d" (int .Values.port) | quote }}
+            {{- with .Values.database }}
+            - name: DATABASE_HOST
+              value: {{ .host | quote }}
+            - name: DATABASE_PORT
+              value: {{ .port | toString | quote }}
+            - name: DATABASE_NAME
+              value: {{ .name | quote }}
+            {{- end }}
             {{- range $name := keys .Values.env | sortAlpha }}
             - name: {{ $name }}
               value: {{ index $.Values.env $name | quote }}

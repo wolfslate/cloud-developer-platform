@@ -35,8 +35,10 @@ stack. `make purge-backups` removes it.
 4. `pg_restore --exit-on-error --single-transaction -d records` as the
    restore server's superuser. Without step 3 this fails and leaves
    nothing behind; the drill proves that once per run.
-5. Deploy `records-restore` (its manifest points `DATABASE_HOST` at
-   `restore-db`). It serves on `node:8081`.
+5. Deploy `records-restore`. The node gives it `restore-db` as its
+   database endpoint from its database target; its manifest cannot name a
+   server (a manifest setting `DATABASE_HOST` is refused). It serves on
+   `node:8081`.
 6. Verify before declaring recovery: schema version, record identities
    (missing IDs named), row counts, logical checksum, sequence state, a
    replay of an acknowledged write (the original receipt must come back),

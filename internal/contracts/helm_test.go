@@ -136,3 +136,17 @@ func TestLongSecretNamesKeepVolumeNamesShort(t *testing.T) {
 		t.Fatalf("rendered:\n%s", r.YAML)
 	}
 }
+
+// ID87: the chart sets the database endpoint from the platform's values,
+// never from the manifest.
+func TestChartSetsTheDatabaseEndpoint(t *testing.T) {
+	r, err := RenderHelm(context.Background(), chartDir, schemaDir, HelmValues(knownGood(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"- name: DATABASE_HOST\n              value: \"postgres\"", "- name: DATABASE_NAME\n              value: \"records\"", "- name: DATABASE_PORT\n              value: \"5432\""} {
+		if !strings.Contains(string(r.YAML), want) {
+			t.Errorf("rendered output lacks %q", want)
+		}
+	}
+}

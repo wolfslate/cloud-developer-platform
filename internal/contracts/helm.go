@@ -42,7 +42,7 @@ func HelmValues(m *Manifest) map[string]any {
 	list := func(r ResourceList) map[string]any {
 		return map[string]any{"cpu": string(r.CPU), "memory": string(r.Memory)}
 	}
-	return map[string]any{
+	values := map[string]any{
 		"serviceId":     m.ServiceID,
 		"image":         m.Image,
 		"port":          m.Port,
@@ -52,6 +52,15 @@ func HelmValues(m *Manifest) map[string]any {
 		"env":           env,
 		"secretRefs":    refs,
 	}
+	// A service with a database pair gets its endpoint from the platform,
+	// like the node does (ID87): the in-cluster server and the service's
+	// own database.
+	for _, ref := range m.SecretRefs {
+		if strings.HasSuffix(ref, "-db-app") {
+			values["database"] = map[string]any{"host": "postgres", "port": 5432, "name": strings.ReplaceAll(m.ServiceID, "-", "_")}
+		}
+	}
+	return values
 }
 
 // Rendered is the chart output and its SHA-256, which goes into the

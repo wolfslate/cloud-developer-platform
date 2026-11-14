@@ -25,7 +25,7 @@ func TestDrain(t *testing.T) {
 	}
 }
 
-func TestRestoreManifestRewritesOnlyItsThreeLines(t *testing.T) {
+func TestRestoreManifestRewritesOnlyItsTwoLines(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("..", "..", "templates", "go-records", "service.yaml"))
 	if err != nil {
 		t.Fatal(err)
@@ -36,7 +36,7 @@ func TestRestoreManifestRewritesOnlyItsThreeLines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"\nserviceId: records-restore\n", "\n  DATABASE_HOST: restore-db\n", "secret://records-restore-db-app\n", "\n  DATABASE_NAME: records\n"} {
+	for _, want := range []string{"\nserviceId: records-restore\n", "secret://records-restore-db-app\n"} {
 		if !strings.Contains(string(got), want) {
 			t.Errorf("manifest lacks %q", want)
 		}

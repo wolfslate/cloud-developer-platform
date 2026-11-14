@@ -20,14 +20,14 @@ resources:                               # required, both lists, both quantities
   requests: {cpu: 100m, memory: 64Mi}
   limits: {cpu: 500m, memory: 256Mi}
 env:                                     # optional, configuration: NAME -> string
-  DATABASE_HOST: postgres
+  LOG_LEVEL: info
 secretRefs:                              # optional, NAME -> secret://<name>
   DATABASE_PASSWORD_FILE: secret://records-db-app
 telemetry:                               # required
   metricsPath: /metrics
 ```
 
-- `env` holds non-secret configuration ("configuration references" in the source doc) as literal strings.
+- `env` holds non-secret configuration ("configuration references" in the source doc) as literal strings. The platform sets `LISTEN_ADDR`, `ADMIN_ADDR`, `DATABASE_USER`, `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `GOMEMLIMIT` and `GOMAXPROCS` itself; a manifest that sets one is refused (`reserved_env_name`). The database endpoint comes from the service's database target on the node, so no manifest can point a release at another server (plan ID87).
 - `secretRefs` maps an environment variable to a secret. At start the node writes the secret's current value to a file under the release directory and sets the variable to that file's path (KTD9 step 5). Names ending in `_FILE` say so; the contract does not require the suffix.
 - Quantities follow Kubernetes: CPU in millicores (`500m`) or cores with up to three decimals (`0.5`), memory in bytes or `Ki`/`Mi`/`Gi`. A request may not exceed its limit.
 - `internal/contracts` is authoritative. `internal/contracts/schema/service-manifest.v1.json` publishes the shape for editors, and a test keeps its fields and required set equal to the Go types.

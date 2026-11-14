@@ -298,7 +298,11 @@ func (s *Secrets) Materialize(service string, refs map[string]string, dir, dbUse
 		if pairOf(name) {
 			// The member's file: <svc>-db-app-a or -b, after the role's suffix.
 			file = name + "-" + active[len(active)-1:]
-			env = append(env, "DATABASE_USER="+active)
+			// The endpoint comes from the service's database target, never
+			// from the manifest, which may not set these (ID87).
+			t := s.target(service)
+			db, _, _, _ := dbNames(t.Identity)
+			env = append(env, "DATABASE_USER="+active, "DATABASE_HOST="+t.Host, "DATABASE_PORT=5432", "DATABASE_NAME="+db)
 		}
 		value, err := s.readValue(file)
 		if err != nil {

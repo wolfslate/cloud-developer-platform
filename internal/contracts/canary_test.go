@@ -37,14 +37,14 @@ func TestNoProblemEchoesAValue(t *testing.T) {
 		"cpu quantity":         replace("cpu: 100m", "cpu: "+canary),
 		"memory quantity":      replace("memory: 256Mi", "memory: 9"+canary),
 		"request above limit":  replace("cpu: 100m", "cpu: 977"),
-		"env password":         replace("DATABASE_NAME: records", "DB_PASSWORD: "+canary),
-		"env url credentials":  replace("DATABASE_NAME: records", "DATABASE_URL: postgres://a:"+canary+"@h/db"),
-		"env reference":        replace("DATABASE_NAME: records", "DATABASE_REF: secret://"+canary),
-		"env bool":             replace("DATABASE_NAME: records", "DATABASE_NAME: !!bool "+canary),
-		"env pem":              replace("DATABASE_NAME: records", `DATABASE_NAME: "-----BEGIN `+canary+`"`),
-		"env conflict":         replace("DATABASE_NAME: records", "DATABASE_PASSWORD_FILE: "+canary),
-		"env name":             replace("DATABASE_NAME: records", "database_name: "+canary),
-		"env number":           replace("DATABASE_NAME: records", "DATABASE_NAME: 977"),
+		"env password":         replace("REGION: local", "DB_PASSWORD: "+canary),
+		"env url credentials":  replace("REGION: local", "DATABASE_URL: postgres://a:"+canary+"@h/db"),
+		"env reference":        replace("REGION: local", "DATABASE_REF: secret://"+canary),
+		"env bool":             replace("REGION: local", "DATABASE_NAME: !!bool "+canary),
+		"env pem":              replace("REGION: local", `DATABASE_NAME: "-----BEGIN `+canary+`"`),
+		"env conflict":         replace("REGION: local", "DATABASE_PASSWORD_FILE: "+canary),
+		"env name":             replace("REGION: local", "database_name: "+canary),
+		"env number":           replace("REGION: local", "DATABASE_NAME: 977"),
 		"secretRefs plaintext": replace("secret://records-db-app", canary),
 		"secretRefs unknown":   replace("secret://records-db-app", "secret://"+strings.ToLower(canary)),
 		"duplicate key":        good + "port: " + canary + "\n",
@@ -76,7 +76,7 @@ func TestNoProblemEchoesAValue(t *testing.T) {
 // A hostile key cannot move the cursor or forge a line in the output.
 func TestProblemOutputEscapesKeys(t *testing.T) {
 	good := string(fixture(t, "valid", "full.yaml"))
-	data := strings.Replace(good, "DATABASE_NAME: records", `"a\e[31m\nvalid: x\L\U0000202e": records`, 1)
+	data := strings.Replace(good, "REGION: local", `"a\e[31m\nvalid: x\L\U0000202e": records`, 1)
 	_, problems := Validate(context.Background(), []byte(data), &fakeResolver{})
 	if len(problems) != 1 || problems[0].Code != "invalid_env_name" {
 		t.Fatalf("got %v", problems)

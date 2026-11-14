@@ -36,8 +36,11 @@ const MaxManifestBytes = 64 << 10
 // registry platform build pushes to.
 const Registry = "registry:5000"
 
-// reservedEnv are set by the platform itself on every release.
-var reservedEnv = map[string]bool{"LISTEN_ADDR": true, "ADMIN_ADDR": true, "DATABASE_USER": true, "GOMEMLIMIT": true, "GOMAXPROCS": true}
+// reservedEnv are set by the platform itself on every release. The node
+// (and the chart) set the database endpoint from the service's database
+// target, so a manifest can never point a release at another server (ID87).
+var reservedEnv = map[string]bool{"LISTEN_ADDR": true, "ADMIN_ADDR": true, "DATABASE_USER": true, "DATABASE_HOST": true,
+	"DATABASE_PORT": true, "DATABASE_NAME": true, "GOMEMLIMIT": true, "GOMAXPROCS": true}
 
 // ValidServiceID reports whether id is a service ID: a lower-case DNS label
 // of at most 40 characters.

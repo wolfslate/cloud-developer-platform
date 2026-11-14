@@ -12,8 +12,8 @@ resources:
     cpu: 500m
     memory: 2Gi
 env:
-  DATABASE_HOST: postgres
-  DATABASE_NAME: records
+  LOG_LEVEL: info
+  REGION: local
 secretRefs:
   DATABASE_PASSWORD_FILE: secret://records-db-app
 telemetry:

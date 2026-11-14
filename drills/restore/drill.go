@@ -172,21 +172,21 @@ func (c *creds) pgTool(e *drill.Env, name string, args ...string) (int, string) 
 func Run(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 	tl := Timeline{RunID: e.RunID, Config: cfg, Steps: map[string]time.Time{}}
 	svc, rsvc := cfg.Service, cfg.RestoreService
-	for _, s := range []string{svc, rsvc} {
-		if err := e.RequireUnknown(s, "before the lease"); err != nil {
-			return err
-		}
-	}
-	lease, err := e.AcquireLease()
+	session, err := e.Begin(svc, rsvc)
 	if err != nil {
 		return err
 	}
-	defer e.ReleaseLease(lease)
-	for _, s := range []string{svc, rsvc} {
-		if err := e.RequireUnknown(s, "under the lease"); err != nil {
-			return err
+	defer func() {
+		if cerr := session.Close(); cerr != nil && err == nil {
+			err = cerr
 		}
-	}
+	}()
+	defer func() {
+		if derr := e.DestroyIfKnown(svc, "-"+svc); derr != nil && err == nil {
+			err = derr
+		}
+	}()
+	created := filepath.Join(e.Root, "services", svc)
 	tmp, err := os.MkdirTemp("", "restore-drill-")
 	if err != nil {
 		return err
@@ -200,13 +200,7 @@ func Run(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 	if err := os.MkdirAll(filepath.Join(backupDir, "negative"), 0o750); err != nil {
 		return err
 	}
-	created := filepath.Join(e.Root, "services", svc)
-	if _, err := os.Lstat(created); err == nil {
-		return e.Fail("services/%s exists; remove it first", svc)
-	}
-	defer e.RemoveCreated(svc)
 	for _, step := range [][]string{
-		{"create", "platform", "create", svc},
 		{"build", "platform", "build", svc},
 		{"deploy", "platform", "deploy", "services/" + svc + "/service.yaml"},
 	} {
@@ -214,11 +208,6 @@ func Run(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 			return err
 		}
 	}
-	defer func() {
-		if derr := e.DestroyOwn(svc, "-"+svc); derr != nil && err == nil {
-			err = derr
-		}
-	}()
 	if tl.PromStartBefore, err = e.PromStart(); err != nil {
 		return err
 	}
@@ -371,10 +360,7 @@ func Run(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 	// From the deploy on, the restore instance has state on the node: destroy
 	// it whatever happens, before restore-db goes.
 	defer func() {
-		if st, serr := e.Status(rsvc); serr == nil && st == nil {
-			return // the deploy never reached the node
-		}
-		if derr := e.DestroyOwn(rsvc, "-"+rsvc); derr != nil && err == nil {
+		if derr := e.DestroyIfKnown(rsvc, "-"+rsvc); derr != nil && err == nil {
 			err = derr
 		}
 	}()
@@ -667,8 +653,9 @@ func post(url, key, body string) (int, http.Header, []byte, error) {
 }
 
 // restoreManifest derives the restore instance's manifest from the built
-// one: its own service ID, the restore server and its own secret reference
-// (which the node resolves to the source's credentials, ID74).
+// one: its own service ID and its own secret reference (which the node
+// resolves to the source's credentials, ID74). The node pins its database
+// to restore-db from its target (ID87); a manifest cannot name a server.
 func restoreManifest(path, rsvc string) ([]byte, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -677,7 +664,6 @@ func restoreManifest(path, rsvc string) ([]byte, error) {
 	s := string(b)
 	for _, r := range [][2]string{
 		{"\nserviceId: records\n", "\nserviceId: " + rsvc + "\n"},
-		{"\n  DATABASE_HOST: postgres\n", "\n  DATABASE_HOST: restore-db\n"},
 		{"secret://records-db-app\n", "secret://" + rsvc + "-db-app\n"},
 	} {
 		if strings.Count(s, r[0]) != 1 {

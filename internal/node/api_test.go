@@ -230,3 +230,20 @@ func TestWriteGateNeedsAServingRelease(t *testing.T) {
 		t.Fatalf("inflight without the token: %d", code)
 	}
 }
+
+// ID87: a manifest that sets the database endpoint is refused by the node,
+// whatever the CLI did, and leaves no state.
+func TestNodeRefusesADatabaseEndpointInTheManifest(t *testing.T) {
+	srv, e, _ := newTestAPI(t)
+	for _, name := range []string{"DATABASE_HOST", "DATABASE_PORT", "DATABASE_NAME"} {
+		m := strings.Replace(goodManifest, "secretRefs:\n", "env:\n  "+name+": postgres\nsecretRefs:\n", 1)
+		code, out := call(t, srv, "POST", "/v1/services/records/deploy", "tok", deployBodyOf(m))
+		if code != 400 || out["error"] != "invalid_manifest" || !strings.Contains(jsonString(out), "reserved_env_name") {
+			t.Fatalf("%s: %d %v", name, code, out)
+		}
+	}
+	e.Wait()
+	if svc, _ := e.store.Load("records"); svc != nil {
+		t.Fatal("a refused deploy left state")
+	}
+}

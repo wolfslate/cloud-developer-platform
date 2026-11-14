@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
@@ -101,13 +102,82 @@ func Sleep(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// RemoveCreated removes services/<svc> only when the marker `platform
-// create` wrote there names svc (delete only what you provably created).
-func (e *Env) RemoveCreated(svc string) {
-	dir := filepath.Join(e.Root, "services", svc)
-	if b, err := os.ReadFile(filepath.Join(dir, ".platform-created")); err == nil && string(bytes.TrimSpace(b)) == svc {
-		_ = os.RemoveAll(dir)
+// CreatedMarker is the file `platform create` writes into services/<svc>/:
+// "<svc> run=<run-id>", the run that made the copy (MarkerFor).
+const CreatedMarker = ".platform-created"
+
+// MarkerFor is the marker content a run's `platform create` writes.
+func MarkerFor(svc, runID string) string { return svc + " run=" + runID + "\n" }
+
+// Session is a drill's hold on the stack: the node's lease and, once its
+// create step succeeded, the services/<svc> copy this run made. Begin is the
+// one place drills refuse, take the lease and create; Close is the one
+// place they undo it (ID86).
+type Session struct {
+	e       *Env
+	lease   *Lease
+	svc     string
+	created bool // this run's `platform create` succeeded
+}
+
+// Begin refuses unless every service in owned is unknown to the node (before
+// and under the lease) and services/<svc> does not exist, then takes the
+// lease and runs `platform create svc`. On a refusal nothing of the
+// workspace is touched and the lease, if taken, is given back.
+func (e *Env) Begin(svc string, owned ...string) (*Session, error) {
+	owned = append([]string{svc}, owned...)
+	for _, o := range owned {
+		if err := e.RequireUnknown(o, "before the lease"); err != nil {
+			return nil, err
+		}
 	}
+	lease, err := e.AcquireLease()
+	if err != nil {
+		return nil, err
+	}
+	s := &Session{e: e, lease: lease, svc: svc}
+	refuse := func(err error) (*Session, error) {
+		e.ReleaseLease(lease)
+		return nil, err
+	}
+	for _, o := range owned {
+		if err := e.RequireUnknown(o, "under the lease"); err != nil {
+			return refuse(err)
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(e.Root, "services", svc)); err == nil {
+		return refuse(e.Fail("services/%s exists; this drill only works on a copy it creates", svc))
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return refuse(e.Fail("services/%s: %v", svc, err))
+	}
+	if _, err := e.MustStep(0, "create", "platform", "create", svc); err != nil {
+		return refuse(err)
+	}
+	s.created = true
+	return s, nil
+}
+
+// Close removes services/<svc> when this run's create step made it and its
+// marker still names this run, then gives the lease back. A removal that is
+// refused or fails is an error, never skipped silently.
+func (s *Session) Close() error {
+	var err error
+	if s.created {
+		dir := filepath.Join(s.e.Root, "services", s.svc)
+		b, rerr := os.ReadFile(filepath.Join(dir, CreatedMarker))
+		switch {
+		case rerr != nil:
+			err = s.e.Fail("not removing services/%s: its marker cannot be read: %v", s.svc, rerr)
+		case string(b) != MarkerFor(s.svc, s.e.RunID):
+			err = s.e.Fail("not removing services/%s: its marker does not name run %s", s.svc, s.e.RunID)
+		default:
+			if rerr := os.RemoveAll(dir); rerr != nil {
+				err = s.e.Fail("removing services/%s: %v", s.svc, rerr)
+			}
+		}
+	}
+	s.e.ReleaseLease(s.lease)
+	return err
 }
 
 // DestroyOwn destroys svc through the node after checking that every
@@ -126,6 +196,19 @@ func (e *Env) DestroyOwn(svc, suffix string) error {
 	}
 	_, err := e.MustStep(0, "inventory"+suffix, "platform", "inventory")
 	return err
+}
+
+// DestroyIfKnown destroys svc when the node holds state for it (a failed
+// deploy leaves a failed release behind, which must go too).
+func (e *Env) DestroyIfKnown(svc, suffix string) error {
+	st, err := e.Status(svc)
+	if err != nil {
+		return e.Fail("status of %s before destroy: %v", svc, err)
+	}
+	if st == nil {
+		return nil
+	}
+	return e.DestroyOwn(svc, suffix)
 }
 
 // RunBounds is the load's start and stop events; a JSONL without either is

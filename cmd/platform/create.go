@@ -44,7 +44,6 @@ func (a app) create(args []string, stdout, stderr io.Writer) int {
 	}
 	oldImport := modulePath + "/" + templateDir
 	newImport := modulePath + "/services/" + id
-	db := strings.ReplaceAll(id, "-", "_")
 	err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -70,15 +69,20 @@ func (a app) create(args []string, stdout, stderr io.Writer) int {
 		}
 		if rel == "service.yaml" {
 			text = strings.Replace(text, "serviceId: records\n", "serviceId: "+id+"\n", 1)
-			text = strings.Replace(text, "DATABASE_NAME: records\n", "DATABASE_NAME: "+db+"\n", 1)
 			text = strings.Replace(text, "secret://records-db-app", "secret://"+id+"-db-app", 1)
 			text = strings.Replace(text, placeholderImg, strings.Replace(placeholderImg, "/ch/records@", "/ch/"+id+"@", 1), 1)
 		}
 		return writeNewFile(target, text)
 	})
 	if err == nil {
-		// Proof of ownership for anything that later removes the copy.
-		err = writeNewFile(filepath.Join(dst, createdMarker), id+"\n")
+		// Proof of ownership for anything that later removes the copy: the
+		// service and the run that made it (PLATFORM_RUN_ID; "-" outside
+		// a run), so a run never removes another run's copy (ID86).
+		run := os.Getenv("PLATFORM_RUN_ID")
+		if run == "" {
+			run = "-"
+		}
+		err = writeNewFile(filepath.Join(dst, createdMarker), id+" run="+run+"\n")
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "platform create: %s (partial copy left at %s)\n", errText(err), dst)

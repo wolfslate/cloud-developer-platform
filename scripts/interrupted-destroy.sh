@@ -48,7 +48,8 @@ require_own_releases "$service" own-before-rerun
 step destroy-rerun dev platform destroy "$service"; expect destroy-rerun 0
 step inventory dev platform inventory; expect inventory 0
 step release dev platform lease release "$run_id"; expect release 0
-if [ "$(cat "services/$service/.platform-created" 2>/dev/null)" = "$service" ]; then
+marker=$(cat "services/$service/.platform-created" 2>/dev/null || true)
+if [ "$marker" = "$service run=$run_id" ]; then
   rm -r "services/$service"
 fi
 echo "interrupted-destroy: passed; outputs in $out" | tee -a "$out/steps.txt"

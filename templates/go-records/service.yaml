@@ -14,12 +14,12 @@ resources:
   limits:
     cpu: 250m
     memory: 128Mi
-# The node sets LISTEN_ADDR, ADMIN_ADDR and DATABASE_USER (the active login
-# role) itself; see plan KTD1 and KTD9.
+# The node sets LISTEN_ADDR, ADMIN_ADDR, DATABASE_USER (the active login
+# role) and the database endpoint (DATABASE_HOST, DATABASE_PORT,
+# DATABASE_NAME, from the service's database target) itself; see plan KTD1,
+# KTD9 and ID87.
 env:
-  DATABASE_HOST: postgres
-  DATABASE_PORT: "5432"
-  DATABASE_NAME: records
+  LOG_LEVEL: info
 secretRefs:
   DATABASE_PASSWORD_FILE: secret://records-db-app
 telemetry:

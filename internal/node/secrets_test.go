@@ -105,8 +105,15 @@ func TestRestoreTargetUsesItsIdentityOnItsServer(t *testing.T) {
 		t.Fatalf("active member %s", m)
 	}
 	env, err := s.Materialize("records-restore", map[string]string{"DATABASE_PASSWORD_FILE": "secret://records-restore-db-app"}, t.TempDir(), "")
-	if err != nil || !strings.Contains(strings.Join(env, " "), "DATABASE_USER=records_app_a") {
+	joined := strings.Join(env, " ")
+	if err != nil || !strings.Contains(joined, "DATABASE_USER=records_app_a") || !strings.Contains(joined, "DATABASE_HOST=restore-db") ||
+		!strings.Contains(joined, "DATABASE_NAME=records") || !strings.Contains(joined, "DATABASE_PORT=5432") {
 		t.Fatalf("materialize %v %v", env, err)
+	}
+	// The live service gets the live server, whatever its manifest says.
+	env, err = s.Materialize("records", map[string]string{"DATABASE_PASSWORD_FILE": "secret://records-db-app"}, t.TempDir(), "")
+	if err != nil || !strings.Contains(strings.Join(env, " "), "DATABASE_HOST=postgres") {
+		t.Fatalf("materialize records %v %v", env, err)
 	}
 	// Live-server objects (unprefixed) do not count as the restore
 	// server's, and the restore target also drops the platform_ops role it

@@ -136,7 +136,7 @@ func TestCreateCopiesAndRewritesWithoutOverwriting(t *testing.T) {
 		t.Fatal(err)
 	}
 	m, _ := os.ReadFile(filepath.Join(dst, "service.yaml"))
-	for _, want := range []string{"serviceId: billing\n", "DATABASE_NAME: billing\n", "secret://billing-db-app", "registry:5000/ch/billing@sha256:0000"} {
+	for _, want := range []string{"serviceId: billing\n", "secret://billing-db-app", "registry:5000/ch/billing@sha256:0000"} {
 		if !strings.Contains(string(m), want) {
 			t.Errorf("manifest lacks %q", want)
 		}

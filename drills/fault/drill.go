@@ -70,47 +70,30 @@ type Timeline struct {
 // the load; it returns the cleanup to run at the end.
 func setup(ctx context.Context, e *drill.Env, cfg Config, tl *Timeline) (cleanup func(error) error, err error) {
 	svc := cfg.Service
-	if err := e.RequireUnknown(svc, "before the lease"); err != nil {
-		return nil, err
-	}
-	lease, err := e.AcquireLease()
+	session, err := e.Begin(svc)
 	if err != nil {
 		return nil, err
 	}
-	created := filepath.Join(e.Root, "services", svc)
-	deployed := false
 	cleanup = func(prev error) error {
 		err := prev
 		_, _ = e.LoadCall("stop") // a no-op when the run has stopped
-		if deployed {
-			if derr := e.DestroyOwn(svc, ""); derr != nil && err == nil {
-				err = derr
-			}
+		if derr := e.DestroyIfKnown(svc, ""); derr != nil && err == nil {
+			err = derr
 		}
-		e.RemoveCreated(svc)
-		e.ReleaseLease(lease)
+		if cerr := session.Close(); cerr != nil && err == nil {
+			err = cerr
+		}
 		return err
 	}
 	fail := func(err error) (func(error) error, error) { return nil, cleanup(err) }
-	if err := e.RequireUnknown(svc, "under the lease"); err != nil {
-		return fail(err)
-	}
-	if _, err := os.Lstat(created); err == nil {
-		return fail(e.Fail("services/%s exists; remove it first", svc))
-	}
 	for _, step := range [][]string{
-		{"create", "platform", "create", svc},
 		{"build", "platform", "build", svc},
 		{"deploy", "platform", "deploy", "services/" + svc + "/service.yaml"},
 	} {
 		if _, err := e.MustStep(0, step[0], step[1:]...); err != nil {
-			if step[0] == "deploy" {
-				deployed = true
-			}
 			return fail(err)
 		}
 	}
-	deployed = true
 	if tl.PromStartBefore, err = e.PromStart(); err != nil {
 		return fail(err)
 	}
