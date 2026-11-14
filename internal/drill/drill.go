@@ -41,6 +41,7 @@ type Env struct {
 
 	client  *http.Client
 	token   string // the node admin token, read once
+	lgToken string // the load client's control token, read once
 	logMu   sync.Mutex
 	log     *os.File
 	hostSeq int
@@ -67,6 +68,12 @@ func NewEnv(kind, runID, root string) (*Env, error) {
 		return nil, err
 	}
 	e.token = strings.TrimSpace(string(tok))
+	lg, err := os.ReadFile("/secrets/ops/loadgen-control-token")
+	if err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	e.lgToken = strings.TrimSpace(string(lg))
 	return e, nil
 }
 
@@ -529,6 +536,7 @@ func (e *Env) Loadgen(method, path string, body, out any) error {
 	if err != nil {
 		return err
 	}
+	req.Header.Set("Authorization", "Bearer "+e.lgToken)
 	req.Header.Set("Content-Type", "application/json")
 	return e.do(req, out, func(status int, b []byte) error { return fmt.Errorf("loadgen answered %d", status) })
 }

@@ -40,6 +40,7 @@ var passwords = []string{
 	"ops/platform-ops",
 	"ops/restore-db-superuser",
 	"ops/node-admin-token",
+	"ops/loadgen-control-token",
 }
 
 func main() {

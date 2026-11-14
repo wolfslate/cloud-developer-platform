@@ -45,7 +45,7 @@ registry - up 100000000 134217728 $uid:$gid $uid null volume:registry-data:/var/
 node - up 500000000 671088640 $uid:$gid $uid null volume:bootstrap-secrets:/secrets/bootstrap:ro,volume:node-secrets:/secrets/node:rw,volume:node-state:/var/lib/node:rw,volume:ops-secrets:/secrets/ops:ro
 postgres - up 400000000 536870912 postgres 999 [\"$gid\"] volume:bootstrap-secrets:/secrets/bootstrap:ro,volume:pg-data:/var/lib/postgresql/data:rw
 prometheus - up 250000000 402653184 $uid:$gid $uid null volume:prometheus-data:/prometheus:rw
-loadgen - up 100000000 134217728 $uid:$gid $uid null volume:loadgen-runs:/runs:rw
+loadgen - up 100000000 134217728 $uid:$gid $uid null volume:loadgen-runs:/runs:rw,volume:ops-secrets:/secrets/loadgen-control-token:ro
 restore-db restore up 200000000 268435456 postgres 999 [\"$gid\"] volume:ops-secrets:/secrets/restore-db-superuser:ro,volume:restore-data:/var/lib/postgresql/data:rw
 grafana - up 200000000 402653184 472 472 null volume:grafana-data:/var/lib/grafana:rw"
 
@@ -215,15 +215,17 @@ $expected
 EXPECTED
 [ "$inspected" -gt 0 ] && [ "$inspected" = "$rows" ] || fail "inspected $inspected of $rows services"
 
-# restore-db sees one file of ops-secrets, its own superuser password,
-# through a volume subpath (the plan's M0 note on U13); the mount row above
-# cannot tell a subpath from the whole volume.
-c=$(container_of restore-db)
-if [ -n "$c" ]; then
-  sub=$(docker inspect --format '{{range .HostConfig.Mounts}}{{if eq .Target "/secrets/restore-db-superuser"}}{{if .VolumeOptions}}{{.VolumeOptions.Subpath}}{{end}}{{end}}{{end}}' "$c")
-  [ "$sub" = restore-db-superuser ] || fail "restore-db: ops-secrets is mounted with subpath '$sub', want restore-db-superuser"
-  echo "check-compose: observed restore-db ops-secrets subpath $sub"
-fi
+# restore-db and loadgen each see one file of ops-secrets (their own
+# credential) through a volume subpath (the plan's M0 note on U13, ID90);
+# the mount row above cannot tell a subpath from the whole volume.
+for pair in restore-db:restore-db-superuser loadgen:loadgen-control-token; do
+  svc=${pair%%:*} want=${pair#*:}
+  c=$(container_of "$svc")
+  [ -n "$c" ] || continue
+  sub=$(docker inspect --format '{{range .HostConfig.Mounts}}{{if eq .Target "/secrets/'"$want"'"}}{{if .VolumeOptions}}{{.VolumeOptions.Subpath}}{{end}}{{end}}{{end}}' "$c")
+  [ "$sub" = "$want" ] || fail "$svc: ops-secrets is mounted with subpath '$sub', want $want"
+  echo "check-compose: observed $svc ops-secrets subpath $sub"
+done
 
 # The whole track, not one service at a time: every running jobs.team=ch
 # container (this stack, the containers started above, anything else of the

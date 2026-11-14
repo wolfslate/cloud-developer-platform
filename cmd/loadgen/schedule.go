@@ -107,25 +107,27 @@ func (r *Run) loop() {
 			r.inflight.Wait()
 			return
 		case <-tick.C:
-			if r.isPaused() {
-				continue
+			if seq, ok := r.next(&r.seq); ok {
+				r.launch(seq, OutcomeConnError, func() Attempt { return r.valid(seq) })
 			}
-			seq := r.seq.Add(1)
-			r.launch(seq, OutcomeConnError, func() Attempt { return r.valid(seq) })
 		case <-invalid.C:
-			if r.isPaused() {
-				continue
+			if seq, ok := r.next(&r.invalidSeq); ok {
+				r.launch(seq, OutcomeInvalid, func() Attempt { return r.invalidAttempt(seq) })
 			}
-			seq := r.invalidSeq.Add(1)
-			r.launch(seq, OutcomeInvalid, func() Attempt { return r.invalidAttempt(seq) })
 		}
 	}
 }
 
-func (r *Run) isPaused() bool {
+// next takes the next sequence number unless the run is paused. The check
+// and the increment hold the run's lock, which Pause also takes, so no
+// attempt starts once Pause has returned.
+func (r *Run) next(counter *atomic.Int64) (int64, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.paused
+	if r.paused {
+		return 0, false
+	}
+	return counter.Add(1), true
 }
 
 // launch runs an attempt without waiting for it (open loop). When the

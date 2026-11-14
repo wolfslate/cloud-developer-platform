@@ -1,0 +1,15 @@
+# Negative control for scripts/check-compose.sh (run by
+# scripts/check-compose-negctl.sh): restore-db mounts the whole ops-secrets
+# volume (the platform_ops password and the node admin token with it)
+# instead of the one file it needs. Its mount row looks the same; only the
+# subpath check sees it.
+# expect-fail: FAIL restore-db: ops-secrets is mounted with subpath '', want restore-db-superuser
+services:
+  restore-db:
+    environment:
+      POSTGRES_PASSWORD_FILE: /secrets/restore-db-superuser/restore-db-superuser
+    volumes:
+      - type: volume
+        source: ops-secrets
+        target: /secrets/restore-db-superuser
+        read_only: true

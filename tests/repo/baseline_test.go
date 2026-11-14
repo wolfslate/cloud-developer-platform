@@ -14,7 +14,7 @@ import (
 // $SHIM/up.sh and exits with its status.
 const dockerShim = `#!/bin/sh
 case $1 in
-  ps) cat "$SHIM/running" ;;
+  ps) cat "$SHIM/running"; [ "$2" != -a ] || cat "$SHIM/stopped" 2>/dev/null; true ;;
   inspect)
     shift; fmt=$2; shift 2
     for id in "$@"; do
@@ -76,5 +76,30 @@ func TestBaselineRecordsContainersOfAFailedUp(t *testing.T) {
 	b, _ := os.ReadFile(filepath.Join(work, "runs", ".stack-baseline-p"))
 	if strings.TrimSpace(string(b)) != "registry new1 2026-10-12T14:00:00Z" {
 		t.Fatalf("baseline %q, want the container the failed up created", b)
+	}
+}
+
+// A failed up can leave a container created but not started; the baseline
+// records it too (docker ps -a), so a later up does not keep a stale entry.
+func TestBaselineRecordsACreatedButStoppedContainer(t *testing.T) {
+	root, _ := filepath.Abs(filepath.Join("..", ".."))
+	work, shim := t.TempDir(), t.TempDir()
+	bin := filepath.Join(shim, "bin")
+	for _, d := range []string{bin, filepath.Join(shim, "c"), filepath.Join(work, "runs")} {
+		_ = os.MkdirAll(d, 0o755)
+	}
+	_ = os.WriteFile(filepath.Join(bin, "docker"), []byte(dockerShim), 0o755)
+	_ = os.WriteFile(filepath.Join(work, "runs", ".stack-baseline-p"), []byte("grafana old 2026-01-01T00:00:00Z\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(shim, "running"), nil, 0o644)
+	_ = os.WriteFile(filepath.Join(shim, "up.sh"), []byte(`echo g2 > "$SHIM/stopped"; echo "grafana g2 0001-01-01T00:00:00Z false false 0" > "$SHIM/c/g2"; exit 1`), 0o644)
+	cmd := exec.Command("sh", filepath.Join(root, "scripts", "stack-baseline.sh"), "up")
+	cmd.Dir = work
+	cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "SHIM="+shim, "COMPOSE_PROJECT_NAME=p")
+	if out, err := cmd.CombinedOutput(); err == nil {
+		t.Fatalf("a failed up passed:\n%s", out)
+	}
+	b, _ := os.ReadFile(filepath.Join(work, "runs", ".stack-baseline-p"))
+	if strings.TrimSpace(string(b)) != "grafana g2 0001-01-01T00:00:00Z" {
+		t.Fatalf("baseline %q, want the created-but-stopped container", b)
 	}
 }

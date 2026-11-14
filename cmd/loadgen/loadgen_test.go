@@ -233,7 +233,7 @@ func TestPauseAndResume(t *testing.T) {
 	}
 	atPause := r.seq.Load()
 	time.Sleep(200 * time.Millisecond)
-	if got := r.seq.Load(); got > atPause+1 {
+	if got := r.seq.Load(); got != atPause {
 		t.Fatalf("seq went from %d to %d while paused", atPause, got)
 	}
 	if err := r.Resume(); err != nil {
@@ -277,18 +277,35 @@ func TestPauseAndResume(t *testing.T) {
 func TestTwoRunsKeepSeparateFiles(t *testing.T) {
 	srv := recordServer(t)
 	dir := t.TempDir()
-	ctl := &Control{RunsDir: dir, Target: srv.URL, Metrics: NewMetrics(), Config: func(target string) Config {
+	ctl := &Control{RunsDir: dir, Target: srv.URL, Metrics: NewMetrics(), Token: "tok", Config: func(target string) Config {
 		return Config{Target: target, Interval: 20 * time.Millisecond, Timeout: time.Second, Concurrency: 8, InvalidEvery: 50 * time.Millisecond}
 	}}
 	api := httptest.NewServer(ctl.Handler())
 	t.Cleanup(api.Close)
-	post := func(path, body string) int {
-		resp, err := http.Post(api.URL+path, "application/json", strings.NewReader(body))
+	do := func(method, path, body, token string) int {
+		req, _ := http.NewRequest(method, api.URL+path, strings.NewReader(body))
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
 		}
 		_ = resp.Body.Close()
 		return resp.StatusCode
+	}
+	post := func(path, body string) int { return do(http.MethodPost, path, body, "tok") }
+	// Without the token, or with another, every control call is refused.
+	for _, tok := range []string{"", "wrong"} {
+		if code := do(http.MethodPost, "/runs", `{"runId":"run-x"}`, tok); code != 401 {
+			t.Fatalf("start with token %q: %d", tok, code)
+		}
+		if code := do(http.MethodGet, "/runs/run-x/attempts.jsonl", "", tok); code != 401 {
+			t.Fatalf("download with token %q: %d", tok, code)
+		}
+	}
+	if code := do(http.MethodGet, "/metrics", "", ""); code != 200 {
+		t.Fatalf("metrics without a token: %d", code)
 	}
 	if code := post("/runs", `{"runId":"run-a"}`); code != 201 {
 		t.Fatalf("start a: %d", code)
@@ -318,7 +335,9 @@ func TestTwoRunsKeepSeparateFiles(t *testing.T) {
 				t.Fatalf("%s: a line of run %q", id, l.RunID)
 			}
 		}
-		resp, err := http.Get(api.URL + "/runs/" + id + "/attempts.jsonl")
+		req, _ := http.NewRequest(http.MethodGet, api.URL+"/runs/"+id+"/attempts.jsonl", nil)
+		req.Header.Set("Authorization", "Bearer tok")
+		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -412,4 +431,49 @@ func histogramCount(t *testing.T, met *Metrics) uint64 {
 
 func gauge(t *testing.T, met *Metrics) float64 {
 	return family(t, met, "loadgen_last_attempt_timestamp_seconds").GetMetric()[0].GetGauge().GetValue()
+}
+
+// At the concurrency cap an attempt is not sent: it is logged as unsent,
+// a failed valid attempt, and never more than the cap are in flight.
+func TestConcurrencyCapLogsUnsentAttempts(t *testing.T) {
+	var inflight, peak atomic.Int64
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := inflight.Add(1)
+		defer inflight.Add(-1)
+		for {
+			p := peak.Load()
+			if n <= p || peak.CompareAndSwap(p, n) {
+				break
+			}
+		}
+		time.Sleep(150 * time.Millisecond)
+		w.WriteHeader(201)
+		_, _ = w.Write([]byte(`{"id":1}`))
+	}))
+	t.Cleanup(slow.Close)
+	met := NewMetrics()
+	cfg := Config{Target: slow.URL, Interval: 20 * time.Millisecond, Timeout: time.Second, Concurrency: 2, InvalidEvery: time.Hour}
+	r := runFor(t, t.TempDir(), "cap", cfg, met, 500*time.Millisecond)
+	attempts, _ := readLog(t, r.log.Path())
+	unsent, sent := 0, 0
+	for _, a := range attempts {
+		switch {
+		case a.Op == "unsent":
+			unsent++
+			if a.Outcome != OutcomeConnError || a.Detail != "concurrency_cap" || a.Status != 0 || !Valid(a.Outcome) {
+				t.Fatalf("unsent attempt %+v", a.Attempt)
+			}
+		default:
+			sent++
+		}
+	}
+	if unsent == 0 || sent == 0 {
+		t.Fatalf("sent %d, unsent %d", sent, unsent)
+	}
+	if p := peak.Load(); p > 2 {
+		t.Fatalf("%d requests in flight, over the cap of 2", p)
+	}
+	if got := counter(t, met, OutcomeConnError); got != float64(unsent) {
+		t.Fatalf("conn_error counter %v, unsent %d", got, unsent)
+	}
 }

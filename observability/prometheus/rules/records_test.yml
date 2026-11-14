@@ -159,3 +159,117 @@ tests:
       - expr: loadgen:failure_ratio:5m
         eval_time: 4m
         exp_samples: []
+
+  # Timeouts count as failures: 120 valid attempts with 7 timeouts fire.
+  - interval: 5s
+    input_series:
+      - series: 'loadgen_attempts_total{outcome="ok"}'
+        values: '0+1.88333333x200'
+      - series: 'loadgen_attempts_total{outcome="timeout"}'
+        values: '0+0.11666667x200'
+      - series: 'loadgen_last_attempt_timestamp_seconds'
+        values: '0+5x200'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: RecordsFailureRatioHigh
+        exp_alerts:
+          - exp_labels:
+              severity: page
+            exp_annotations:
+              summary: More than 5% of valid record requests failed in 5 minutes
+              runbook: docs/runbooks/incident.md
+
+  # So do connection errors.
+  - interval: 5s
+    input_series:
+      - series: 'loadgen_attempts_total{outcome="ok"}'
+        values: '0+1.88333333x200'
+      - series: 'loadgen_attempts_total{outcome="conn_error"}'
+        values: '0+0.11666667x200'
+      - series: 'loadgen_last_attempt_timestamp_seconds'
+        values: '0+5x200'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: RecordsFailureRatioHigh
+        exp_alerts:
+          - exp_labels:
+              severity: page
+            exp_annotations:
+              summary: More than 5% of valid record requests failed in 5 minutes
+              runbook: docs/runbooks/incident.md
+
+  # The 0/0 guard: fresh telemetry (only invalid requests advance it) and
+  # no valid attempt in the window give no ratio, not 0 and not NaN.
+  - interval: 5s
+    input_series:
+      - series: 'loadgen_attempts_total{outcome="ok"}'
+        values: '0x200'
+      - series: 'loadgen_attempts_total{outcome="http_error"}'
+        values: '0x200'
+      - series: 'loadgen_attempts_total{outcome="invalid"}'
+        values: '0+1x200'
+      - series: 'loadgen_last_attempt_timestamp_seconds'
+        values: '0+5x200'
+    promql_expr_test:
+      - expr: loadgen:telemetry_fresh
+        eval_time: 10m
+        exp_samples:
+          - labels: 'loadgen:telemetry_fresh'
+            value: 1
+      - expr: loadgen:failure_ratio:5m
+        eval_time: 10m
+        exp_samples: []
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: RecordsFailureRatioHigh
+        exp_alerts: []
+
+  # The staleness bound: a last attempt 60 s old is still fresh; at the next
+  # evaluation (15 s later, 75 s old) it is not. The gauge stops advancing
+  # at 120 s.
+  - interval: 5s
+    input_series:
+      - series: 'loadgen_last_attempt_timestamp_seconds'
+        values: '0+5x24 120x100'
+    promql_expr_test:
+      - expr: loadgen:telemetry_fresh
+        eval_time: 3m
+        exp_samples:
+          - labels: 'loadgen:telemetry_fresh'
+            value: 1
+      - expr: loadgen:telemetry_fresh
+        eval_time: 3m15s
+        exp_samples: []
+
+  # ... and 61 s old is stale: the gauge stops at 119, evaluated at 180 s.
+  - interval: 5s
+    input_series:
+      - series: 'loadgen_last_attempt_timestamp_seconds'
+        values: '0+5x23 119x100'
+    promql_expr_test:
+      - expr: loadgen:telemetry_fresh
+        eval_time: 2m45s
+        exp_samples:
+          - labels: 'loadgen:telemetry_fresh'
+            value: 1
+      - expr: loadgen:telemetry_fresh
+        eval_time: 3m
+        exp_samples: []
+
+  # The latency SLI: 108 of 120 valid attempts within 250 ms is 0.9.
+  - interval: 5s
+    input_series:
+      - series: 'loadgen_attempt_duration_seconds_bucket{le="0.25"}'
+        values: '0+1.8x200'
+      - series: 'loadgen_attempt_duration_seconds_bucket{le="+Inf"}'
+        values: '0+2x200'
+      - series: 'loadgen_attempt_duration_seconds_count'
+        values: '0+2x200'
+      - series: 'loadgen_last_attempt_timestamp_seconds'
+        values: '0+5x200'
+    promql_expr_test:
+      - expr: round(loadgen:latency_within_250ms:ratio5m, 0.0001)
+        eval_time: 10m
+        exp_samples:
+          - labels: '{}'
+            value: 0.9

@@ -359,6 +359,9 @@ func CleanOwnerFiles(tmpRoot string) error {
 	return nil
 }
 
+// ErrServerUnreachable: the database server did not accept a connection.
+var ErrServerUnreachable = errors.New("database server unreachable")
+
 // superuser connects to the live PostgreSQL as its superuser.
 func (s *Secrets) superuser(ctx context.Context, db string) (*pgx.Conn, error) {
 	return s.superuserAt(ctx, s.target(""), db)
@@ -594,6 +597,10 @@ func (s *Secrets) DropDatabase(ctx context.Context, service string) ([]string, e
 	t := s.target(service)
 	drop, keep := s.dropPlan(st, service)
 	conn, err := s.superuserAt(ctx, t, "postgres")
+	var connectErr *pgconn.ConnectError
+	if errors.As(err, &connectErr) {
+		return nil, fmt.Errorf("%w: %s", ErrServerUnreachable, t.Host)
+	}
 	if err != nil {
 		return nil, err
 	}

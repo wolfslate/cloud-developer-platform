@@ -140,3 +140,31 @@ func TestRunBoundsNeedsStartAndStop(t *testing.T) {
 		t.Fatal("no start event accepted")
 	}
 }
+
+// RequireRules passes only when Prometheus reports every named alert rule
+// loaded and ok; a server with no rules (the ID82 failure) is refused.
+func TestRequireRules(t *testing.T) {
+	answer := ""
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(answer)) }))
+	t.Cleanup(srv.Close)
+	e := testEnv(t)
+	e.PromURL = srv.URL
+	loaded := `{"status":"success","data":{"groups":[{"rules":[` +
+		`{"name":"RecordsFailureRatioHigh","type":"alerting","health":"ok"},` +
+		`{"name":"LoadgenTelemetryMissing","type":"alerting","health":"ok"},` +
+		`{"name":"loadgen:telemetry_fresh","type":"recording","health":"ok"}]}]}}`
+	for name, c := range map[string]struct {
+		answer string
+		ok     bool
+	}{
+		"both loaded":   {loaded, true},
+		"no rules":      {`{"status":"success","data":{"groups":[]}}`, false},
+		"one unhealthy": {strings.Replace(loaded, `"LoadgenTelemetryMissing","type":"alerting","health":"ok"`, `"LoadgenTelemetryMissing","type":"alerting","health":"err"`, 1), false},
+		"one missing":   {strings.Replace(loaded, `"RecordsFailureRatioHigh"`, `"SomethingElse"`, 1), false},
+	} {
+		answer = c.answer
+		if err := e.RequireRules("RecordsFailureRatioHigh", "LoadgenTelemetryMissing"); (err == nil) != c.ok {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

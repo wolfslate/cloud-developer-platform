@@ -216,7 +216,8 @@ services:
       retries: 60
 
   # The synthetic client (plan KTD11): two valid attempts per second against
-  # records through the node's proxy, controlled on loadgen:7071. Its JSONL
+  # records through the node's proxy, controlled on loadgen:7071 with a
+  # token only the drill driver (in dev) also holds. Its JSONL
   # stays on its own volume; drills download it through the control API.
   loadgen:
     build:
@@ -232,8 +233,16 @@ services:
     labels: *labels
     environment:
       LOADGEN_TARGET: http://node:8080
+      LOADGEN_TOKEN_FILE: /secrets/loadgen-control-token
     volumes:
       - loadgen-runs:/runs
+      # Only its control token, the one file of ops-secrets it needs (ID90).
+      - type: volume
+        source: ops-secrets
+        target: /secrets/loadgen-control-token
+        read_only: true
+        volume:
+          subpath: loadgen-control-token
     healthcheck:
       test: ["CMD", "/usr/local/bin/loadgen", "healthcheck"]
       interval: 5s

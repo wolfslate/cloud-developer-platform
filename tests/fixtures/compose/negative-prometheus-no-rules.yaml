@@ -1,0 +1,12 @@
+# Negative control for scripts/check-compose.sh (run by
+# scripts/check-compose-negctl.sh): Prometheus runs with an empty
+# configuration, so it loads no alert rules and scrapes nothing (the ID82
+# failure: a server that is up but observes nothing).
+# expect-fail: FAIL prometheus: alert rule RecordsFailureRatioHigh is not loaded
+# expect-fail: FAIL prometheus: alert rule LoadgenTelemetryMissing is not loaded
+# expect-fail: FAIL prometheus: no scrape target for job loadgen
+# expect-fail: FAIL prometheus: no scrape target for job records
+# expect-fail: FAIL prometheus: no scrape target for job node
+services:
+  prometheus:
+    command: ["--config.file=/dev/null", "--storage.tsdb.path=/prometheus"]

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"io"
@@ -8,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"sync"
 	"time"
 
@@ -63,6 +65,7 @@ type Control struct {
 	Target  string
 	Config  func(target string) Config
 	Metrics *Metrics
+	Token   string // the control token; required on every control call
 
 	mu   sync.Mutex
 	runs map[string]*Run
@@ -78,14 +81,28 @@ func (c *Control) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /metrics", promhttp.HandlerFor(c.Metrics.registry, promhttp.HandlerOpts{}))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, map[string]bool{"ok": true}) })
-	mux.HandleFunc("POST /runs", c.start)
-	mux.HandleFunc("GET /runs/{id}", c.withRun(func(w http.ResponseWriter, _ *http.Request, r *Run) { writeJSON(w, 200, r.Status()) }))
-	mux.HandleFunc("POST /runs/{id}/pause", c.withRun(func(w http.ResponseWriter, _ *http.Request, r *Run) { c.answer(w, r, r.Pause()) }))
-	mux.HandleFunc("POST /runs/{id}/resume", c.withRun(func(w http.ResponseWriter, _ *http.Request, r *Run) { c.answer(w, r, r.Resume()) }))
-	mux.HandleFunc("POST /runs/{id}/phase", c.withRun(c.phase))
-	mux.HandleFunc("POST /runs/{id}/stop", c.withRun(func(w http.ResponseWriter, _ *http.Request, r *Run) { c.answer(w, r, r.Stop()) }))
-	mux.HandleFunc("GET /runs/{id}/attempts.jsonl", c.attempts)
+	auth := c.authorize
+	mux.HandleFunc("POST /runs", auth(c.start))
+	mux.HandleFunc("GET /runs/{id}", auth(c.withRun(func(w http.ResponseWriter, _ *http.Request, r *Run) { writeJSON(w, 200, r.Status()) })))
+	mux.HandleFunc("POST /runs/{id}/pause", auth(c.withRun(func(w http.ResponseWriter, _ *http.Request, r *Run) { c.answer(w, r, r.Pause()) })))
+	mux.HandleFunc("POST /runs/{id}/resume", auth(c.withRun(func(w http.ResponseWriter, _ *http.Request, r *Run) { c.answer(w, r, r.Resume()) })))
+	mux.HandleFunc("POST /runs/{id}/phase", auth(c.withRun(c.phase)))
+	mux.HandleFunc("POST /runs/{id}/stop", auth(c.withRun(func(w http.ResponseWriter, _ *http.Request, r *Run) { c.answer(w, r, r.Stop()) })))
+	mux.HandleFunc("GET /runs/{id}/attempts.jsonl", auth(c.attempts))
 	return mux
+}
+
+// authorize requires "Authorization: Bearer <token>" (constant-time); with
+// no token configured every control call is refused.
+func (c *Control) authorize(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if c.Token == "" || !ok || subtle.ConstantTimeCompare([]byte(got), []byte(c.Token)) != 1 {
+			writeError(w, http.StatusUnauthorized, "unauthorized", "send Authorization: Bearer <loadgen control token>")
+			return
+		}
+		h(w, r)
+	}
 }
 
 type startBody struct {

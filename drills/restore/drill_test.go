@@ -80,3 +80,32 @@ func TestRebuildRefusesAPartialJSONL(t *testing.T) {
 		t.Fatalf("a complete JSONL: %v", err)
 	}
 }
+
+// The hygiene check passes on the facts of a correct restore and fails on
+// each way a restore can lose them (failing controls, ID83).
+func TestHygieneCheckFailsWhenAFactIsLost(t *testing.T) {
+	good := func() Hygiene {
+		return Hygiene{Settings: map[string]string{
+			"records_app_a": "lock_timeout=4s,statement_timeout=10s",
+			"records_app_b": "lock_timeout=4s,statement_timeout=10s",
+			"records_owner": "lock_timeout=10s,statement_timeout=60s",
+		}}
+	}
+	if c := good().Check(); !c.Pass {
+		t.Fatalf("a correct restore: %+v", c)
+	}
+	for name, mutate := range map[string]func(*Hygiene){
+		"PUBLIC has TEMPORARY":           func(h *Hygiene) { h.TempPublic = true },
+		"an app member has TEMPORARY":    func(h *Hygiene) { h.TempB = true },
+		"platform_ops has TEMPORARY":     func(h *Hygiene) { h.TempOps = true },
+		"a member lost its lock timeout": func(h *Hygiene) { h.Settings["records_app_a"] = "statement_timeout=10s" },
+		"a member has no settings":       func(h *Hygiene) { delete(h.Settings, "records_app_b") },
+		"the owner lost its timeouts":    func(h *Hygiene) { h.Settings["records_owner"] = "" },
+	} {
+		h := good()
+		mutate(&h)
+		if c := h.Check(); c.Pass {
+			t.Errorf("%s: passes", name)
+		}
+	}
+}

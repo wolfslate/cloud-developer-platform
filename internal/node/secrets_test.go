@@ -1,6 +1,8 @@
 package node
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -127,5 +129,37 @@ func TestRestoreTargetUsesItsIdentityOnItsServer(t *testing.T) {
 	drop, _ = s.dropPlan(st, "records")
 	if strings.Join(drop, " ") != "database:records role:records_owner" {
 		t.Fatalf("live drop %v", drop)
+	}
+}
+
+// A server that refuses connections does not fail the destroy: the database
+// step is retained and the node keeps its record of what it created there.
+func TestDropDatabaseOnAnUnreachableServerIsRetained(t *testing.T) {
+	boot := t.TempDir()
+	_ = os.WriteFile(filepath.Join(boot, "postgres-superuser"), []byte("pw"), 0o600)
+	s := NewSecrets(t.TempDir(), boot, t.TempDir(), "127.0.0.1") // nothing listens on 127.0.0.1:5432 here
+	if err := s.update(func(st *secretState) { st.addCreated("database:records") }); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.DropDatabase(context.Background(), "records")
+	if !errors.Is(err, ErrServerUnreachable) {
+		t.Fatalf("drop on a closed port: %v", err)
+	}
+	st, _ := s.snapshot()
+	if !st.created("database:records") {
+		t.Fatal("the record of the created database was dropped")
+	}
+	step := &DestroyStep{Kind: "database", Name: "records", State: StepPending}
+	if err := databaseStep(step, nil, err); err != nil || step.State != StepKept || !strings.Contains(step.Detail, "could not be reached") {
+		t.Fatalf("step %+v err %v", step, err)
+	}
+	// Other errors still fail the step; objects the node did not make are
+	// retained.
+	if err := databaseStep(&DestroyStep{}, nil, errors.New("boom")); err == nil {
+		t.Fatal("an error was swallowed")
+	}
+	kept := &DestroyStep{}
+	if err := databaseStep(kept, []string{"role:records_owner"}, nil); err != nil || kept.State != StepKept {
+		t.Fatalf("kept %+v", kept)
 	}
 }

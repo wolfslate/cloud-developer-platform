@@ -360,13 +360,7 @@ func (rt *RealRuntime) Destroy(ctx context.Context, svc *Service, step *DestroyS
 		return DeleteManifest(ctx, step.Name)
 	case "database":
 		kept, err := rt.secrets.DropDatabase(ctx, svc.ID)
-		if err != nil {
-			return err
-		}
-		if len(kept) > 0 {
-			step.State, step.Detail = StepKept, "the node did not create "+strings.Join(kept, ", ")+"; left in place"
-		}
-		return nil
+		return databaseStep(step, kept, err)
 	}
 	return fmt.Errorf("unknown destroy step %s", step.Kind)
 }
@@ -395,6 +389,24 @@ func removeMarkedDir(dir, owner string) error {
 		return fmt.Errorf("%s is marked for another release; not removing it", dir)
 	}
 	return os.RemoveAll(dir)
+}
+
+// databaseStep records the database step's outcome. Objects the node did
+// not create are retained. A server that cannot be reached (postgres down,
+// or restore-db already removed) does not hold the destroy: the step is
+// retained with the reason, and the node keeps its record of what it
+// created there, so a later setup or destroy on that server finds it.
+func databaseStep(step *DestroyStep, kept []string, err error) error {
+	switch {
+	case errors.Is(err, ErrServerUnreachable):
+		step.State, step.Detail = StepKept, "the database server could not be reached; the node keeps its record of what it created there (destroy again once it is up)"
+		return nil
+	case err != nil:
+		return err
+	case len(kept) > 0:
+		step.State, step.Detail = StepKept, "the node did not create "+strings.Join(kept, ", ")+"; left in place"
+	}
+	return nil
 }
 
 // Alias implements Rotator.

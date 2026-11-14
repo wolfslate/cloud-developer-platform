@@ -32,7 +32,7 @@ fi
 mkdir -p runs/negctl-bind
 # The control set is pinned by name: a fixture that is deleted, renamed or
 # added without being listed here fails the run.
-fixtures="build-key cap-add container-replaced extra-bind group-add labels memory-events-unreadable no-mem-limit oom over-budget ports-all-interfaces swap-uncapped sysctls unlisted-service user volume-bind-opts waiver-anon-bound"
+fixtures="build-key cap-add container-replaced extra-bind grafana-no-provisioning group-add labels memory-events-unreadable no-mem-limit oom over-budget ports-all-interfaces prometheus-no-rules restore-db-whole-ops-volume swap-uncapped sysctls unlisted-service user volume-bind-opts waiver-anon-bound"
 failed=0
 present=$(ls tests/fixtures/compose/ | sed -n 's/^negative-\(.*\)\.yaml$/\1/p' | sort | paste -sd' ' -)
 [ "$present" = "$fixtures" ] || { echo "negctl: fixtures on disk '$present' differ from the pinned list '$fixtures'" >&2; failed=1; }

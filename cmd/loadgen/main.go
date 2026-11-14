@@ -5,7 +5,8 @@
 // Prometheus metrics on the same port.
 //
 // Environment: LOADGEN_ADDR (":7071"), LOADGEN_RUNS_DIR ("/runs"),
-// LOADGEN_TARGET ("http://node:8080").
+// LOADGEN_TARGET ("http://node:8080"), LOADGEN_TOKEN_FILE (the control
+// token; every control call but /healthz and /metrics needs it).
 package main
 
 import (
@@ -14,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -30,8 +32,13 @@ func main() {
 	if len(os.Args) == 2 && os.Args[1] == "healthcheck" {
 		os.Exit(healthcheck(env("LOADGEN_ADDR", ":7071")))
 	}
+	tok, err := os.ReadFile(env("LOADGEN_TOKEN_FILE", "/secrets/loadgen-control-token"))
+	if err != nil || len(strings.TrimSpace(string(tok))) == 0 {
+		slog.Error("the control token file is missing or empty")
+		os.Exit(1)
+	}
 	ctl := &Control{RunsDir: env("LOADGEN_RUNS_DIR", "/runs"), Target: env("LOADGEN_TARGET", "http://node:8080"),
-		Config: DefaultConfig, Metrics: NewMetrics()}
+		Config: DefaultConfig, Metrics: NewMetrics(), Token: strings.TrimSpace(string(tok))}
 	srv := &http.Server{Addr: env("LOADGEN_ADDR", ":7071"), Handler: ctl.Handler(),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second}
 	errs := make(chan error, 1)
