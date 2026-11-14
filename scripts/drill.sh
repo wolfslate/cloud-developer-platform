@@ -5,9 +5,16 @@
 # the driver asks for a step only the host can do, by writing
 # runs/<run-id>/host/NN-<action>.request, it performs that step if the
 # action is on the allowlist below, and writes NN-<action>.done with its
-# exit status and the UTC time it finished. It waits for the driver,
-# records the driver's exit status, and puts back anything a host step left
-# behind (a running restore-db, a stopped postgres). make runs it under
+# exit status and the UTC time it finished. It waits for the driver and
+# records the driver's exit status.
+#
+# It undoes only what it did (ID88). restore-db-up refuses an existing
+# restore-db container or volume, and every object a step creates or stops
+# is recorded under runs/<run-id>/host/. An EXIT/INT/TERM trap removes the
+# driver container this script started, starts postgres again if this run
+# stopped it, and removes the restore-db container and volume this run
+# created (after recording their memory events, OOM kills and restarts). A
+# restore-db the run did not create is never touched. make runs it under
 # one-runner.sh.
 set -eu
 kind=${1:-}
@@ -20,7 +27,8 @@ UID=$(id -u) GID=$(id -g)
 export UID GID
 run_id=$kind-$(date -u +%Y%m%dt%H%M%Sz)-$$
 out=runs/$run_id
-mkdir -p "$out/host"
+host=$out/host
+mkdir -p "$host"
 name=ch-cdp-drill-$run_id
 log() { echo "drill.sh: $*" | tee -a "$out/host.log"; }
 
@@ -41,35 +49,94 @@ run_action() {
   set -e
 }
 
+restore_container() {
+  docker ps -aq --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=restore-db"
+}
+
 # perform ACTION: one allowlisted host step.
 perform() {
   case $1 in
     restore-db-up)
+      existing=$(restore_container)
+      [ -z "$existing" ] || { echo "restore-db already exists ($existing); not this run's, not touching it" >&2; return 1; }
+      if docker volume inspect "${project}_restore-data" >/dev/null 2>&1; then
+        echo "volume ${project}_restore-data already exists; not this run's, not touching it" >&2
+        return 1
+      fi
+      # Recorded before the create, so a create that fails half-way is
+      # still cleaned up.
+      touch "$host/created-restore-db"
       docker compose --profile restore up -d --wait restore-db ;;
     restore-db-remove)
+      [ -e "$host/created-restore-db" ] || { echo "this run did not create restore-db; not removing it" >&2; return 1; }
+      c=$(restore_container)
+      if [ -n "$c" ]; then
+        facts=$(docker inspect -f 'OOMKilled={{.State.OOMKilled}} RestartCount={{.RestartCount}}' "$c")
+        events=$(docker exec "$c" cat /sys/fs/cgroup/memory.events 2>/dev/null || echo unreadable)
+        printf '%s\n%s\n' "$facts" "$events" >> "$host/restore-db-facts.txt"
+      fi
       docker compose --profile restore rm -sf restore-db
       if docker volume inspect "${project}_restore-data" >/dev/null 2>&1; then
         docker volume rm "${project}_restore-data"
       fi
-      left=$(docker ps -aq --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=restore-db")
-      [ -z "$left" ] ;;
+      left=$(restore_container)
+      [ -z "$left" ]
+      rm "$host/created-restore-db"
+      # The removal is done; now judge the server's run (it must not have
+      # been OOM-killed or restarted).
+      case $(cat "$host/restore-db-facts.txt" 2>/dev/null || true) in
+        *OOMKilled=true*|*"oom_kill "[1-9]*|*"oom "[1-9]*) echo "restore-db was OOM-killed or hit OOM" >&2; return 1 ;;
+        *RestartCount=[1-9]*) echo "restore-db restarted" >&2; return 1 ;;
+      esac ;;
     postgres-stop)
-      scripts/stack-baseline.sh pre-action postgres "$out/host/postgres-pre-action.txt"
+      scripts/stack-baseline.sh pre-action postgres "$host/postgres-pre-action.txt"
+      touch "$host/stopped-postgres"
       docker compose stop postgres ;;
     postgres-start)
       docker compose up -d --wait postgres
-      scripts/stack-baseline.sh accept postgres "drill $run_id stopped and started postgres on purpose" "$out/host/postgres-pre-action.txt" ;;
+      scripts/stack-baseline.sh accept postgres "drill $run_id stopped and started postgres on purpose" "$host/postgres-pre-action.txt"
+      rm -f "$host/stopped-postgres" ;;
     *)
       echo "not an allowlisted host step: $1" >&2
       return 2 ;;
   esac
 }
 
+# cleanup: undo what this run did, whatever stopped it.
+driver_started=""
+cleanup() {
+  status=$?
+  trap - EXIT INT TERM
+  if [ -n "$driver_started" ] && docker inspect "$name" > /dev/null 2>&1; then
+    docker logs "$name" > "$out/driver.stdout" 2>&1 || true
+    docker rm -f "$name" > /dev/null 2>&1 || true
+    log "cleanup: removed the driver container $name"
+  fi
+  if [ -e "$host/stopped-postgres" ]; then
+    log "cleanup: this run stopped postgres; starting it"
+    run_action postgres-start "$out/host.log"
+    log "cleanup: postgres-start -> exit status $action_rc"
+    [ "$action_rc" = 0 ] || status=1
+  fi
+  if [ -e "$host/created-restore-db" ]; then
+    log "cleanup: removing the restore-db this run created"
+    run_action restore-db-remove "$out/host.log"
+    log "cleanup: restore-db-remove -> exit status $action_rc"
+    [ "$action_rc" = 0 ] || status=1
+  fi
+  log "run $run_id: exit status $status; outputs in $out"
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 log "run $run_id: starting the driver in container $name"
 docker compose run -d --name "$name" dev sh -c 'go build -o /tmp/drill ./cmd/drill && exec /tmp/drill "$0" "$1"' "$kind" "$run_id" > "$out/driver-container.txt"
+driver_started=1
 while :; do
   running=$(docker inspect -f '{{.State.Running}}' "$name")
-  for req in "$out"/host/*.request; do
+  for req in "$host"/*.request; do
     [ -e "$req" ] || continue
     base=${req%.request}
     [ ! -e "$base.done" ] || continue
@@ -86,25 +153,5 @@ while :; do
   sleep 1
 done
 rc=$(docker inspect -f '{{.State.ExitCode}}' "$name")
-docker logs "$name" > "$out/driver.stdout" 2>&1
-docker rm "$name" > /dev/null
-
-# Put back what a host step may have left, if the driver stopped early.
-restore=$(docker ps -aq --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=restore-db")
-if [ -n "$restore" ]; then
-  log "cleanup: restore-db still exists; removing it"
-  run_action restore-db-remove "$out/host.log"
-  crc=$action_rc
-  log "cleanup: restore-db-remove -> exit status $crc"
-  [ "$crc" = 0 ] || rc=1
-fi
-pg=$(docker compose ps -q postgres)
-if [ -z "$pg" ]; then
-  log "cleanup: postgres is not running; starting it"
-  run_action postgres-start "$out/host.log"
-  crc=$action_rc
-  log "cleanup: postgres-start -> exit status $crc"
-  [ "$crc" = 0 ] || rc=1
-fi
-log "run $run_id: driver exit status $rc; outputs in $out"
+log "driver exit status $rc"
 exit "$rc"
