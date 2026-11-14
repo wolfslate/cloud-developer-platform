@@ -1,0 +1,32 @@
+ Network ch-cloud-developer-platform_default  Creating
+ Network ch-cloud-developer-platform_default  Created
+ Volume "ch-cloud-developer-platform_gomodcache"  Creating
+ Volume "ch-cloud-developer-platform_gomodcache"  Created
+ Volume "ch-cloud-developer-platform_gocache"  Creating
+ Volume "ch-cloud-developer-platform_gocache"  Created
+ Volume "ch-cloud-developer-platform_bootstrap-secrets"  Creating
+ Volume "ch-cloud-developer-platform_bootstrap-secrets"  Created
+ Volume "ch-cloud-developer-platform_node-secrets"  Creating
+ Volume "ch-cloud-developer-platform_node-secrets"  Created
+ Volume "ch-cloud-developer-platform_ops-secrets"  Creating
+ Volume "ch-cloud-developer-platform_ops-secrets"  Created
+ Volume "ch-cloud-developer-platform_pg-data"  Creating
+ Volume "ch-cloud-developer-platform_pg-data"  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Creating
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+go: downloading go.yaml.in/yaml/v3 v3.0.5
+go: downloading github.com/jackc/pgx/v5 v5.11.0
+go: downloading github.com/jackc/pgpassfile v1.0.0
+go: downloading github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761
+go: downloading golang.org/x/text v0.42.0
+fault-outage-20261012t173117z-2850409: report.json and report.md identical to the rebuild
+fault-outage-20261012t183453z-3583308: report.json and report.md identical to the rebuild
+fault-rotation-20261012t183757z-3617338: report.json and report.md identical to the rebuild
+incident-20261012t151724z-1323446: report.json and report.md identical to the rebuild
+incident-20261012t175908z-3146043: report.json and report.md identical to the rebuild
+incident-20261012t181308z-3334150: report.json and report.md identical to the rebuild
+restore-20261012t182708z-3480177: report.json and report.md identical to the rebuild
+restore-20261012t183101z-3529944: report.json and report.md identical to the rebuild
+scripts/rebuild-reports.sh -> exit status 0

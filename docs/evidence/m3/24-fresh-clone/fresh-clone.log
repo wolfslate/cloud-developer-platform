@@ -1,0 +1,33 @@
+fresh-clone: main project ch-cloud-developer-platform stopped (volumes kept); no container of this repo running
+fresh-clone: project ch-cdp-fresh is empty: containers=0 volumes=0 networks=0 images=0 backups=0
+fresh-clone: clone HEAD 88a8f185aec729e445ccccc614011e24d140500b; source HEAD 88a8f185aec729e445ccccc614011e24d140500b
+fresh-clone: clone git status --porcelain lines: 0
+fresh-clone: clone filesystem: ext2/ext3
+100755 11c70ab734876fb36bba7b737f3d5de0174368c0 0	bin/platform
+100755 893bd4796dcce980eef3e2dacd35e7784298e297 0	deploy/compose/postgres-init/10-platform-ops.sh
+100755 5cac4df7a17a5dca207fd0235dd6d58cb84cc724 0	scripts/check-compose-negctl.sh
+100755 961ec7f012212dbaddf292fb372f0b846a03160f 0	scripts/check-compose.sh
+100755 73fb6e0941fc429b37dd7986a87be7a1c6277a92 0	scripts/clean.sh
+100755 508304257b73ece6ec4f2ee0b0251745f6d014c2 0	scripts/demo.sh
+100755 5c00f54f10476e419ad15d674d63cbc4eb7ac413 0	scripts/drill.sh
+100755 22b2bf7f112da1f4dd8b1e8ee12237eb101da9ef 0	scripts/evidence.sh
+100755 4924be46d5b2cc6f4831124ef307fe3011568aa5 0	scripts/fresh-clone.sh
+100755 cf1d6024e37a73cf3a940f871b3821eb9afb361b 0	scripts/interrupted-destroy.sh
+100755 3ac8e4ec57387b32a2167d2787fdbf262e41dba0 0	scripts/inventory-host.sh
+100755 998de2cd241ebbdc8cd8e83df01d88980c8e70ad 0	scripts/ko-build.sh
+100644 45753082358fc5319d8cd5ed83c979a1d4b2b0e3 0	scripts/lib.sh
+100755 2299998c96ea000800bfafc9e04644c197c8070a 0	scripts/mirror-base.sh
+100755 f5e4c54f053f876e3f8e80755706496001f70a8f 0	scripts/one-runner.sh
+100755 774316dc5a8d2b692600b73dbb14da3881f330f3 0	scripts/sample-memory.sh
+100755 e55ccd6707340f5da9a92fac88ab5313c4361265 0	scripts/stack-baseline.sh
+100755 0b678aa6a694bc6aa4bf403c2ea15514570ea67e 0	scripts/validate-live.sh
+100755 e1de0e454676d36a6034d365ac7d1d5f392927c0 0	scripts/vendor-schemas.sh
+fresh-clone: bin/platform and every script in scripts/ is 100755 in the index and executable in the clone (scripts/lib.sh, sourced, is 100644)
+fresh-clone: make build -> exit status 0
+fresh-clone: make up -> exit status 0
+fresh-clone: make demo -> exit status 0
+fresh-clone: projects with running containers after the demo: ch-cdp-fresh
+fresh-clone: make clean -> exit status 0
+fresh-clone: make purge-backups -> exit status 0
+fresh-clone: left of ch-cdp-fresh: containers=0 volumes=0 networks=0 images=0 backups=0
+fresh-clone: fresh-clone exit status 0

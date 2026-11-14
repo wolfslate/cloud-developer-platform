@@ -1,0 +1,27 @@
+2026-10-12T18:13:11.063Z incident: incident: records unknown to the node before the lease -> ok
+2026-10-12T18:13:11.065Z incident: incident: Prometheus alert rules RecordsFailureRatioHigh, LoadgenTelemetryMissing loaded and ok -> ok
+2026-10-12T18:13:11.555Z incident: incident: lease-acquire -> exit status 0
+2026-10-12T18:13:11.556Z incident: incident: records unknown to the node under the lease -> ok
+2026-10-12T18:13:11.700Z incident: incident: create -> exit status 0
+2026-10-12T18:13:13.438Z incident: incident: build -> exit status 0
+2026-10-12T18:13:14.697Z incident: incident: build-drillbad -> exit status 0
+2026-10-12T18:13:14.809Z incident: incident: validate -> exit status 0
+2026-10-12T18:13:14.919Z incident: incident: validate-drillbad -> exit status 0
+2026-10-12T18:13:16.271Z incident: incident: deploy-good -> exit status 0
+2026-10-12T18:13:16.274Z incident: phase warmup
+2026-10-12T18:19:16.278Z incident: phase fault
+2026-10-12T18:19:22.584Z incident: incident: deploy-drillbad -> exit status 0
+2026-10-12T18:19:22.586Z incident: fault: records/r2 switched in at 2026-10-12T18:19:17.400Z
+2026-10-12T18:21:37.714Z incident: alert firing at 2026-10-12T18:21:37.713Z (active since 2026-10-12T18:20:35.296Z)
+2026-10-12T18:21:37.714Z incident: phase recovery
+2026-10-12T18:21:45.100Z incident: incident: rollback -> exit status 0
+2026-10-12T18:21:45.101Z incident: recovery action: records/r3 switched in at 2026-10-12T18:21:39.190Z
+2026-10-12T18:26:45.574Z incident: recovered at 2026-10-12T18:26:39.190Z
+2026-10-12T18:26:45.574Z incident: phase end
+2026-10-12T18:26:45.577Z incident: load stop: <nil>
+2026-10-12T18:26:57.634Z incident: outcome PASS
+2026-10-12T18:26:57.635Z incident: incident: every release of records carries run incident-20261012t181308z-3334150 -> ok
+2026-10-12T18:27:03.832Z incident: incident: destroy -> exit status 0
+2026-10-12T18:27:03.994Z incident: incident: inventory -> exit status 0
+2026-10-12T18:27:04.155Z incident: incident: lease-release -> exit status 0
+2026-10-12T18:27:04.155Z incident: drill passed

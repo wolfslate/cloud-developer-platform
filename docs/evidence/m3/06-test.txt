@@ -1,0 +1,652 @@
+docker compose run --rm dev sh -c 'go test -count=1 -v ./... && go test -count=1 -v -tags drillbad ./templates/go-records/internal/api/'
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+go: downloading github.com/prometheus/client_golang v1.25.0
+go: downloading github.com/prometheus/client_model v0.6.3
+go: downloading github.com/google/go-containerregistry v0.22.1
+go: downloading go.yaml.in/yaml/v3 v3.0.5
+go: downloading github.com/jackc/pgx/v5 v5.11.0
+go: downloading github.com/beorn7/perks v1.0.1
+go: downloading github.com/cespare/xxhash/v2 v2.3.0
+go: downloading github.com/prometheus/common v0.72.0
+go: downloading github.com/prometheus/procfs v0.22.0
+go: downloading google.golang.org/protobuf v1.36.12
+go: downloading github.com/opencontainers/go-digest v1.0.0
+go: downloading golang.org/x/sync v0.23.0
+go: downloading github.com/jackc/puddle/v2 v2.2.2
+go: downloading github.com/jackc/pgpassfile v1.0.0
+go: downloading github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761
+go: downloading golang.org/x/text v0.42.0
+go: downloading github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822
+go: downloading golang.org/x/sys v0.48.0
+go: downloading github.com/docker/cli v29.7.2+incompatible
+go: downloading github.com/opencontainers/image-spec v1.1.1
+go: downloading github.com/sirupsen/logrus v1.9.4
+go: downloading github.com/klauspost/compress v1.20.1
+go: downloading github.com/docker/docker-credential-helpers v0.9.3
+?   	ch.local/cloud-developer-platform/cmd/drill	[no test files]
+=== RUN   TestSlowServerStillGetsAttemptsOnSchedule
+--- PASS: TestSlowServerStillGetsAttemptsOnSchedule (1.30s)
+=== RUN   TestStoppedServerIsConnErrorAndStillValid
+--- PASS: TestStoppedServerIsConnErrorAndStillValid (0.21s)
+=== RUN   TestInvalidRequestIsCountedApart
+--- PASS: TestInvalidRequestIsCountedApart (0.23s)
+=== RUN   TestCreatesAndReadsAlternateDeterministically
+--- PASS: TestCreatesAndReadsAlternateDeterministically (0.92s)
+=== RUN   TestPauseAndResume
+--- PASS: TestPauseAndResume (0.45s)
+=== RUN   TestTwoRunsKeepSeparateFiles
+--- PASS: TestTwoRunsKeepSeparateFiles (0.25s)
+=== RUN   TestCountersExistAtZeroBeforeTheFirstAttempt
+--- PASS: TestCountersExistAtZeroBeforeTheFirstAttempt (0.00s)
+=== RUN   TestJSONLMatchesTheCounters
+--- PASS: TestJSONLMatchesTheCounters (0.30s)
+PASS
+ok  	ch.local/cloud-developer-platform/cmd/loadgen	3.671s
+=== RUN   TestParseServicesRefusesBadAndCollidingIDs
+--- PASS: TestParseServicesRefusesBadAndCollidingIDs (0.00s)
+=== RUN   TestParseDBTargets
+--- PASS: TestParseDBTargets (0.00s)
+PASS
+ok  	ch.local/cloud-developer-platform/cmd/node	0.004s
+=== RUN   TestDeployRefusesBeforeTheNode
+--- PASS: TestDeployRefusesBeforeTheNode (0.19s)
+=== RUN   TestDeployWhileBusyExits4AndNamesTheHolder
+--- PASS: TestDeployWhileBusyExits4AndNamesTheHolder (0.11s)
+=== RUN   TestStatusOutput
+--- PASS: TestStatusOutput (0.00s)
+=== RUN   TestCreateCopiesAndRewritesWithoutOverwriting
+--- PASS: TestCreateCopiesAndRewritesWithoutOverwriting (0.00s)
+=== RUN   TestNodeTextIsEscaped
+--- PASS: TestNodeTextIsEscaped (0.26s)
+=== RUN   TestStatusShowsTheRunOfEachRelease
+--- PASS: TestStatusShowsTheRunOfEachRelease (0.00s)
+=== RUN   TestInventoryMergeGivesRetainedEntriesARemovalCommand
+--- PASS: TestInventoryMergeGivesRetainedEntriesARemovalCommand (0.00s)
+=== RUN   TestVersionPrintsToolAndGoVersion
+--- PASS: TestVersionPrintsToolAndGoVersion (0.00s)
+=== RUN   TestUnknownCommandIsInvalidInput
+--- PASS: TestUnknownCommandIsInvalidInput (0.00s)
+=== RUN   TestNoCommandIsInvalidInput
+--- PASS: TestNoCommandIsInvalidInput (0.00s)
+=== RUN   TestRegistryResolver
+--- PASS: TestRegistryResolver (0.00s)
+=== RUN   TestNodeResolver
+--- PASS: TestNodeResolver (0.00s)
+=== RUN   TestValidatePrintsOneSuccessLine
+--- PASS: TestValidatePrintsOneSuccessLine (0.00s)
+=== RUN   TestValidateInvalidManifestExits2
+--- PASS: TestValidateInvalidManifestExits2 (0.00s)
+=== RUN   TestValidateUnreachableRegistryExits3
+--- PASS: TestValidateUnreachableRegistryExits3 (0.00s)
+=== RUN   TestValidateUsage
+--- PASS: TestValidateUsage (0.00s)
+PASS
+ok  	ch.local/cloud-developer-platform/cmd/platform	0.581s
+=== RUN   TestGeneratesEveryValueOnce
+--- PASS: TestGeneratesEveryValueOnce (0.01s)
+=== RUN   TestPlatformOpsVerifierMatchesPassword
+--- PASS: TestPlatformOpsVerifierMatchesPassword (0.01s)
+=== RUN   TestVerifierIsRebuiltFromExistingPassword
+--- PASS: TestVerifierIsRebuiltFromExistingPassword (0.01s)
+=== RUN   TestUnmountedVolumeFails
+=== RUN   TestUnmountedVolumeFails/bootstrap
+=== RUN   TestUnmountedVolumeFails/node
+=== RUN   TestUnmountedVolumeFails/ops
+=== RUN   TestUnmountedVolumeFails/pgdata
+--- PASS: TestUnmountedVolumeFails (0.00s)
+    --- PASS: TestUnmountedVolumeFails/bootstrap (0.00s)
+    --- PASS: TestUnmountedVolumeFails/node (0.00s)
+    --- PASS: TestUnmountedVolumeFails/ops (0.00s)
+    --- PASS: TestUnmountedVolumeFails/pgdata (0.00s)
+=== RUN   TestMissingVolumeDirectoryFails
+--- PASS: TestMissingVolumeDirectoryFails (0.00s)
+=== RUN   TestIsMountOnPlainDirectory
+--- PASS: TestIsMountOnPlainDirectory (0.00s)
+=== RUN   TestInitializedClusterRefusesNewDatabaseCredentials
+=== RUN   TestInitializedClusterRefusesNewDatabaseCredentials/bootstrap/postgres-superuser
+=== RUN   TestInitializedClusterRefusesNewDatabaseCredentials/ops/platform-ops
+--- PASS: TestInitializedClusterRefusesNewDatabaseCredentials (0.02s)
+    --- PASS: TestInitializedClusterRefusesNewDatabaseCredentials/bootstrap/postgres-superuser (0.01s)
+    --- PASS: TestInitializedClusterRefusesNewDatabaseCredentials/ops/platform-ops (0.01s)
+=== RUN   TestVerifierWithoutPasswordIsRefused
+--- PASS: TestVerifierWithoutPasswordIsRefused (0.01s)
+=== RUN   TestVerifierMismatchFails
+--- PASS: TestVerifierMismatchFails (0.01s)
+=== RUN   TestForeignEntryAtSecretPathIsLeftAlone
+--- PASS: TestForeignEntryAtSecretPathIsLeftAlone (0.01s)
+PASS
+ok  	ch.local/cloud-developer-platform/cmd/secretsinit	0.079s
+=== RUN   TestConfig
+--- PASS: TestConfig (0.00s)
+PASS
+ok  	ch.local/cloud-developer-platform/drills/fault	0.003s
+=== RUN   TestConfig
+--- PASS: TestConfig (0.00s)
+PASS
+ok  	ch.local/cloud-developer-platform/drills/incident	0.003s
+=== RUN   TestLogicalChecksum
+--- PASS: TestLogicalChecksum (0.00s)
+=== RUN   TestCompareNamesTheMissingRecord
+--- PASS: TestCompareNamesTheMissingRecord (0.00s)
+=== RUN   TestDrain
+--- PASS: TestDrain (0.16s)
+=== RUN   TestRestoreManifestRewritesOnlyItsThreeLines
+--- PASS: TestRestoreManifestRewritesOnlyItsThreeLines (0.00s)
+=== RUN   TestConfigsAreStrict
+--- PASS: TestConfigsAreStrict (0.00s)
+=== RUN   TestRebuildRefusesAPartialJSONL
+--- PASS: TestRebuildRefusesAPartialJSONL (0.00s)
+PASS
+ok  	ch.local/cloud-developer-platform/drills/restore	0.168s
+=== RUN   TestVerifyBackup
+--- PASS: TestVerifyBackup (0.00s)
+=== RUN   TestNoProblemEchoesAValue
+--- PASS: TestNoProblemEchoesAValue (0.00s)
+=== RUN   TestProblemOutputEscapesKeys
+    canary_test.go:93: line 16: invalid_env_name at env.a\u{001B}[31m\u{000A}valid: x\u{2028}\u{202E}: not an upper-case environment variable name; hint: use A-Z, 0-9 and '_', not starting with a digit
+--- PASS: TestProblemOutputEscapesKeys (0.00s)
+=== RUN   TestKnownGoodManifestRendersAndValidates
+    helm_test.go:47: rendered 2571 bytes, sha256:4384e14ab6d7be3822221c59ff23f6356f70600745109bbb6b9252a0648f6461, kubeconform strict against Kubernetes 1.34.1: valid
+--- PASS: TestKnownGoodManifestRendersAndValidates (0.17s)
+=== RUN   TestUnknownValueFailsAtRender
+--- PASS: TestUnknownValueFailsAtRender (0.10s)
+=== RUN   TestLimitBelowRequestFailsPolicyFirst
+--- PASS: TestLimitBelowRequestFailsPolicyFirst (0.00s)
+=== RUN   TestTamperedSchemaFailsTheChecksum
+--- PASS: TestTamperedSchemaFailsTheChecksum (0.00s)
+=== RUN   TestSchemaValidationRejectsABadObject
+--- PASS: TestSchemaValidationRejectsABadObject (0.18s)
+=== RUN   TestLongSecretNamesKeepVolumeNamesShort
+--- PASS: TestLongSecretNamesKeepVolumeNamesShort (0.13s)
+=== RUN   TestManifestFixtures
+=== RUN   TestManifestFixtures/valid/full.yaml
+    manifest_test.go:79: valid; resolver calls [image registry:5000/ch/records@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa secret records-db-app]
+=== RUN   TestManifestFixtures/valid/minimal.yaml
+    manifest_test.go:79: valid; resolver calls [image registry:5000/ch/records@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]
+=== RUN   TestManifestFixtures/invalid/duplicate_key--port-twice.yaml
+    manifest_test.go:100: line 21: duplicate_key at port: the field appears more than once; hint: keep one entry; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/image_not_found--unknown-digest.yaml
+    manifest_test.go:100: line 4: image_not_found at image: the registry has no manifest for this digest; hint: build and push the image (platform build) or fix the digest; resolver calls 2
+=== RUN   TestManifestFixtures/invalid/image_tag_not_allowed--tag-and-digest.yaml
+    manifest_test.go:100: line 4: image_tag_not_allowed at image: the image reference uses a tag; hint: reference the image by digest only: <repository>@sha256:<64 hex>; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/image_tag_not_allowed--tag.yaml
+    manifest_test.go:100: line 4: image_tag_not_allowed at image: the image reference uses a tag; hint: reference the image by digest only: <repository>@sha256:<64 hex>; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/invalid_image--credentials.yaml
+    manifest_test.go:100: line 4: invalid_image at image: the image reference has more than one '@' (credentials are not allowed); hint: use <repository>@sha256:<64 hex>; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/invalid_image--uppercase-repository.yaml
+    manifest_test.go:100: line 4: invalid_image at image: the repository part is not host[:port]/path in lower case (credentials are not allowed); hint: use host[:port]/path, lower case; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/invalid_image_digest--short.yaml
+    manifest_test.go:100: line 4: invalid_image_digest at image: the digest is not sha256 followed by 64 lower-case hex characters; hint: copy the full digest from the build output; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/invalid_service_id--uppercase.yaml
+    manifest_test.go:100: line 3: invalid_service_id at serviceId: the service ID is not a lower-case DNS label of at most 40 characters; hint: use lower-case letters, digits and '-', starting with a letter; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/invalid_type--env-bool.yaml
+    manifest_test.go:100: line 16: invalid_type at env.DEBUG: expected a string, got a YAML bool; hint: quote the value; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/invalid_type--port-hex.yaml
+    manifest_test.go:100: line 5: invalid_type at port: expected a plain decimal integer, got a YAML int; hint: write the number in decimal digits, without quotes, sign or leading zero; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/invalid_type--port-octal.yaml
+    manifest_test.go:100: line 5: invalid_type at port: expected a plain decimal integer, got a YAML int; hint: write the number in decimal digits, without quotes, sign or leading zero; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/invalid_type--port-string.yaml
+    manifest_test.go:100: line 5: invalid_type at port: expected a plain decimal integer, got a YAML str; hint: write the number in decimal digits, without quotes, sign or leading zero; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/invalid_type--top-level-list.yaml
+    manifest_test.go:100: line 2: invalid_type at (document): expected a mapping, got a list; hint: see docs/decisions/0001-service-manifest-v1.md for the layout; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/missing_field--image.yaml
+    manifest_test.go:100: line 2: missing_field at image: required field "image" is missing; hint: add image; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/missing_image_digest--bare-repository.yaml
+    manifest_test.go:100: line 4: missing_image_digest at image: the image reference has no digest; hint: append @sha256:<64 hex> (platform build writes it); resolver calls 0
+=== RUN   TestManifestFixtures/invalid/parse_error--unclosed-sequence.yaml
+    manifest_test.go:100: parse_error: the manifest is not valid YAML (the parser stopped at line 1); hint: the manifest must be one YAML mapping; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/reserved_service_id--base.yaml
+    manifest_test.go:100: line 3: reserved_service_id at serviceId: the service ID is reserved (base, or ends in -drillbad); hint: choose another service ID; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/reserved_service_id--drillbad.yaml
+    manifest_test.go:100: line 3: reserved_service_id at serviceId: the service ID is reserved (base, or ends in -drillbad); hint: choose another service ID; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/secret_not_found--unknown-reference.yaml
+    manifest_test.go:100: line 18: secret_not_found at secretRefs.DATABASE_PASSWORD_FILE: the node has no secret with the referenced name; hint: use a secret the platform generated, or fix the name; resolver calls 2
+=== RUN   TestManifestFixtures/invalid/unknown_field--nested.yaml
+    manifest_test.go:100: line 14: unknown_field at resources.limits.gpu: the field is not part of platform.ch/v1; hint: allowed fields here: cpu, memory; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/unknown_field--top-level.yaml
+    manifest_test.go:100: line 21: unknown_field at replicas: the field is not part of platform.ch/v1; hint: allowed fields here: contractVersion, serviceId, image, port, readinessPath, resources, env, secretRefs, telemetry; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/unsupported_contract_version--v2.yaml
+    manifest_test.go:100: line 2: unsupported_contract_version at contractVersion: the contract version is not supported; hint: use platform.ch/v1; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/unsupported_yaml--alias-key.yaml
+    manifest_test.go:100: line 17: unsupported_yaml at env: a key is a YAML alias; hint: write every key out in full; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/unsupported_yaml--alias.yaml
+    manifest_test.go:100: line 11: unsupported_yaml at resources.limits: YAML aliases are not part of the manifest contract; hint: write the value out in full; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/unsupported_yaml--binary-key.yaml
+    manifest_test.go:100: line 17: unsupported_yaml at env: a key is not a plain string; hint: write every key as plain text; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/unsupported_yaml--merge-key.yaml
+    manifest_test.go:100: line 12: unsupported_yaml at resources.limits.<<: YAML merge keys are not part of the manifest contract; hint: write the fields out in full; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/unsupported_yaml--second-document.yaml
+    manifest_test.go:100: line 21: unsupported_yaml at (document): more than one YAML document; hint: remove the '---' separator and everything after it; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/unsupported_yaml--tag-directive.yaml
+    manifest_test.go:100: line 21: unsupported_yaml at telemetry: explicit or custom YAML tags are not part of the manifest contract; hint: remove the tag; values are plain strings, integers and mappings; resolver calls 0
+=== RUN   TestManifestFixtures/invalid/unsupported_yaml--tagged-port.yaml
+    manifest_test.go:100: line 5: unsupported_yaml at port: explicit or custom YAML tags are not part of the manifest contract; hint: remove the tag; values are plain strings, integers and mappings; resolver calls 0
+=== RUN   TestManifestFixtures/policy/env_conflict--name-in-both.yaml
+    manifest_test.go:100: line 16: env_conflict at env.DATABASE_PASSWORD_FILE: the name is set in both env and secretRefs; hint: keep it in one place; resolver calls 0
+=== RUN   TestManifestFixtures/policy/image_registry_not_allowed--other-host.yaml
+    manifest_test.go:100: line 4: image_registry_not_allowed at image: the image is not in the platform's registry; hint: push it with platform build; images come from registry:5000; resolver calls 0
+=== RUN   TestManifestFixtures/policy/inline_secret--env-password.yaml
+    manifest_test.go:100: line 16: inline_secret at env.DB_PASSWORD: the name looks like a credential, so env must not hold its value; hint: move it to secretRefs as secret://<name>; resolver calls 0
+=== RUN   TestManifestFixtures/policy/inline_secret--reference-in-env.yaml
+    manifest_test.go:100: line 16: inline_secret at env.DATABASE_SECRET_REF: the name looks like a credential, so env must not hold its value; hint: move it to secretRefs as secret://<name>; resolver calls 0
+=== RUN   TestManifestFixtures/policy/inline_secret--url-credentials.yaml
+    manifest_test.go:100: line 16: inline_secret at env.DATABASE_URL: the value contains credentials; hint: keep credentials in a secret and reference it from secretRefs; resolver calls 0
+=== RUN   TestManifestFixtures/policy/invalid_env_name--lowercase.yaml
+    manifest_test.go:100: line 16: invalid_env_name at env.database_name: not an upper-case environment variable name; hint: use A-Z, 0-9 and '_', not starting with a digit; resolver calls 0
+=== RUN   TestManifestFixtures/policy/invalid_metrics_path--query.yaml
+    manifest_test.go:100: line 20: invalid_metrics_path at telemetry.metricsPath: the metrics path is not an absolute HTTP path; hint: start with '/', no query string, fragment or spaces; resolver calls 0
+=== RUN   TestManifestFixtures/policy/invalid_port--privileged.yaml
+    manifest_test.go:100: line 5: invalid_port at port: the port is outside 1024-65535; hint: use an unprivileged port such as 8080; resolver calls 0
+=== RUN   TestManifestFixtures/policy/invalid_quantity--memory-overflow.yaml
+    manifest_test.go:100: line 10: invalid_quantity at resources.requests.memory: not a positive memory quantity within range; hint: use bytes or Ki, Mi, Gi (256Mi); resolver calls 0
+=== RUN   TestManifestFixtures/policy/invalid_quantity--memory-unit.yaml
+    manifest_test.go:100: line 13: invalid_quantity at resources.limits.memory: not a positive memory quantity within range; hint: use bytes or Ki, Mi, Gi (256Mi); resolver calls 0
+=== RUN   TestManifestFixtures/policy/invalid_readiness_path--relative.yaml
+    manifest_test.go:100: line 6: invalid_readiness_path at readinessPath: the readiness path is not an absolute HTTP path; hint: start with '/', no query string, fragment or spaces; resolver calls 0
+=== RUN   TestManifestFixtures/policy/invalid_secret_ref--no-scheme.yaml
+    manifest_test.go:100: line 18: invalid_secret_ref at secretRefs.DATABASE_PASSWORD_FILE: the value is not a secret:// reference; hint: use secret://<name> with a lower-case name; resolver calls 0
+=== RUN   TestManifestFixtures/policy/request_above_limit--cpu.yaml
+    manifest_test.go:100: line 9: request_above_limit at resources.requests.cpu: the request is above the limit; hint: lower the request or raise the limit; resolver calls 0
+=== RUN   TestManifestFixtures/policy/reserved_env_name--listen-addr.yaml
+    manifest_test.go:100: line 16: reserved_env_name at env.LISTEN_ADDR: the platform sets this variable itself; hint: remove it; the node and the chart set it; resolver calls 0
+=== RUN   TestManifestFixtures/policy/secret_not_allowed--longer-service-id.yaml
+    manifest_test.go:100: line 18: secret_not_allowed at secretRefs.DATABASE_PASSWORD_FILE: a service may reference only its own database pair (<service>-db-app) and its own secrets (<service>-...), never the owner credential or one member of the pair; hint: use secret://records-db-app; resolver calls 0
+=== RUN   TestManifestFixtures/policy/secret_not_allowed--other-service.yaml
+    manifest_test.go:100: line 18: secret_not_allowed at secretRefs.DATABASE_PASSWORD_FILE: a service may reference only its own database pair (<service>-db-app) and its own secrets (<service>-...), never the owner credential or one member of the pair; hint: use secret://records-db-app; resolver calls 0
+=== RUN   TestManifestFixtures/policy/secret_not_allowed--owner.yaml
+    manifest_test.go:100: line 19: secret_not_allowed at secretRefs.OWNER_PW_FILE: a service may reference only its own database pair (<service>-db-app) and its own secrets (<service>-...), never the owner credential or one member of the pair; hint: use secret://records-db-app; resolver calls 0
+=== RUN   TestManifestFixtures/policy/secret_not_allowed--pair-member.yaml
+    manifest_test.go:100: line 18: secret_not_allowed at secretRefs.DATABASE_PASSWORD_FILE: a service may reference only its own database pair (<service>-db-app) and its own secrets (<service>-...), never the owner credential or one member of the pair; hint: use secret://records-db-app; resolver calls 0
+=== NAME  TestManifestFixtures
+    manifest_test.go:104: 49 fixtures checked
+--- PASS: TestManifestFixtures (0.01s)
+    --- PASS: TestManifestFixtures/valid/full.yaml (0.00s)
+    --- PASS: TestManifestFixtures/valid/minimal.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/duplicate_key--port-twice.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/image_not_found--unknown-digest.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/image_tag_not_allowed--tag-and-digest.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/image_tag_not_allowed--tag.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/invalid_image--credentials.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/invalid_image--uppercase-repository.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/invalid_image_digest--short.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/invalid_service_id--uppercase.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/invalid_type--env-bool.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/invalid_type--port-hex.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/invalid_type--port-octal.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/invalid_type--port-string.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/invalid_type--top-level-list.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/missing_field--image.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/missing_image_digest--bare-repository.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/parse_error--unclosed-sequence.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/reserved_service_id--base.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/reserved_service_id--drillbad.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/secret_not_found--unknown-reference.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/unknown_field--nested.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/unknown_field--top-level.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/unsupported_contract_version--v2.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/unsupported_yaml--alias-key.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/unsupported_yaml--alias.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/unsupported_yaml--binary-key.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/unsupported_yaml--merge-key.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/unsupported_yaml--second-document.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/unsupported_yaml--tag-directive.yaml (0.00s)
+    --- PASS: TestManifestFixtures/invalid/unsupported_yaml--tagged-port.yaml (0.00s)
+    --- PASS: TestManifestFixtures/policy/env_conflict--name-in-both.yaml (0.00s)
+    --- PASS: TestManifestFixtures/policy/image_registry_not_allowed--other-host.yaml (0.00s)
+    --- PASS: TestManifestFixtures/policy/inline_secret--env-password.yaml (0.00s)
+    --- PASS: TestManifestFixtures/policy/inline_secret--reference-in-env.yaml (0.00s)
+    --- PASS: TestManifestFixtures/policy/inline_secret--url-credentials.yaml (0.00s)
+    --- PASS: TestManifestFixtures/policy/invalid_env_name--lowercase.yaml (0.00s)
+    --- PASS: TestManifestFixtures/policy/invalid_metrics_path--query.yaml (0.00s)
+    --- PASS: TestManifestFixtures/policy/invalid_port--privileged.yaml (0.00s)
+    --- PASS: TestManifestFixtures/policy/invalid_quantity--memory-overflow.yaml (0.00s)
+    --- PASS: TestManifestFixtures/policy/invalid_quantity--memory-unit.yaml (0.00s)
+    --- PASS: TestManifestFixtures/policy/invalid_readiness_path--relative.yaml (0.00s)
+    --- PASS: TestManifestFixtures/policy/invalid_secret_ref--no-scheme.yaml (0.00s)
+    --- PASS: TestManifestFixtures/policy/request_above_limit--cpu.yaml (0.00s)
+    --- PASS: TestManifestFixtures/policy/reserved_env_name--listen-addr.yaml (0.00s)
+    --- PASS: TestManifestFixtures/policy/secret_not_allowed--longer-service-id.yaml (0.00s)
+    --- PASS: TestManifestFixtures/policy/secret_not_allowed--other-service.yaml (0.00s)
+    --- PASS: TestManifestFixtures/policy/secret_not_allowed--owner.yaml (0.00s)
+    --- PASS: TestManifestFixtures/policy/secret_not_allowed--pair-member.yaml (0.00s)
+=== RUN   TestUnknownFieldNamesItsPath
+--- PASS: TestUnknownFieldNamesItsPath (0.05s)
+=== RUN   TestTypeErrorsDoNotEchoValues
+--- PASS: TestTypeErrorsDoNotEchoValues (0.00s)
+=== RUN   TestInlineSecretNamesTheEnvEntry
+--- PASS: TestInlineSecretNamesTheEnvEntry (0.00s)
+=== RUN   TestUnreachableReferencesFail
+--- PASS: TestUnreachableReferencesFail (0.00s)
+=== RUN   TestProblemsAreSorted
+--- PASS: TestProblemsAreSorted (0.00s)
+=== RUN   TestOversizedManifestIsRefused
+--- PASS: TestOversizedManifestIsRefused (0.00s)
+=== RUN   TestTemplateManifestValidates
+--- PASS: TestTemplateManifestValidates (0.00s)
+=== RUN   TestSecretOwnership
+--- PASS: TestSecretOwnership (0.00s)
+=== RUN   TestPatternsRefuseAdversarialCorpus
+--- PASS: TestPatternsRefuseAdversarialCorpus (0.00s)
+=== RUN   TestJSONSchemaMatchesManifestType
+--- PASS: TestJSONSchemaMatchesManifestType (0.00s)
+PASS
+ok  	ch.local/cloud-developer-platform/internal/contracts	0.644s
+=== RUN   TestRemoveCreatedNeedsTheMarker
+--- PASS: TestRemoveCreatedNeedsTheMarker (0.00s)
+=== RUN   TestRunBoundsNeedsStartAndStop
+--- PASS: TestRunBoundsNeedsStartAndStop (0.00s)
+PASS
+ok  	ch.local/cloud-developer-platform/internal/drill	0.004s
+=== RUN   TestAPINeedsTheToken
+--- PASS: TestAPINeedsTheToken (0.00s)
+=== RUN   TestNodeRevalidatesDeploys
+--- PASS: TestNodeRevalidatesDeploys (0.00s)
+=== RUN   TestDeployIsAcceptedAndConflictsAndLeases
+--- PASS: TestDeployIsAcceptedAndConflictsAndLeases (0.01s)
+=== RUN   TestSecretEndpointNeverReturnsTheValue
+--- PASS: TestSecretEndpointNeverReturnsTheValue (0.00s)
+=== RUN   TestSecretEndpointHidesOwnerAndMemberSecrets
+--- PASS: TestSecretEndpointHidesOwnerAndMemberSecrets (0.00s)
+=== RUN   TestNodeRefusesOwnerAndForeignSecretReferences
+--- PASS: TestNodeRefusesOwnerAndForeignSecretReferences (0.00s)
+=== RUN   TestRequestBodiesAreStrict
+--- PASS: TestRequestBodiesAreStrict (0.00s)
+=== RUN   TestImageEndpointRecordsOnlyTheServiceImages
+--- PASS: TestImageEndpointRecordsOnlyTheServiceImages (0.01s)
+=== RUN   TestWriteGateNeedsAServingRelease
+--- PASS: TestWriteGateNeedsAServingRelease (0.00s)
+=== RUN   TestDestroyRemovesEverythingOnceAndRerunIsANoOp
+2026/10/12 17:54:11 INFO service destroyed service=records steps=7
+--- PASS: TestDestroyRemovesEverythingOnceAndRerunIsANoOp (0.06s)
+=== RUN   TestInterruptedDestroyCompletesOnRerun
+2026/10/12 17:54:11 WARN operation failed op=op-3 kind=destroy service=records code=destroy_incomplete error="destroy_incomplete: could not remove [rootfs records/r1]; rerun destroy"
+2026/10/12 17:54:11 WARN operation failed op=op-4 kind=deploy service=records code=service_destroying error="service_destroying: the service is being destroyed; finish the destroy first"
+2026/10/12 17:54:11 INFO service destroyed service=records steps=5
+--- PASS: TestInterruptedDestroyCompletesOnRerun (0.03s)
+=== RUN   TestDestroyKeepsImagesOutsideTheServiceRepositories
+2026/10/12 17:54:11 WARN operation failed op=op-2 kind=deploy service=records code=image_pull error="image_pull: manifest unknown"
+2026/10/12 17:54:11 INFO service destroyed service=records steps=7
+--- PASS: TestDestroyKeepsImagesOutsideTheServiceRepositories (0.02s)
+=== RUN   TestDestroyDeletesOnlyRecordedImagesNoOtherServiceUses
+2026/10/12 17:54:11 WARN operation failed op=op-5 kind=deploy service=records code=image_pull error="image_pull: manifest unknown"
+2026/10/12 17:54:11 INFO service destroyed service=records steps=11
+--- PASS: TestDestroyDeletesOnlyRecordedImagesNoOtherServiceUses (0.07s)
+=== RUN   TestRecordImageTakesOnlyTheServiceRepositories
+--- PASS: TestRecordImageTakesOnlyTheServiceRepositories (0.00s)
+=== RUN   TestExtractWritesFilesWithSafeModes
+--- PASS: TestExtractWritesFilesWithSafeModes (0.00s)
+=== RUN   TestExtractRefusesEscapes
+--- PASS: TestExtractRefusesEscapes (0.00s)
+=== RUN   TestExtractStopsAtTheCaps
+--- PASS: TestExtractStopsAtTheCaps (0.00s)
+=== RUN   TestExtractCountsDirectoriesAndBoundsPaths
+--- PASS: TestExtractCountsDirectoriesAndBoundsPaths (0.00s)
+=== RUN   TestLease
+2026/10/12 17:54:11 WARN took over a stale run lease previous_run=run-1 previous_owner=demo last_heartbeat=2026-10-12T10:00:59Z run=run-2
+--- PASS: TestLease (0.00s)
+=== RUN   TestDeployWalksThePhasesAndRecordsBeforeSwitching
+--- PASS: TestDeployWalksThePhasesAndRecordsBeforeSwitching (0.01s)
+=== RUN   TestFailedDeploysKeepThePreviousReleaseServing
+=== RUN   TestFailedDeploysKeepThePreviousReleaseServing/bad_image
+2026/10/12 17:54:11 WARN operation failed op=op-2 kind=deploy service=records code=image_pull error="image_pull: manifest unknown"
+=== RUN   TestFailedDeploysKeepThePreviousReleaseServing/missing_secret
+2026/10/12 17:54:11 WARN operation failed op=op-2 kind=deploy service=records code=secret_missing error="secret_missing: secret missing: secret missing"
+=== RUN   TestFailedDeploysKeepThePreviousReleaseServing/process_exits
+2026/10/12 17:54:11 WARN operation failed op=op-2 kind=deploy service=records code=start_exit error="start_exit: process exited with code 3"
+=== RUN   TestFailedDeploysKeepThePreviousReleaseServing/readiness_never_passes
+2026/10/12 17:54:11 WARN operation failed op=op-2 kind=deploy service=records code=readiness_timeout error="readiness_timeout: readiness did not pass"
+--- PASS: TestFailedDeploysKeepThePreviousReleaseServing (0.08s)
+    --- PASS: TestFailedDeploysKeepThePreviousReleaseServing/bad_image (0.01s)
+    --- PASS: TestFailedDeploysKeepThePreviousReleaseServing/missing_secret (0.01s)
+    --- PASS: TestFailedDeploysKeepThePreviousReleaseServing/process_exits (0.04s)
+    --- PASS: TestFailedDeploysKeepThePreviousReleaseServing/readiness_never_passes (0.01s)
+=== RUN   TestRedeployingTheServingReleaseIsANoOp
+--- PASS: TestRedeployingTheServingReleaseIsANoOp (0.01s)
+=== RUN   TestSecondOperationIsRefusedWithTheHolder
+--- PASS: TestSecondOperationIsRefusedWithTheHolder (0.01s)
+=== RUN   TestRollbackRules
+2026/10/12 17:54:11 WARN operation failed op=op-1 kind=rollback service=records code=no_previous_release error="no_previous_release: nothing is serving"
+2026/10/12 17:54:11 WARN operation failed op=op-7 kind=rollback service=records code=no_previous_release error="no_previous_release: no earlier release is eligible"
+--- PASS: TestRollbackRules (0.07s)
+=== RUN   TestReconcileAfterRestart
+--- PASS: TestReconcileAfterRestart (0.01s)
+=== RUN   TestReconcileFollowsTheRecordAfterACrashAtSwitch
+--- PASS: TestReconcileFollowsTheRecordAfterACrashAtSwitch (0.02s)
+=== RUN   TestReleaseIDsAreMonotonicPerService
+2026/10/12 17:54:11 WARN operation failed op=op-2 kind=deploy service=records code=image_pull error="image_pull: manifest unknown"
+--- PASS: TestReleaseIDsAreMonotonicPerService (0.02s)
+=== RUN   TestServingExitIsRelaunchedUnderTheServiceLock
+2026/10/12 17:54:11 WARN the serving release exited release=records/r1
+2026/10/12 17:54:11 WARN relaunch attempt failed release=records/r1 attempt=1 error="process exited with code 1"
+--- PASS: TestServingExitIsRelaunchedUnderTheServiceLock (0.01s)
+=== RUN   TestRelaunchGivesUpAfterItsAttempts
+2026/10/12 17:54:11 WARN the serving release exited release=records/r1
+2026/10/12 17:54:11 WARN relaunch attempt failed release=records/r1 attempt=1 error="process exited with code 1"
+2026/10/12 17:54:11 WARN relaunch attempt failed release=records/r1 attempt=2 error="process exited with code 1"
+2026/10/12 17:54:11 WARN relaunch attempt failed release=records/r1 attempt=3 error="process exited with code 1"
+2026/10/12 17:54:11 WARN operation failed op=op-2 kind=relaunch service=records code=relaunch_failed error="relaunch_failed: process exited with code 1"
+--- PASS: TestRelaunchGivesUpAfterItsAttempts (0.01s)
+=== RUN   TestExitDuringAnOperationIsRelaunchedAfterIt
+2026/10/12 17:54:11 WARN the serving release exited release=records/r1
+2026/10/12 17:54:11 WARN relaunch not started release=records/r1 error="operation in progress: op-2"
+2026/10/12 17:54:11 WARN operation failed op=op-2 kind=deploy service=records code=image_pull error="image_pull: manifest unknown"
+--- PASS: TestExitDuringAnOperationIsRelaunchedAfterIt (0.01s)
+=== RUN   TestRedeployOfADeadServingReleaseStartsANewOne
+--- PASS: TestRedeployOfADeadServingReleaseStartsANewOne (0.02s)
+=== RUN   TestRestoreInstanceCannotRotateItsIdentitysCredentials
+2026/10/12 17:54:11 WARN operation failed op=op-2 kind=rotation service=records code=unsupported_secret error="unsupported_secret: this service uses another service's credentials; rotate them there"
+--- PASS: TestRestoreInstanceCannotRotateItsIdentitysCredentials (0.02s)
+=== RUN   TestPrepareDatabaseIsAnOperation
+2026/10/12 17:54:11 WARN operation failed op=op-2 kind=database service=records code=database_setup error="database_setup: boom"
+--- PASS: TestPrepareDatabaseIsAnOperation (0.00s)
+=== RUN   TestProxyRefusesWithoutTargetAndSwitches
+--- PASS: TestProxyRefusesWithoutTargetAndSwitches (0.00s)
+=== RUN   TestProxyNeverRetries
+--- PASS: TestProxyNeverRetries (0.00s)
+=== RUN   TestDropPlanDropsOnlyWhatTheNodeCreated
+=== RUN   TestDropPlanDropsOnlyWhatTheNodeCreated/nothing_created
+=== RUN   TestDropPlanDropsOnlyWhatTheNodeCreated/crash_after_the_first_CREATE
+=== RUN   TestDropPlanDropsOnlyWhatTheNodeCreated/everything
+=== RUN   TestDropPlanDropsOnlyWhatTheNodeCreated/another_service's_objects
+--- PASS: TestDropPlanDropsOnlyWhatTheNodeCreated (0.00s)
+    --- PASS: TestDropPlanDropsOnlyWhatTheNodeCreated/nothing_created (0.00s)
+    --- PASS: TestDropPlanDropsOnlyWhatTheNodeCreated/crash_after_the_first_CREATE (0.00s)
+    --- PASS: TestDropPlanDropsOnlyWhatTheNodeCreated/everything (0.00s)
+    --- PASS: TestDropPlanDropsOnlyWhatTheNodeCreated/another_service's_objects (0.00s)
+=== RUN   TestRemoveMarkedDirRemovesOnlyItsOwnRelease
+--- PASS: TestRemoveMarkedDirRemovesOnlyItsOwnRelease (0.00s)
+=== RUN   TestRestoreTargetUsesItsIdentityOnItsServer
+--- PASS: TestRestoreTargetUsesItsIdentityOnItsServer (0.00s)
+=== RUN   TestProcessExitCodeAndEnvironment
+--- PASS: TestProcessExitCodeAndEnvironment (0.01s)
+=== RUN   TestStopDrainsThenTerminates
+--- PASS: TestStopDrainsThenTerminates (0.20s)
+=== RUN   TestStopKillsAfterGrace
+--- PASS: TestStopKillsAfterGrace (0.50s)
+=== RUN   TestStopKillsChildrenThatOutliveTheLeader
+--- PASS: TestStopKillsChildrenThatOutliveTheLeader (0.06s)
+PASS
+ok  	ch.local/cloud-developer-platform/internal/node	1.296s
+=== RUN   TestOutageWindowFailuresAndFirstSuccess
+--- PASS: TestOutageWindowFailuresAndFirstSuccess (0.00s)
+=== RUN   TestFailuresOutsideTheFaultAreNotBounded
+--- PASS: TestFailuresOutsideTheFaultAreNotBounded (0.00s)
+=== RUN   TestRotationBoundIsZeroFailures
+--- PASS: TestRotationBoundIsZeroFailures (0.00s)
+=== RUN   TestNoSuccessAfterTheFaultFails
+--- PASS: TestNoSuccessAfterTheFaultFails (0.00s)
+=== RUN   TestIncidentTimelineFromRawData
+--- PASS: TestIncidentTimelineFromRawData (0.00s)
+=== RUN   TestNineteenAttemptsResetTheCleanWindows
+--- PASS: TestNineteenAttemptsResetTheCleanWindows (0.00s)
+=== RUN   TestAlertThatNeverFiresFailsTheDrill
+--- PASS: TestAlertThatNeverFiresFailsTheDrill (0.00s)
+=== RUN   TestPrometheusRestartInvalidatesTheRun
+--- PASS: TestPrometheusRestartInvalidatesTheRun (0.00s)
+=== RUN   TestNoRecoveryWithinTheBoundFails
+--- PASS: TestNoRecoveryWithinTheBoundFails (0.00s)
+=== RUN   TestCountMismatchAboveOnePercentIsFlagged
+--- PASS: TestCountMismatchAboveOnePercentIsFlagged (0.00s)
+=== RUN   TestParseJSONLRefusesForeignAndBrokenLines
+--- PASS: TestParseJSONLRefusesForeignAndBrokenLines (0.00s)
+=== RUN   TestRestoreRTORPOAndMissingWrites
+--- PASS: TestRestoreRTORPOAndMissingWrites (0.00s)
+=== RUN   TestFailedVerificationDeclaresNoRecovery
+--- PASS: TestFailedVerificationDeclaresNoRecovery (0.00s)
+=== RUN   TestNegativeCaseThatDidNotFailFailsTheDrill
+--- PASS: TestNegativeCaseThatDidNotFailFailsTheDrill (0.00s)
+=== RUN   TestRTOAndRPOAgainstTheirTargets
+--- PASS: TestRTOAndRPOAgainstTheirTargets (0.00s)
+PASS
+ok  	ch.local/cloud-developer-platform/internal/report	0.015s
+=== RUN   TestDecodeAcceptsPlainJSON
+--- PASS: TestDecodeAcceptsPlainJSON (0.00s)
+=== RUN   TestDecodeRefusesUnsafeInput
+--- PASS: TestDecodeRefusesUnsafeInput (0.00s)
+=== RUN   TestDecodeLoose
+--- PASS: TestDecodeLoose (0.00s)
+PASS
+ok  	ch.local/cloud-developer-platform/internal/safejson	0.001s
+?   	ch.local/cloud-developer-platform/internal/scram	[no test files]
+?   	ch.local/cloud-developer-platform/templates/go-records/cmd/records	[no test files]
+=== RUN   TestNormalBuildFailsNothing
+--- PASS: TestNormalBuildFailsNothing (0.00s)
+=== RUN   TestCreateReturnsReceiptAndCanonicalHash
+--- PASS: TestCreateReturnsReceiptAndCanonicalHash (0.00s)
+=== RUN   TestReplayAndConflict
+--- PASS: TestReplayAndConflict (0.00s)
+=== RUN   TestInvalidWritesCreateNothing
+--- PASS: TestInvalidWritesCreateNothing (0.00s)
+=== RUN   TestGet
+--- PASS: TestGet (0.00s)
+=== RUN   TestWriteGate
+2026/10/12 17:54:11 INFO write gate changed open=false
+2026/10/12 17:54:11 INFO write gate changed open=true
+--- PASS: TestWriteGate (0.00s)
+=== RUN   TestInflightCountsAcceptedWrites
+2026/10/12 17:54:11 INFO write gate changed open=false
+--- PASS: TestInflightCountsAcceptedWrites (0.00s)
+=== RUN   TestReadiness
+--- PASS: TestReadiness (0.00s)
+=== RUN   TestStoreErrorsMapToStatus
+2026/10/12 17:54:11 ERROR store error route="POST /v1/records" error="acquire: connection refused: database unavailable"
+2026/10/12 17:54:11 ERROR store error route="POST /v1/records" error="unexpected: secret detail"
+--- PASS: TestStoreErrorsMapToStatus (0.00s)
+=== RUN   TestMetrics
+--- PASS: TestMetrics (0.00s)
+=== RUN   TestRoutingErrorsAreJSON
+--- PASS: TestRoutingErrorsAreJSON (0.00s)
+PASS
+ok  	ch.local/cloud-developer-platform/templates/go-records/internal/api	0.005s
+=== RUN   TestKeyOrderAndWhitespaceDoNotMatter
+--- PASS: TestKeyOrderAndWhitespaceDoNotMatter (0.00s)
+=== RUN   TestDifferentValuesDiffer
+--- PASS: TestDifferentValuesDiffer (0.00s)
+=== RUN   TestEscapesAreCanonical
+--- PASS: TestEscapesAreCanonical (0.00s)
+=== RUN   TestUnsafeInputIsRejected
+--- PASS: TestUnsafeInputIsRejected (0.00s)
+PASS
+ok  	ch.local/cloud-developer-platform/templates/go-records/internal/canonjson	0.001s
+?   	ch.local/cloud-developer-platform/templates/go-records/internal/faults	[no test files]
+?   	ch.local/cloud-developer-platform/templates/go-records/internal/store	[no test files]
+?   	ch.local/cloud-developer-platform/templates/go-records/internal/testutil	[no test files]
+=== RUN   TestBaselineRecordsContainersOfAFailedUp
+--- PASS: TestBaselineRecordsContainersOfAFailedUp (0.03s)
+=== RUN   TestDashboardQueriesKnownRules
+--- PASS: TestDashboardQueriesKnownRules (0.00s)
+=== RUN   TestEvidenceContextFailsWhenGitOrDockerFails
+    evidence_test.go:66: failing "": evidence: context -> exit status 0
+    evidence_test.go:66: failing "git status": evidence: context -> exit status 128
+    evidence_test.go:66: failing "docker ps": evidence: context -> exit status 1
+--- PASS: TestEvidenceContextFailsWhenGitOrDockerFails (0.15s)
+=== RUN   TestDrillStepFailsWhenAnInnerCommandFails
+--- PASS: TestDrillStepFailsWhenAnInnerCommandFails (0.00s)
+=== RUN   TestScriptsAreExecutableInTheIndex
+--- PASS: TestScriptsAreExecutableInTheIndex (0.00s)
+=== RUN   TestRuleTestsPassAndCatchMutations
+--- PASS: TestRuleTestsPassAndCatchMutations (2.16s)
+=== RUN   TestTrackedTextHasNoHiddenCharacters
+    text_test.go:58: 568 tracked text files checked
+--- PASS: TestTrackedTextHasNoHiddenCharacters (0.11s)
+PASS
+ok  	ch.local/cloud-developer-platform/tests/repo	2.462s
+=== RUN   TestPinnedToolVersions
+=== RUN   TestPinnedToolVersions/go
+    toolchain_test.go:72: go version go1.27.2 linux/amd64
+=== RUN   TestPinnedToolVersions/ko
+    toolchain_test.go:72: 0.19.1
+=== RUN   TestPinnedToolVersions/crane
+    toolchain_test.go:72: 0.22.1
+=== RUN   TestPinnedToolVersions/helm
+    toolchain_test.go:72: v4.3.0+gbec5b06
+=== RUN   TestPinnedToolVersions/kubeconform
+    toolchain_test.go:72: v0.8.0
+=== RUN   TestPinnedToolVersions/promtool
+    toolchain_test.go:72: promtool, version 3.15.0 (branch: HEAD, revision: 5241a27fe3c6983549fccc32f6e65917408c63cd)
+=== RUN   TestPinnedToolVersions/golangci-lint
+    toolchain_test.go:72: golangci-lint has version 2.14.0 built with go1.27.0 from 114493f9 on 2026-09-24T11:07:15Z
+=== RUN   TestPinnedToolVersions/actionlint
+    toolchain_test.go:72: 1.7.12
+=== RUN   TestPinnedToolVersions/pg_dump
+    toolchain_test.go:72: pg_dump (PostgreSQL) 17.11 (Debian 17.11-0+deb13u1)
+--- PASS: TestPinnedToolVersions (0.61s)
+    --- PASS: TestPinnedToolVersions/go (0.00s)
+    --- PASS: TestPinnedToolVersions/ko (0.09s)
+    --- PASS: TestPinnedToolVersions/crane (0.03s)
+    --- PASS: TestPinnedToolVersions/helm (0.06s)
+    --- PASS: TestPinnedToolVersions/kubeconform (0.01s)
+    --- PASS: TestPinnedToolVersions/promtool (0.02s)
+    --- PASS: TestPinnedToolVersions/golangci-lint (0.22s)
+    --- PASS: TestPinnedToolVersions/actionlint (0.05s)
+    --- PASS: TestPinnedToolVersions/pg_dump (0.12s)
+=== RUN   TestPgDumpPackagePin
+--- PASS: TestPgDumpPackagePin (0.00s)
+=== RUN   TestRunsAsHostUser
+    toolchain_test.go:105: effective uid 1000, HOST_UID 1000
+    toolchain_test.go:113: /home/dev/.cache owned by uid 1000
+    toolchain_test.go:113: /home/dev/go/pkg/mod owned by uid 1000
+=== RUN   TestRunsAsHostUser/bind_mount_file_owner
+    toolchain_test.go:118: /workspace is fuseblk: the mount options fix every file's owner, so ownership proves nothing here
+--- PASS: TestRunsAsHostUser (0.00s)
+    --- SKIP: TestRunsAsHostUser/bind_mount_file_owner (0.00s)
+=== RUN   TestDevSeesOnlyOpsSecrets
+    toolchain_test.go:191: secret mounts in dev (mount point: options): map[/secrets/ops:ro,relatime]
+    toolchain_test.go:208: /secrets/bootstrap: 0 entries
+    toolchain_test.go:208: /secrets/node: 0 entries
+    toolchain_test.go:215: write into /secrets/ops: open /secrets/ops/write-probe: read-only file system
+--- PASS: TestDevSeesOnlyOpsSecrets (0.00s)
+PASS
+ok  	ch.local/cloud-developer-platform/tests/toolchain	0.620s
+=== RUN   TestDrillbadFailsEveryFourthValidRequest
+    faults_drillbad_test.go:36: drillbad build: valid requests that failed: [4 8 12] of 12
+--- PASS: TestDrillbadFailsEveryFourthValidRequest (0.00s)
+=== RUN   TestCreateReturnsReceiptAndCanonicalHash
+--- PASS: TestCreateReturnsReceiptAndCanonicalHash (0.00s)
+=== RUN   TestReplayAndConflict
+--- PASS: TestReplayAndConflict (0.00s)
+=== RUN   TestInvalidWritesCreateNothing
+--- PASS: TestInvalidWritesCreateNothing (0.00s)
+=== RUN   TestGet
+--- PASS: TestGet (0.00s)
+=== RUN   TestWriteGate
+2026/10/12 17:54:15 INFO write gate changed open=false
+2026/10/12 17:54:15 INFO write gate changed open=true
+--- PASS: TestWriteGate (0.00s)
+=== RUN   TestInflightCountsAcceptedWrites
+2026/10/12 17:54:15 INFO write gate changed open=false
+--- PASS: TestInflightCountsAcceptedWrites (0.00s)
+=== RUN   TestReadiness
+--- PASS: TestReadiness (0.00s)
+=== RUN   TestStoreErrorsMapToStatus
+2026/10/12 17:54:15 ERROR store error route="POST /v1/records" error="acquire: connection refused: database unavailable"
+2026/10/12 17:54:15 ERROR store error route="POST /v1/records" error="unexpected: secret detail"
+--- PASS: TestStoreErrorsMapToStatus (0.00s)
+=== RUN   TestMetrics
+--- PASS: TestMetrics (0.00s)
+=== RUN   TestRoutingErrorsAreJSON
+--- PASS: TestRoutingErrorsAreJSON (0.00s)
+PASS
+ok  	ch.local/cloud-developer-platform/templates/go-records/internal/api	0.004s

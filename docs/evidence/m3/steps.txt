@@ -1,0 +1,26 @@
+evidence: context -> exit status 0
+evidence: build -> exit status 0
+evidence: down -> exit status 0
+evidence: up -> exit status 0
+evidence: sample-memory-grafana -> exit status 0
+evidence: test -> exit status 0
+evidence: test-integration -> exit status 0
+evidence: lint -> exit status 0
+evidence: toolchain -> exit status 0
+evidence: rules-test -> exit status 0
+evidence: validate-live -> exit status 0
+evidence: build-check -> exit status 0
+evidence: check-compose -> exit status 0
+evidence: demo -> exit status 0
+evidence: failure-deploys -> exit status 0
+evidence: interrupted-destroy -> exit status 0
+evidence: incident-drill -> exit status 0
+evidence: incident-drill -> exit status 0
+evidence: restore-drill -> exit status 0
+evidence: restore-drill -> exit status 0
+evidence: fault-drill -> exit status 0
+evidence: check-compose -> exit status 0
+evidence: clean -> exit status 0
+evidence: fresh-clone -> exit status 0
+evidence: negctl -> exit status 0
+evidence: git status --porcelain lines at the end: 0

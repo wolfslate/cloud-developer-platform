@@ -1,0 +1,149 @@
+{
+  "runId": "fault-outage-20261012t183453z-3583308",
+  "kind": "outage",
+  "outcome": "PASS",
+  "label": "drill measurement, not an SLO result",
+  "faultStart": "2026-10-12T18:35:58.460048812Z",
+  "faultEnd": "2026-10-12T18:36:37.921Z",
+  "firstFailure": "2026-10-12T18:35:59.453Z",
+  "lastFailure": "2026-10-12T18:36:31.952Z",
+  "firstSuccessAfter": "2026-10-12T18:36:37.953Z",
+  "recoverySeconds": 0.032,
+  "failures": 66,
+  "failuresOutside": 0,
+  "byOutcome": {
+    "http_error": 66
+  },
+  "maxFailures": 120,
+  "checks": [
+    {
+      "name": "readiness answered 503 during the outage",
+      "pass": true,
+      "detail": "/readyz through the proxy, once a second: map[503:24] (0 = no answer)"
+    },
+    {
+      "name": "the release kept serving",
+      "pass": true,
+      "detail": "serving records/r1 before, records/r1 after; proxy target \"http://127.0.0.1:20000\""
+    }
+  ],
+  "steps": {
+    "postgres started and healthy (host done)": "2026-10-12T18:36:37.921Z",
+    "postgres stopped (host done)": "2026-10-12T18:35:59.325Z"
+  },
+  "phases": [
+    {
+      "name": "before the fault",
+      "from": "2026-10-12T18:34:58.452Z",
+      "to": "2026-10-12T18:35:58.460048812Z",
+      "valid": 120,
+      "failed": 0,
+      "invalid": 2,
+      "byOutcome": {
+        "invalid": 2,
+        "ok": 120
+      },
+      "successRatio": 1,
+      "within250ms": 1,
+      "latencyMs": {
+        "max": 65,
+        "p50": 1,
+        "p90": 5,
+        "p99": 62
+      },
+      "attemptsPerSec": 1.999731742252603
+    },
+    {
+      "name": "fault",
+      "from": "2026-10-12T18:35:58.460048812Z",
+      "to": "2026-10-12T18:36:37.921Z",
+      "valid": 78,
+      "failed": 66,
+      "invalid": 1,
+      "byOutcome": {
+        "http_error": 66,
+        "invalid": 1,
+        "ok": 12
+      },
+      "successRatio": 0.15384615384615385,
+      "within250ms": 0.16666666666666666,
+      "latencyMs": {
+        "max": 314,
+        "p50": 271,
+        "p90": 274,
+        "p99": 314
+      },
+      "attemptsPerSec": 1.9766376038021012
+    },
+    {
+      "name": "after the fault",
+      "from": "2026-10-12T18:36:37.921Z",
+      "to": "2026-10-12T18:37:38.15Z",
+      "valid": 121,
+      "failed": 0,
+      "invalid": 2,
+      "byOutcome": {
+        "invalid": 2,
+        "ok": 121
+      },
+      "successRatio": 1,
+      "within250ms": 1,
+      "latencyMs": {
+        "max": 96,
+        "p50": 3,
+        "p90": 6,
+        "p99": 83
+      },
+      "attemptsPerSec": 2.008998987198858
+    }
+  ],
+  "counts": [
+    {
+      "outcome": "ok",
+      "jsonl": 253,
+      "prometheus": 253,
+      "flagged": false
+    },
+    {
+      "outcome": "http_error",
+      "jsonl": 66,
+      "prometheus": 66,
+      "flagged": false
+    },
+    {
+      "outcome": "timeout",
+      "jsonl": 0,
+      "prometheus": 0,
+      "flagged": false
+    },
+    {
+      "outcome": "conn_error",
+      "jsonl": 0,
+      "prometheus": 0,
+      "flagged": false
+    },
+    {
+      "outcome": "invalid",
+      "jsonl": 5,
+      "prometheus": 5,
+      "flagged": false
+    }
+  ],
+  "flags": null,
+  "meta": {
+    "bounds": "at most 120 failed valid attempts, all between the stop and the first success; first success within 60 s of the start",
+    "commit": "88a8f185aec729e445ccccc614011e24d140500b",
+    "cpus (nproc)": "12",
+    "go": "go version go1.27.2 linux/amd64",
+    "kernel": "Linux 6.8.0-138-generic x86_64",
+    "kind": "fault-outage",
+    "load": "open loop, 2 valid attempts per second (KTD11)",
+    "memory (MemTotal)": "24392428 kB",
+    "observation": "60 s warm-up, 60 s after the start",
+    "outage": "docker compose stop postgres, 30 s after it is done docker compose up --wait postgres (host steps; the restart is accepted into the container baseline); the fault runs from the stop request to the healthy start",
+    "run": "fault-outage-20261012t183453z-3583308",
+    "scope": "local (no Kubernetes, AWS or hosted CI)",
+    "tree changes (git status --porcelain lines)": "0",
+    "write limits": "the service's 5 s write deadline and 4 s lock timeout; the client's 2 s timeout"
+  }
+}

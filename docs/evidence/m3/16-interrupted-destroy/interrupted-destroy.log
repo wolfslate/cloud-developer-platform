@@ -1,0 +1,218 @@
+$ dev platform status records
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+platform status: node answered 404 unknown_service: the node has no state for this service
+interrupted-destroy: unknown-before-lease -> exit status 1
+$ dev platform lease acquire interrupted-destroy-20261012T175827Z-3131478 interrupted-destroy
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+lease acquire: run interrupted-destroy-20261012T175827Z-3131478
+interrupted-destroy: lease -> exit status 0
+$ dev platform status records
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+platform status: node answered 404 unknown_service: the node has no state for this service
+interrupted-destroy: unknown-under-lease -> exit status 1
+$ dev platform create records
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+created services/records from templates/go-records; next: platform build records
+interrupted-destroy: create -> exit status 0
+$ dev platform build records
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+2026/10/12 17:58:36 Using base registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab for ch.local/cloud-developer-platform/services/records/cmd/records
+2026/10/12 17:58:36 git doesn't contain any tags. Tag info will not be available
+2026/10/12 17:58:36 Building ch.local/cloud-developer-platform/services/records/cmd/records for linux/amd64
+2026/10/12 17:58:37 Publishing registry:5000/ch/records:88a8f18
+2026/10/12 17:58:37 existing blob: sha256:990a9c434e5e0f11549a8d4a41a1991e621b04e30cd63269adbc97b1dc38fd7e
+2026/10/12 17:58:37 existing blob: sha256:a5789fc40e828c4e7467626e3f69ec5dea8e5da22fe660db8ae6d16f777b0bbf
+2026/10/12 17:58:37 existing blob: sha256:39dc083afc39bd8dc43d456fe7ff7d39292e593bb2769972c11bb2e5f9119386
+2026/10/12 17:58:37 existing blob: sha256:bf7a4185f01524837d19abde915ffde84e64368b250f5b5e9f6f75aea62a11d4
+2026/10/12 17:58:37 existing blob: sha256:2780920e5dbfbe103d03a583ed75345306e572ec5a48cb10361f046767d9f29a
+2026/10/12 17:58:37 existing blob: sha256:7c12895b777bcaa8ccae0605b4de635b68fc32d60fa08f421dc3818bf55ee212
+2026/10/12 17:58:37 existing blob: sha256:3214acf345c0cc6bbdb56b698a41ccdefc624a09d6beb0d38b5de0b2303ecaf4
+2026/10/12 17:58:37 existing blob: sha256:52630fc75a18675c530ed9eba5f55eca09b03e91bd5bc15307918bbc1a7e7296
+2026/10/12 17:58:37 existing blob: sha256:dd64bf2dd177757451a98fcdc999a339c35dee5d9872d8f4dc69c8f3c4dd0112
+2026/10/12 17:58:37 existing blob: sha256:b839dfae01f66e15c6a8b63520557ed315bdfe036342fa7a0c537259f10d7a9a
+2026/10/12 17:58:37 existing blob: sha256:dcaa5a89b0ccda4b283e16d0b4d0891cd93d5fe05c6798f7806781a6a2d84354
+2026/10/12 17:58:37 existing blob: sha256:96ed2737ae312e0bc637b40783f7c2f23416cb72ca957aa01855f1614278e64b
+2026/10/12 17:58:37 existing blob: sha256:a0c910a18b95ab794a687a32c84d972dd19c16bf0529b1b498d9af077feda783
+2026/10/12 17:58:37 existing blob: sha256:263dd3ceb8f40def47f43ce55c2d3d19bf1523a27a408197f793e58fb9538c32
+2026/10/12 17:58:37 existing blob: sha256:5b5de7a993e57133e7e653b73bcf6d4fc42f711b5aec1a0903b73f9a1c90d5a1
+2026/10/12 17:58:37 registry:5000/ch/records:88a8f18: digest: sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1 size: 2768
+2026/10/12 17:58:37 Published registry:5000/ch/records:88a8f18@sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1
+registry:5000/ch/records:88a8f18@sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1
+built registry:5000/ch/records@sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1 (tag 88a8f18); wrote services/records/service.yaml
+recorded registry:5000/ch/records@sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1 with the node (operation op-20)
+interrupted-destroy: build -> exit status 0
+$ dev platform deploy services/records/service.yaml
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+helm: rendered and schema-validated against Kubernetes 1.34.1 (sha256:a055091037eee3c46efbdbbcf615658739e6087ecd37df6e4634a32a3872d1fc); not installed (B1)
+deploy records succeeded: release records/r1 (operation op-21)
+interrupted-destroy: deploy -> exit status 0
+$ dev platform lease heartbeat interrupted-destroy-20261012T175827Z-3131478
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+lease heartbeat: run interrupted-destroy-20261012T175827Z-3131478
+interrupted-destroy: heartbeat -> exit status 0
+$ dev platform status records
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+service records
+operation op-21 deploy succeeded release records/r1
+serving: records/r1 phase serving slot a proxy http://127.0.0.1:20000
+  digest sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1
+  manifest sha256:ff73f70504e729f2d61b5d422ce7d12cd49d2f5d598c73c67899496057be247e
+  helm sha256:a055091037eee3c46efbdbbcf615658739e6087ecd37df6e4634a32a3872d1fc
+  config sha256:21ee889bb02dcbab7ff1b78b0f9a4e0eb9620b9cc864b34dd232434fc99777f4
+  resources requests cpu 100m memory 64Mi, limits cpu 250m memory 128Mi: declared, not enforced (local node); GOMEMLIMIT and GOMAXPROCS are set from the limits
+  credentials: not isolated (local node): release processes share the node's user
+releases:
+  records/r1 deploy serving run interrupted-destroy-20261012T175827Z-3131478 digest sha256:7bd9048d829b
+interrupted-destroy: own-before-destroy -> exit status 0
+$ scripts/stack-baseline.sh pre-action node runs/interrupted-destroy-20261012T175827Z-3131478/node-pre-action.txt
+pre-action node: node fbe854e79c27dbf76dbd27fe45b943af4c5c7b7189409efd08e7006d808ec8d4 2026-10-12T17:47:17.231352025Z; max=0 oom=0 oom_kill=0
+interrupted-destroy: pre-action -> exit status 0
+$ dev platform destroy records --timeout 1s
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+platform: operation op-22 still running after 1s; it continues on the node (platform status records)
+interrupted-destroy: destroy-start -> exit status 1
+$ docker compose kill node
+ Container ch-cloud-developer-platform-node-1  Killing
+ Container ch-cloud-developer-platform-node-1  Killed
+interrupted-destroy: kill -> exit status 0
+$ docker compose up -d --wait node
+ Container ch-cloud-developer-platform-registry-1  Running
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-postgres-1  Running
+ Container ch-cloud-developer-platform-node-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-postgres-1  Waiting
+ Container ch-cloud-developer-platform-registry-1  Waiting
+ Container ch-cloud-developer-platform-registry-1  Healthy
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-postgres-1  Healthy
+ Container ch-cloud-developer-platform-node-1  Starting
+ Container ch-cloud-developer-platform-node-1  Started
+ Container ch-cloud-developer-platform-node-1  Waiting
+ Container ch-cloud-developer-platform-postgres-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-registry-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-registry-1  Healthy
+ Container ch-cloud-developer-platform-postgres-1  Healthy
+ Container ch-cloud-developer-platform-node-1  Healthy
+interrupted-destroy: node-up -> exit status 0
+$ scripts/stack-baseline.sh accept node interrupted-destroy interrupted-destroy-20261012T175827Z-3131478 killed and restarted the node on purpose runs/interrupted-destroy-20261012T175827Z-3131478/node-pre-action.txt
+2026-10-12T17:58:53Z ch-cloud-developer-platform accepted node fbe854e79c27dbf76dbd27fe45b943af4c5c7b7189409efd08e7006d808ec8d4 2026-10-12T17:58:48.253245532Z (pre: max=0 oom=0 oom_kill=0): interrupted-destroy interrupted-destroy-20261012T175827Z-3131478 killed and restarted the node on purpose
+interrupted-destroy: accept -> exit status 0
+$ dev platform status records
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+service records
+operation op-22 destroy failed (node_restart) release none
+destroy: in progress (rerun platform destroy to continue)
+serving: records/r1 phase serving slot a proxy none
+  digest sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1
+  manifest sha256:ff73f70504e729f2d61b5d422ce7d12cd49d2f5d598c73c67899496057be247e
+  helm sha256:a055091037eee3c46efbdbbcf615658739e6087ecd37df6e4634a32a3872d1fc
+  config sha256:21ee889bb02dcbab7ff1b78b0f9a4e0eb9620b9cc864b34dd232434fc99777f4
+  resources requests cpu 100m memory 64Mi, limits cpu 250m memory 128Mi: declared, not enforced (local node); GOMEMLIMIT and GOMAXPROCS are set from the limits
+  credentials: not isolated (local node): release processes share the node's user
+releases:
+  records/r1 deploy serving run interrupted-destroy-20261012T175827Z-3131478 digest sha256:7bd9048d829b
+interrupted-destroy: status-after-restart -> exit status 0
+$ dev platform status records
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+service records
+operation op-22 destroy failed (node_restart) release none
+destroy: in progress (rerun platform destroy to continue)
+serving: records/r1 phase serving slot a proxy none
+  digest sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1
+  manifest sha256:ff73f70504e729f2d61b5d422ce7d12cd49d2f5d598c73c67899496057be247e
+  helm sha256:a055091037eee3c46efbdbbcf615658739e6087ecd37df6e4634a32a3872d1fc
+  config sha256:21ee889bb02dcbab7ff1b78b0f9a4e0eb9620b9cc864b34dd232434fc99777f4
+  resources requests cpu 100m memory 64Mi, limits cpu 250m memory 128Mi: declared, not enforced (local node); GOMEMLIMIT and GOMAXPROCS are set from the limits
+  credentials: not isolated (local node): release processes share the node's user
+releases:
+  records/r1 deploy serving run interrupted-destroy-20261012T175827Z-3131478 digest sha256:7bd9048d829b
+interrupted-destroy: own-before-rerun -> exit status 0
+$ dev platform destroy records
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+destroy records succeeded: release none (operation op-23)
+interrupted-destroy: destroy-rerun -> exit status 0
+$ dev platform inventory
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+{
+  "destroyed": [
+    {
+      "finished": "2026-10-12T17:58:59.127Z",
+      "service": "records",
+      "steps": [
+        {
+          "kind": "process",
+          "name": "records/a",
+          "state": "removed"
+        },
+        {
+          "kind": "process",
+          "name": "records/b",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records/r1",
+          "state": "removed"
+        },
+        {
+          "kind": "registry-manifest",
+          "name": "registry:5000/ch/records@sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1",
+          "state": "removed"
+        },
+        {
+          "kind": "database",
+          "name": "records",
+          "state": "removed"
+        }
+      ]
+    }
+  ],
+  "lease": {
+    "acquired": "2026-10-12T17:58:30.789891798Z",
+    "heartbeat": "2026-10-12T17:58:41.857040461Z",
+    "owner": "interrupted-destroy",
+    "runId": "interrupted-destroy-20261012T175827Z-3131478"
+  },
+  "releaseDirs": [],
+  "services": []
+}
+interrupted-destroy: inventory -> exit status 0
+$ dev platform lease release interrupted-destroy-20261012T175827Z-3131478
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+lease release: run interrupted-destroy-20261012T175827Z-3131478
+interrupted-destroy: release -> exit status 0

@@ -1,0 +1,121 @@
+make[1]: Entering directory '/tmp/ch-cdp-fresh.nhZoRE/repo'
+./scripts/stack-baseline.sh up
+ Network ch-cdp-fresh_default  Creating
+ Network ch-cdp-fresh_default  Created
+ Volume "ch-cdp-fresh_loadgen-runs"  Creating
+ Volume "ch-cdp-fresh_loadgen-runs"  Created
+ Volume "ch-cdp-fresh_bootstrap-secrets"  Creating
+ Volume "ch-cdp-fresh_bootstrap-secrets"  Created
+ Volume "ch-cdp-fresh_ops-secrets"  Creating
+ Volume "ch-cdp-fresh_ops-secrets"  Created
+ Volume "ch-cdp-fresh_node-state"  Creating
+ Volume "ch-cdp-fresh_node-state"  Created
+ Volume "ch-cdp-fresh_pg-data"  Creating
+ Volume "ch-cdp-fresh_pg-data"  Created
+ Volume "ch-cdp-fresh_grafana-data"  Creating
+ Volume "ch-cdp-fresh_grafana-data"  Created
+ Volume "ch-cdp-fresh_node-secrets"  Creating
+ Volume "ch-cdp-fresh_node-secrets"  Created
+ Volume "ch-cdp-fresh_registry-data"  Creating
+ Volume "ch-cdp-fresh_registry-data"  Created
+ Volume "ch-cdp-fresh_prometheus-data"  Creating
+ Volume "ch-cdp-fresh_prometheus-data"  Created
+ Container ch-cdp-fresh-prometheus-1  Creating
+ Container ch-cdp-fresh-secrets-init-1  Creating
+ Container ch-cdp-fresh-registry-1  Creating
+ Container ch-cdp-fresh-loadgen-1  Creating
+ Container ch-cdp-fresh-grafana-1  Creating
+ Container ch-cdp-fresh-loadgen-1  Created
+ Container ch-cdp-fresh-registry-1  Created
+ Container ch-cdp-fresh-prometheus-1  Created
+ Container ch-cdp-fresh-secrets-init-1  Created
+ Container ch-cdp-fresh-postgres-1  Creating
+ Container ch-cdp-fresh-grafana-1  Created
+ Container ch-cdp-fresh-postgres-1  Created
+ Container ch-cdp-fresh-node-1  Creating
+ Container ch-cdp-fresh-node-1  Created
+ Container ch-cdp-fresh-loadgen-1  Starting
+ Container ch-cdp-fresh-secrets-init-1  Starting
+ Container ch-cdp-fresh-grafana-1  Starting
+ Container ch-cdp-fresh-registry-1  Starting
+ Container ch-cdp-fresh-prometheus-1  Starting
+ Container ch-cdp-fresh-registry-1  Started
+ Container ch-cdp-fresh-prometheus-1  Started
+ Container ch-cdp-fresh-secrets-init-1  Started
+ Container ch-cdp-fresh-secrets-init-1  Waiting
+ Container ch-cdp-fresh-grafana-1  Started
+ Container ch-cdp-fresh-loadgen-1  Started
+ Container ch-cdp-fresh-secrets-init-1  Exited
+ Container ch-cdp-fresh-postgres-1  Starting
+ Container ch-cdp-fresh-postgres-1  Started
+ Container ch-cdp-fresh-postgres-1  Waiting
+ Container ch-cdp-fresh-registry-1  Waiting
+ Container ch-cdp-fresh-secrets-init-1  Waiting
+ Container ch-cdp-fresh-secrets-init-1  Exited
+ Container ch-cdp-fresh-registry-1  Healthy
+ Container ch-cdp-fresh-postgres-1  Healthy
+ Container ch-cdp-fresh-node-1  Starting
+ Container ch-cdp-fresh-node-1  Started
+ Container ch-cdp-fresh-secrets-init-1  Waiting
+ Container ch-cdp-fresh-prometheus-1  Waiting
+ Container ch-cdp-fresh-grafana-1  Waiting
+ Container ch-cdp-fresh-node-1  Waiting
+ Container ch-cdp-fresh-registry-1  Waiting
+ Container ch-cdp-fresh-loadgen-1  Waiting
+ Container ch-cdp-fresh-postgres-1  Waiting
+ Container ch-cdp-fresh-secrets-init-1  Exited
+ Container ch-cdp-fresh-postgres-1  Healthy
+ Container ch-cdp-fresh-loadgen-1  Healthy
+ Container ch-cdp-fresh-registry-1  Healthy
+ Container ch-cdp-fresh-prometheus-1  Healthy
+ Container ch-cdp-fresh-node-1  Healthy
+ Container ch-cdp-fresh-grafana-1  Healthy
+stack baseline (runs/.stack-baseline-ch-cdp-fresh):
+grafana 9b667993049ef01b334ea1ac72e09ff8c6f72ebabac369b3fe912a34f5043e88 2026-10-12T18:41:02.403111041Z
+loadgen c618365fe49b41d9e172b15de3fffd8f06a190b3bf128031d7124849947206c1 2026-10-12T18:41:02.403536824Z
+node 3626ea4957b0492129512e7708f1d5cefa02440c450a58cd3f304e2438745252 2026-10-12T18:41:08.758581556Z
+postgres 3e4fbf8f37d6cded6eccccd21462e812c6e9fc26572fb8a41acc24b4f30f6e96 2026-10-12T18:41:03.128349957Z
+prometheus d01254746070b39c6df7d92cc298f9da1222d25b7baa914bcf8eaf3b2551d698 2026-10-12T18:41:02.407448566Z
+registry e16e104a42b835e741eac5a6251dff3e1b7e51a41c79af68ca6f16ac90eb4de7 2026-10-12T18:41:02.404021232Z
+docker compose run --rm dev scripts/mirror-base.sh
+ Volume "ch-cdp-fresh_gomodcache"  Creating
+ Volume "ch-cdp-fresh_gomodcache"  Created
+ Volume "ch-cdp-fresh_gocache"  Creating
+ Volume "ch-cdp-fresh_gocache"  Created
+ Container ch-cdp-fresh-secrets-init-1  Created
+ Container ch-cdp-fresh-secrets-init-1  Starting
+ Container ch-cdp-fresh-secrets-init-1  Started
+2026/10/12 18:41:25 Copying from gcr.io/distroless/static-debian12@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab to registry:5000/ch/base:static-debian12-nonroot
+2026/10/12 18:41:30 pushed blob: sha256:bf7a4185f01524837d19abde915ffde84e64368b250f5b5e9f6f75aea62a11d4
+2026/10/12 18:41:30 pushed blob: sha256:32bade4c2d063980f6835630ef850377c5344ce3cda28aea7a7000dc48ed2bb4
+2026/10/12 18:41:30 pushed blob: sha256:39dc083afc39bd8dc43d456fe7ff7d39292e593bb2769972c11bb2e5f9119386
+2026/10/12 18:41:30 pushed blob: sha256:a5789fc40e828c4e7467626e3f69ec5dea8e5da22fe660db8ae6d16f777b0bbf
+2026/10/12 18:41:31 pushed blob: sha256:990a9c434e5e0f11549a8d4a41a1991e621b04e30cd63269adbc97b1dc38fd7e
+2026/10/12 18:41:31 pushed blob: sha256:2780920e5dbfbe103d03a583ed75345306e572ec5a48cb10361f046767d9f29a
+2026/10/12 18:41:31 pushed blob: sha256:f7c03e5221c3717bfa68250498f74132c03d9d7271f301c9b2a9cfc00fc6e231
+2026/10/12 18:41:31 pushed blob: sha256:fd45f58fd6a9c6d46b6f6e64d09813cbbf417b0fe121e193863761d3fbf4039b
+2026/10/12 18:41:31 pushed blob: sha256:7c12895b777bcaa8ccae0605b4de635b68fc32d60fa08f421dc3818bf55ee212
+2026/10/12 18:41:31 pushed blob: sha256:3214acf345c0cc6bbdb56b698a41ccdefc624a09d6beb0d38b5de0b2303ecaf4
+2026/10/12 18:41:31 pushed blob: sha256:52630fc75a18675c530ed9eba5f55eca09b03e91bd5bc15307918bbc1a7e7296
+2026/10/12 18:41:32 pushed blob: sha256:dd64bf2dd177757451a98fcdc999a339c35dee5d9872d8f4dc69c8f3c4dd0112
+2026/10/12 18:41:32 pushed blob: sha256:b839dfae01f66e15c6a8b63520557ed315bdfe036342fa7a0c537259f10d7a9a
+2026/10/12 18:41:32 pushed blob: sha256:dcaa5a89b0ccda4b283e16d0b4d0891cd93d5fe05c6798f7806781a6a2d84354
+2026/10/12 18:41:32 pushed blob: sha256:96ed2737ae312e0bc637b40783f7c2f23416cb72ca957aa01855f1614278e64b
+2026/10/12 18:41:32 pushed blob: sha256:4db96f2c7ae9e90f3fd5e91cf947d19cced1d8a778d12923113f62c7fff3ec3e
+2026/10/12 18:41:32 pushed blob: sha256:dc4e2544fd6aedcccf61a1142f291bd915288761340e927d64d490af465b7c5b
+2026/10/12 18:41:32 pushed blob: sha256:9fd44c87781be0b4b2873bdd02ddc70d12a74c0f9b329501c9466aad85c0e878
+2026/10/12 18:41:32 pushed blob: sha256:5cc1cdaddf8e8d3624a6608556bbf149ec2654a83c109e829e1ea1153d48aa7a
+2026/10/12 18:41:32 registry:5000/ch/base@sha256:ed55430d277931fc5a82b9994d26933d21dca79b95f4e4290168c4d894da7b3a: digest: sha256:ed55430d277931fc5a82b9994d26933d21dca79b95f4e4290168c4d894da7b3a size: 2672
+2026/10/12 18:41:33 pushed blob: sha256:12aa113e298cbae388b298c0dc163fa1547beba948153b23eb9094e16a07a770
+2026/10/12 18:41:33 registry:5000/ch/base@sha256:52dcfbabb7457ea47c82f6e13af8c8a4a1d9f7b0145142b3ecab20f2b888411d: digest: sha256:52dcfbabb7457ea47c82f6e13af8c8a4a1d9f7b0145142b3ecab20f2b888411d size: 2672
+2026/10/12 18:41:33 pushed blob: sha256:db12ac1b63817ff99bd3b562ca05df5ae5a54fddb9afec1e087a35447ef2a52c
+2026/10/12 18:41:33 registry:5000/ch/base@sha256:06c3c14b7fa252d9f4285242d2d665ce3b51f74b02d3c529464f220f2912aecb: digest: sha256:06c3c14b7fa252d9f4285242d2d665ce3b51f74b02d3c529464f220f2912aecb size: 2672
+2026/10/12 18:41:33 pushed blob: sha256:4b240a6a3ac4742f3e2a38d253ab63630d0ee07b070b4b3e4245ff9a1d597298
+2026/10/12 18:41:33 registry:5000/ch/base@sha256:f8f7116c7de2f0c41b95a8dd068b9a0afb099c0663c9b75192e935d1b8ac4f15: digest: sha256:f8f7116c7de2f0c41b95a8dd068b9a0afb099c0663c9b75192e935d1b8ac4f15 size: 2672
+2026/10/12 18:41:33 pushed blob: sha256:52eb8fc1afbe32d55c5093f879dd4cc69f95aee600168a87d7d606ef4ceea4b5
+2026/10/12 18:41:33 pushed blob: sha256:8047885ae8f9b1ff36456edd80971cb0b0914bc3188ab35c480b5424cb43641b
+2026/10/12 18:41:34 pushed blob: sha256:2e620a304b107f81cf7c24ba653cd0a0300d0344226bb061e1c70a5698ca4aca
+2026/10/12 18:41:34 registry:5000/ch/base@sha256:9154fe977c987d184361dcf0943da6a06505723bf9e9e25289407d434decd6d4: digest: sha256:9154fe977c987d184361dcf0943da6a06505723bf9e9e25289407d434decd6d4 size: 2672
+2026/10/12 18:41:34 registry:5000/ch/base:static-debian12-nonroot: digest: sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab size: 1514
+mirror-base: registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+make[1]: Leaving directory '/tmp/ch-cdp-fresh.nhZoRE/repo'

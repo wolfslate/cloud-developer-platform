@@ -1,0 +1,59 @@
+./scripts/stack-baseline.sh up
+ Container ch-cloud-developer-platform-loadgen-1  Running
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-postgres-1  Running
+ Container ch-cloud-developer-platform-registry-1  Running
+ Container ch-cloud-developer-platform-grafana-1  Running
+ Container ch-cloud-developer-platform-prometheus-1  Running
+ Container ch-cloud-developer-platform-node-1  Running
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-postgres-1  Waiting
+ Container ch-cloud-developer-platform-registry-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-registry-1  Healthy
+ Container ch-cloud-developer-platform-postgres-1  Healthy
+ Container ch-cloud-developer-platform-node-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-prometheus-1  Waiting
+ Container ch-cloud-developer-platform-grafana-1  Waiting
+ Container ch-cloud-developer-platform-postgres-1  Waiting
+ Container ch-cloud-developer-platform-loadgen-1  Waiting
+ Container ch-cloud-developer-platform-registry-1  Waiting
+ Container ch-cloud-developer-platform-prometheus-1  Healthy
+ Container ch-cloud-developer-platform-registry-1  Healthy
+ Container ch-cloud-developer-platform-postgres-1  Healthy
+ Container ch-cloud-developer-platform-loadgen-1  Healthy
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-node-1  Healthy
+ Container ch-cloud-developer-platform-grafana-1  Healthy
+stack baseline (runs/.stack-baseline-ch-cloud-developer-platform):
+grafana 5bba311b7b60c7798a39b013d596c01ececb06e37f49466d53bd7d51fa3dafad 2026-10-12T17:47:10.924913213Z
+loadgen ebdbfedc2fe175d30ebbfd4d6af09cfbc0b0cd402c38fae27f5f4cfc314c4976 2026-10-12T17:47:10.927376313Z
+node fbe854e79c27dbf76dbd27fe45b943af4c5c7b7189409efd08e7006d808ec8d4 2026-10-12T17:58:48.253245532Z
+postgres a18dc42c2b5e86cf4df5887ab7ce9610dd6b6cf11f081c1d10edaa488c228860 2026-10-12T17:47:11.627322009Z
+prometheus 1689c0cb06d15313b24274927191328ddf4af37020f4cac20f02369d47819dbb 2026-10-12T17:47:10.926452675Z
+registry ca4a4bd12c655519ebd06bae6f81d2901cd2d5da6b70fb96fd2d0da7275dd7c9 2026-10-12T17:47:10.922493137Z
+docker compose run --rm dev scripts/mirror-base.sh
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+mirror-base: registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab already present
+mirror-base: registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+./scripts/one-runner.sh ./scripts/drill.sh restore
+drill.sh: run restore-20261012t183101z-3529944: starting the driver in container ch-cdp-drill-restore-20261012t183101z-3529944
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+drill.sh: host step restore-db-up requested
+drill.sh: host step restore-db-up -> exit status 0 at 2026-10-12T18:33:14.037Z
+drill.sh: host step restore-db-remove requested
+drill.sh: host step restore-db-remove -> exit status 0 at 2026-10-12T18:33:15.441Z
+drill.sh: host step restore-db-up requested
+drill.sh: host step restore-db-up -> exit status 0 at 2026-10-12T18:34:21.283Z
+drill.sh: host step restore-db-remove requested
+drill.sh: host step restore-db-remove -> exit status 0 at 2026-10-12T18:34:42.983Z
+drill.sh: run restore-20261012t183101z-3529944: driver exit status 0; outputs in runs/restore-20261012t183101z-3529944

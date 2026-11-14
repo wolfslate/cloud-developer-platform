@@ -1,0 +1,51 @@
+docker compose run --rm dev go test -count=1 -v ./tests/toolchain/
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+=== RUN   TestPinnedToolVersions
+=== RUN   TestPinnedToolVersions/go
+    toolchain_test.go:72: go version go1.27.2 linux/amd64
+=== RUN   TestPinnedToolVersions/ko
+    toolchain_test.go:72: 0.19.1
+=== RUN   TestPinnedToolVersions/crane
+    toolchain_test.go:72: 0.22.1
+=== RUN   TestPinnedToolVersions/helm
+    toolchain_test.go:72: v4.3.0+gbec5b06
+=== RUN   TestPinnedToolVersions/kubeconform
+    toolchain_test.go:72: v0.8.0
+=== RUN   TestPinnedToolVersions/promtool
+    toolchain_test.go:72: promtool, version 3.15.0 (branch: HEAD, revision: 5241a27fe3c6983549fccc32f6e65917408c63cd)
+=== RUN   TestPinnedToolVersions/golangci-lint
+    toolchain_test.go:72: golangci-lint has version 2.14.0 built with go1.27.0 from 114493f9 on 2026-09-24T11:07:15Z
+=== RUN   TestPinnedToolVersions/actionlint
+    toolchain_test.go:72: 1.7.12
+=== RUN   TestPinnedToolVersions/pg_dump
+    toolchain_test.go:72: pg_dump (PostgreSQL) 17.11 (Debian 17.11-0+deb13u1)
+--- PASS: TestPinnedToolVersions (0.24s)
+    --- PASS: TestPinnedToolVersions/go (0.00s)
+    --- PASS: TestPinnedToolVersions/ko (0.07s)
+    --- PASS: TestPinnedToolVersions/crane (0.01s)
+    --- PASS: TestPinnedToolVersions/helm (0.05s)
+    --- PASS: TestPinnedToolVersions/kubeconform (0.01s)
+    --- PASS: TestPinnedToolVersions/promtool (0.02s)
+    --- PASS: TestPinnedToolVersions/golangci-lint (0.06s)
+    --- PASS: TestPinnedToolVersions/actionlint (0.00s)
+    --- PASS: TestPinnedToolVersions/pg_dump (0.02s)
+=== RUN   TestPgDumpPackagePin
+--- PASS: TestPgDumpPackagePin (0.00s)
+=== RUN   TestRunsAsHostUser
+    toolchain_test.go:105: effective uid 1000, HOST_UID 1000
+    toolchain_test.go:113: /home/dev/.cache owned by uid 1000
+    toolchain_test.go:113: /home/dev/go/pkg/mod owned by uid 1000
+=== RUN   TestRunsAsHostUser/bind_mount_file_owner
+    toolchain_test.go:118: /workspace is fuseblk: the mount options fix every file's owner, so ownership proves nothing here
+--- PASS: TestRunsAsHostUser (0.00s)
+    --- SKIP: TestRunsAsHostUser/bind_mount_file_owner (0.00s)
+=== RUN   TestDevSeesOnlyOpsSecrets
+    toolchain_test.go:191: secret mounts in dev (mount point: options): map[/secrets/ops:ro,relatime]
+    toolchain_test.go:208: /secrets/bootstrap: 0 entries
+    toolchain_test.go:208: /secrets/node: 0 entries
+    toolchain_test.go:215: write into /secrets/ops: open /secrets/ops/write-probe: read-only file system
+--- PASS: TestDevSeesOnlyOpsSecrets (0.00s)
+PASS
+ok  	ch.local/cloud-developer-platform/tests/toolchain	0.243s

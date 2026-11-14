@@ -1,0 +1,6 @@
+drill.sh: run fault-outage-20261012t183453z-3583308: starting the driver in container ch-cdp-drill-fault-outage-20261012t183453z-3583308
+drill.sh: host step postgres-stop requested
+drill.sh: host step postgres-stop -> exit status 0 at 2026-10-12T18:35:59.325Z
+drill.sh: host step postgres-start requested
+drill.sh: host step postgres-start -> exit status 0 at 2026-10-12T18:36:37.921Z
+drill.sh: run fault-outage-20261012t183453z-3583308: driver exit status 0; outputs in runs/fault-outage-20261012t183453z-3583308

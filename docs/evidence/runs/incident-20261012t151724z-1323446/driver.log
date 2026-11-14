@@ -1,0 +1,27 @@
+2026-10-12T15:17:25.905Z incident: incident: records unknown to the node before the lease -> ok
+2026-10-12T15:17:26.337Z incident: incident: lease-acquire -> exit status 0
+2026-10-12T15:17:26.339Z incident: incident: records unknown to the node under the lease -> ok
+2026-10-12T15:17:26.474Z incident: incident: create -> exit status 0
+2026-10-12T15:17:27.710Z incident: incident: build -> exit status 0
+2026-10-12T15:17:29.948Z incident: incident: build-drillbad -> exit status 0
+2026-10-12T15:17:30.077Z incident: incident: validate -> exit status 0
+2026-10-12T15:17:30.201Z incident: incident: validate-drillbad -> exit status 0
+2026-10-12T15:17:31.442Z incident: incident: deploy-good -> exit status 0
+2026-10-12T15:17:31.473Z incident: phase warmup
+2026-10-12T15:23:31.480Z incident: phase fault
+2026-10-12T15:23:38.733Z incident: incident: deploy-drillbad -> exit status 0
+2026-10-12T15:23:38.736Z incident: fault: records/r2 switched in at 2026-10-12T15:23:32.848Z
+2026-10-12T15:33:34.430Z incident: the alert did not fire within 600s; rolling back anyway
+2026-10-12T15:33:34.430Z incident: phase recovery
+2026-10-12T15:33:40.737Z incident: incident: rollback -> exit status 0
+2026-10-12T15:33:40.738Z incident: recovery action: records/r3 switched in at 2026-10-12T15:33:35.458Z
+2026-10-12T15:38:42.695Z incident: recovered at 2026-10-12T15:38:35.458Z
+2026-10-12T15:38:42.695Z incident: phase end
+2026-10-12T15:38:42.697Z incident: load stop: <nil>
+2026-10-12T15:38:54.779Z incident: outcome FAIL: alert_not_fired
+2026-10-12T15:38:54.779Z incident: incident: FAIL drill outcome FAIL: alert_not_fired
+2026-10-12T15:38:54.780Z incident: incident: every release of records carries run incident-20261012t151724z-1323446 -> ok
+2026-10-12T15:39:00.983Z incident: incident: destroy -> exit status 0
+2026-10-12T15:39:01.135Z incident: incident: inventory -> exit status 0
+2026-10-12T15:39:01.268Z incident: incident: lease-release -> exit status 0
+2026-10-12T15:39:01.268Z incident: drill failed: drill outcome FAIL: alert_not_fired

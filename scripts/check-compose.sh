@@ -57,7 +57,7 @@ grafana - up 200000000 402653184 472 472 null volume:grafana-data:/var/lib/grafa
 # jobs.base-image label, ID70), and only while memory.stat `anon` stays at or below
 # 80% of the cap, which check-compose reads for every waived service.
 # OOM (memory.events oom, oom_kill, State.OOMKilled) is never waived.
-max_waivers="grafana|402653184|grafana/grafana:13.2.3@sha256:b28bae15e219c998fb0e0424ed724930cc61b1f61fb404d47c862f9a23f9e572|anon 187-231 MiB (49-60% of the cap) over 5 minutes after a fresh start on 2026-10-12, while max rose to 17131 within the first minute|page cache fills the rest of the cap and the kernel reclaims it (oom=0)|retire when a fresh start keeps memory.events max at 0 over an hour"
+max_waivers="grafana|402653184|grafana/grafana:13.2.3@sha256:b28bae15e219c998fb0e0424ed724930cc61b1f61fb404d47c862f9a23f9e572|anon 188-231 MiB (49-60% of the cap) in 30 samples over 5 minutes after a fresh start of the built image (base pinned in the Dockerfile) on 2026-10-12, docs/evidence/m3/05-sample-memory-grafana.txt; max 20020 at the first sample, 43123 at the last|page cache fills the rest of the cap and the kernel reclaims it (oom=0)|retire when a fresh start keeps memory.events max at 0 over an hour"
 anon_bound_pct=80
 
 for s in $(docker compose --profile '*' config --services); do

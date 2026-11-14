@@ -1,0 +1,2 @@
+ Container ch-cloud-developer-platform-node-1  Killing
+ Container ch-cloud-developer-platform-node-1  Killed

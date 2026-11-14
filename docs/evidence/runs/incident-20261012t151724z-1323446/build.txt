@@ -1,0 +1,45 @@
+2026/10/12 15:17:26 Using base registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab for ch.local/cloud-developer-platform/services/records/cmd/records
+2026/10/12 15:17:26 git doesn't contain any tags. Tag info will not be available
+git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M Makefile
+ M internal/node/runtime.go
+ M internal/node/secrets.go
+ M internal/node/secrets_test.go
+ M internal/report/incident.go
+?? cmd/drill/
+?? docs/runbooks/incident.md
+?? docs/runbooks/restore.md
+?? drill
+?? drills/
+?? internal/contracts/backup.go
+?? internal/contracts/backup_test.go
+?? internal/drill/
+?? internal/report/fault.go
+?? internal/report/fault_test.go
+?? internal/report/restore.go
+?? internal/report/restore_test.go
+?? scripts/drill.sh
+
+2026/10/12 15:17:26 Building ch.local/cloud-developer-platform/services/records/cmd/records for linux/amd64
+2026/10/12 15:17:27 Publishing registry:5000/ch/records:55f7970-dirty
+2026/10/12 15:17:27 existing blob: sha256:990a9c434e5e0f11549a8d4a41a1991e621b04e30cd63269adbc97b1dc38fd7e
+2026/10/12 15:17:27 existing blob: sha256:a5789fc40e828c4e7467626e3f69ec5dea8e5da22fe660db8ae6d16f777b0bbf
+2026/10/12 15:17:27 existing blob: sha256:39dc083afc39bd8dc43d456fe7ff7d39292e593bb2769972c11bb2e5f9119386
+2026/10/12 15:17:27 existing blob: sha256:bf7a4185f01524837d19abde915ffde84e64368b250f5b5e9f6f75aea62a11d4
+2026/10/12 15:17:27 existing blob: sha256:2780920e5dbfbe103d03a583ed75345306e572ec5a48cb10361f046767d9f29a
+2026/10/12 15:17:27 existing blob: sha256:7c12895b777bcaa8ccae0605b4de635b68fc32d60fa08f421dc3818bf55ee212
+2026/10/12 15:17:27 existing blob: sha256:3214acf345c0cc6bbdb56b698a41ccdefc624a09d6beb0d38b5de0b2303ecaf4
+2026/10/12 15:17:27 existing blob: sha256:52630fc75a18675c530ed9eba5f55eca09b03e91bd5bc15307918bbc1a7e7296
+2026/10/12 15:17:27 existing blob: sha256:dd64bf2dd177757451a98fcdc999a339c35dee5d9872d8f4dc69c8f3c4dd0112
+2026/10/12 15:17:27 existing blob: sha256:b839dfae01f66e15c6a8b63520557ed315bdfe036342fa7a0c537259f10d7a9a
+2026/10/12 15:17:27 existing blob: sha256:dcaa5a89b0ccda4b283e16d0b4d0891cd93d5fe05c6798f7806781a6a2d84354
+2026/10/12 15:17:27 existing blob: sha256:96ed2737ae312e0bc637b40783f7c2f23416cb72ca957aa01855f1614278e64b
+2026/10/12 15:17:27 existing blob: sha256:e9faa18fa1f1dfc6d753f7a818bfd84e080641b732d68c899f88ca1c06d073cb
+2026/10/12 15:17:27 existing blob: sha256:bb236736e62dc325eb34d5c2d0461147fa66bb7fda376015c6e74ba484d591d7
+2026/10/12 15:17:27 existing blob: sha256:7feae9548f6054918107def3683eda3a965d60c461ab983ec8f5badc34a5b421
+2026/10/12 15:17:27 registry:5000/ch/records:55f7970-dirty: digest: sha256:b57756fc3a5f9b00d3c6c734ca92dd6aaf4b3d1ea5e0afc1821a7644d2491c34 size: 2768
+2026/10/12 15:17:27 Published registry:5000/ch/records:55f7970-dirty@sha256:b57756fc3a5f9b00d3c6c734ca92dd6aaf4b3d1ea5e0afc1821a7644d2491c34
+registry:5000/ch/records:55f7970-dirty@sha256:b57756fc3a5f9b00d3c6c734ca92dd6aaf4b3d1ea5e0afc1821a7644d2491c34
+built registry:5000/ch/records@sha256:b57756fc3a5f9b00d3c6c734ca92dd6aaf4b3d1ea5e0afc1821a7644d2491c34 (tag 55f7970-dirty); wrote services/records/service.yaml
+recorded registry:5000/ch/records@sha256:b57756fc3a5f9b00d3c6c734ca92dd6aaf4b3d1ea5e0afc1821a7644d2491c34 with the node (operation op-23)
