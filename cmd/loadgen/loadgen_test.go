@@ -457,14 +457,13 @@ func TestConcurrencyCapLogsUnsentAttempts(t *testing.T) {
 	attempts, _ := readLog(t, r.log.Path())
 	unsent, sent := 0, 0
 	for _, a := range attempts {
-		switch {
-		case a.Op == "unsent":
-			unsent++
-			if a.Outcome != OutcomeConnError || a.Detail != "concurrency_cap" || a.Status != 0 || !Valid(a.Outcome) {
-				t.Fatalf("unsent attempt %+v", a.Attempt)
-			}
-		default:
+		if a.Op != "unsent" {
 			sent++
+			continue
+		}
+		unsent++
+		if a.Outcome != OutcomeConnError || a.Detail != "concurrency_cap" || a.Status != 0 || !Valid(a.Outcome) {
+			t.Fatalf("unsent attempt %+v", a.Attempt)
 		}
 	}
 	if unsent == 0 || sent == 0 {
