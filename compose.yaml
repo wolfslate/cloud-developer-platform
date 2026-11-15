@@ -198,6 +198,9 @@ services:
     mem_limit: 256m
     memswap_limit: 256m
     labels: *labels
+    depends_on:
+      secrets-init:
+        condition: service_completed_successfully
     environment:
       POSTGRES_PASSWORD_FILE: /secrets/restore-db-superuser
       PGDATA: /var/lib/postgresql/data/pgdata
@@ -231,6 +234,9 @@ services:
     mem_limit: 128m
     memswap_limit: 128m
     labels: *labels
+    depends_on:
+      secrets-init:
+        condition: service_completed_successfully
     environment:
       LOADGEN_TARGET: http://node:8080
       LOADGEN_TOKEN_FILE: /secrets/loadgen-control-token

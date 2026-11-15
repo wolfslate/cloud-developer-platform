@@ -6,6 +6,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -33,6 +34,9 @@ func TestMain(m *testing.M) {
 			os.Exit(2)
 		}
 		_ = os.WriteFile(os.Getenv("HELPER_OUT"), []byte(strconv.Itoa(cmd.Process.Pid)), 0o600)
+		os.Exit(0)
+	case "dump-env":
+		_ = os.WriteFile(os.Getenv("HELPER_OUT"), []byte(strings.Join(os.Environ(), "\n")), 0o600)
 		os.Exit(0)
 	case "env":
 		_ = os.WriteFile(os.Getenv("HELPER_OUT"), []byte(os.Getenv("ONLY")+"|"+os.Getenv("HOME")), 0o600)

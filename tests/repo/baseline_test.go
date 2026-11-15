@@ -14,7 +14,7 @@ import (
 // $SHIM/up.sh and exits with its status.
 const dockerShim = `#!/bin/sh
 case $1 in
-  ps) cat "$SHIM/running"; [ "$2" != -a ] || cat "$SHIM/stopped" 2>/dev/null; true ;;
+  ps) cat "$SHIM/running"; case "$*" in *"-a --filter status=created"*) cat "$SHIM/stopped" 2>/dev/null ;; esac; true ;;
   inspect)
     shift; fmt=$2; shift 2
     for id in "$@"; do

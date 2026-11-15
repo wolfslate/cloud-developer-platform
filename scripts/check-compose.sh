@@ -147,8 +147,10 @@ while read -r svc profile start cpus mem user puid groups mounts; do
   inspected=$((inspected + 1))
   # The container must be the one make up recorded (stack-baseline.sh): a
   # restart or recreation would reset its memory.events unseen.
+  # Only long-running services: a one-shot (secrets-init) runs again on
+  # every up, so its identity changes by design.
   recorded=
-  if [ -f "$baseline" ]; then
+  if [ -f "$baseline" ] && [ "$start" = up ]; then
     recorded=$(awk -v s="$svc" '$1 == s { print $2 " " $3 }' "$baseline")
   fi
   if [ -n "$recorded" ]; then

@@ -27,9 +27,14 @@ fail() { echo "stack-baseline: $*" >&2; exit 1; }
 
 # snapshot [-a]: "service id started_at" for each running service container
 # of the project (one-off dev containers excluded); with -a, also those that
-# are created but not running (a failed up leaves such containers).
+# were created and never started (a failed up leaves such containers).
+# Exited one-shots (secrets-init) are never recorded: every up runs them
+# again.
 snapshot() {
-  ids=$(docker ps ${1:-} -q --no-trunc --filter "label=com.docker.compose.project=$project" \
+  created=
+  [ "${1:-}" != -a ] || created="-a --filter status=created --filter status=running"
+  # shellcheck disable=SC2086
+  ids=$(docker ps $created -q --no-trunc --filter "label=com.docker.compose.project=$project" \
     --filter "label=com.docker.compose.oneoff=False")
   [ -n "$ids" ] || return 0
   # shellcheck disable=SC2086

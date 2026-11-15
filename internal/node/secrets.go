@@ -72,6 +72,15 @@ func (s *Secrets) Owner(service string) string {
 	return owner
 }
 
+// Endpoint is the database endpoint a service's processes get (the release
+// and its migrate run): its target's host and its identity's database. It
+// never comes from the manifest, which may not set these names (ID87).
+func (s *Secrets) Endpoint(service string) []string {
+	t := s.target(service)
+	db, _, _, _ := dbNames(t.Identity)
+	return []string{"DATABASE_HOST=" + t.Host, "DATABASE_PORT=5432", "DATABASE_NAME=" + db}
+}
+
 // Alias reports whether service runs under another service's identity.
 func (s *Secrets) Alias(service string) bool { return s.target(service).Identity != service }
 
@@ -298,11 +307,7 @@ func (s *Secrets) Materialize(service string, refs map[string]string, dir, dbUse
 		if pairOf(name) {
 			// The member's file: <svc>-db-app-a or -b, after the role's suffix.
 			file = name + "-" + active[len(active)-1:]
-			// The endpoint comes from the service's database target, never
-			// from the manifest, which may not set these (ID87).
-			t := s.target(service)
-			db, _, _, _ := dbNames(t.Identity)
-			env = append(env, "DATABASE_USER="+active, "DATABASE_HOST="+t.Host, "DATABASE_PORT=5432", "DATABASE_NAME="+db)
+			env = append(append(env, "DATABASE_USER="+active), s.Endpoint(service)...)
 		}
 		value, err := s.readValue(file)
 		if err != nil {

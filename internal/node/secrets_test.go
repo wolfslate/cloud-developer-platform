@@ -2,6 +2,8 @@ package node
 
 import (
 	"context"
+
+	"ch.local/cloud-developer-platform/internal/contracts"
 	"errors"
 	"os"
 	"path/filepath"
@@ -100,6 +102,13 @@ func TestRestoreTargetUsesItsIdentityOnItsServer(t *testing.T) {
 	if v, err := s.Version("records-restore-db-app"); err != nil || v != 1 {
 		t.Fatalf("version of the alias: %v %v", v, err)
 	}
+	// The migrate run gets the same pinned endpoint as the release.
+	if got := strings.Join(s.Endpoint("records-restore"), " "); got != "DATABASE_HOST=restore-db DATABASE_PORT=5432 DATABASE_NAME=records" {
+		t.Fatalf("endpoint %q", got)
+	}
+	if got := strings.Join(s.Endpoint("records"), " "); got != "DATABASE_HOST=postgres DATABASE_PORT=5432 DATABASE_NAME=records" {
+		t.Fatalf("live endpoint %q", got)
+	}
 	if o := s.Owner("records-restore"); o != "records_owner" {
 		t.Fatalf("owner %s", o)
 	}
@@ -161,5 +170,34 @@ func TestDropDatabaseOnAnUnreachableServerIsRetained(t *testing.T) {
 	kept := &DestroyStep{}
 	if err := databaseStep(kept, []string{"role:records_owner"}, nil); err != nil || kept.State != StepKept {
 		t.Fatalf("kept %+v", kept)
+	}
+}
+
+// The migrate run gets the database endpoint from the service's target, not
+// from the manifest (which may not set it, ID87): for the restore instance,
+// restore-db and the identity's database, as the owner role.
+func TestMigrateGetsThePinnedEndpoint(t *testing.T) {
+	dir := t.TempDir()
+	for _, n := range []string{"records-db-owner", "records-db-app-a", "records-db-app-b"} {
+		_ = os.WriteFile(filepath.Join(dir, n), []byte("v-"+n), 0o600)
+	}
+	sec := NewSecrets(dir, t.TempDir(), t.TempDir(), "postgres")
+	sec.SetTarget("records-restore", DBTarget{Host: "restore-db", SuperuserFile: "/x", Identity: "records"})
+	rt := NewRealRuntime(Config{StateDir: t.TempDir(), Services: []string{"records", "records-restore"}}, sec)
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "env")
+	rel := &Release{ReleaseRecord: contracts.ReleaseRecord{ServiceID: "records-restore", ReleaseID: "records-restore/r1"},
+		Manifest: &contracts.Manifest{Env: map[string]string{"NODE_TEST_HELPER": "dump-env", "HELPER_OUT": out}}}
+	if err := rt.migrate(context.Background(), rel, self, t.TempDir(), filepath.Join(t.TempDir(), "log")); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(out)
+	for _, want := range []string{"DATABASE_HOST=restore-db", "DATABASE_PORT=5432", "DATABASE_NAME=records", "DATABASE_USER=records_owner"} {
+		if !strings.Contains("\n"+string(b)+"\n", "\n"+want+"\n") {
+			t.Errorf("migrate's environment lacks %s:\n%s", want, b)
+		}
 	}
 }
