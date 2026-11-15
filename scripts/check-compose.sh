@@ -318,10 +318,22 @@ for job in loadgen records node; do
 done
 echo "check-compose: observed prometheus rules RecordsFailureRatioHigh and LoadgenTelemetryMissing loaded; targets for loadgen, records, node"
 
-# The provisioned dashboard and data source load (plan U11).
-dash=$(docker exec "$dev" curl -s -o /dev/null -w '%{http_code}' http://grafana:3000/api/dashboards/uid/records || true)
+# The provisioned dashboard and data source load (plan U11). Grafana's
+# health check passes before provisioning has finished, so each is polled
+# for up to 30 s and judged on its last answer.
+grafana_code() {
+  i=0 code=000
+  while [ "$i" -lt 30 ]; do
+    code=$(docker exec "$dev" curl -s -o /dev/null -w '%{http_code}' "$1" || true)
+    [ "$code" != 200 ] || break
+    sleep 1
+    i=$((i + 1))
+  done
+  echo "$code"
+}
+dash=$(grafana_code http://grafana:3000/api/dashboards/uid/records)
 [ "$dash" = 200 ] || fail "grafana: the records dashboard answered $dash, want 200"
-ds=$(docker exec "$dev" curl -s -o /dev/null -w '%{http_code}' http://grafana:3000/api/datasources/uid/prometheus/health || true)
+ds=$(grafana_code http://grafana:3000/api/datasources/uid/prometheus/health)
 [ "$ds" = 200 ] || fail "grafana: the Prometheus data source health answered $ds, want 200"
 echo "check-compose: observed grafana dashboard records=$dash, data source prometheus health=$ds"
 
