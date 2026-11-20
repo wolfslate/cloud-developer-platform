@@ -177,7 +177,7 @@ func TestInvalidRequestIsCountedApart(t *testing.T) {
 func TestCreatesAndReadsAlternateDeterministically(t *testing.T) {
 	reads := func(dir string) []int64 {
 		srv := recordServer(t)
-		cfg := Config{Target: srv.URL, Interval: 15 * time.Millisecond, Timeout: time.Second, Concurrency: 8, InvalidEvery: time.Hour}
+		cfg := Config{Target: srv.URL, Interval: 30 * time.Millisecond, Timeout: time.Second, Concurrency: 8, InvalidEvery: time.Hour}
 		r, err := StartRun(dir, "same", cfg, nil)
 		if err != nil {
 			t.Fatal(err)

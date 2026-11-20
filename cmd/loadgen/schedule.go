@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -47,7 +48,7 @@ type Run struct {
 	rng    *rand.Rand // seeded from the run ID: the same run ID reads the same IDs
 
 	mu     sync.Mutex
-	acked  []int64 // record IDs created and acknowledged in this run
+	acked  []int64 // record IDs created and acknowledged in this run, sorted
 	paused bool
 	phase  string
 
@@ -243,8 +244,11 @@ func (r *Run) send(seq int64, op, key, method, path string, body io.Reader, idem
 				return a
 			}
 			a.RecordID = created.ID
+			// Kept in ID order, so a read's choice does not depend on
+			// which of two concurrent creates finished first.
 			r.mu.Lock()
-			r.acked = append(r.acked, created.ID)
+			i, _ := slices.BinarySearch(r.acked, created.ID)
+			r.acked = slices.Insert(r.acked, i, created.ID)
 			r.mu.Unlock()
 		}
 	}
