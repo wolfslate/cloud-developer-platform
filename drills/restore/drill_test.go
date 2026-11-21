@@ -89,7 +89,7 @@ func TestHygieneCheckFailsWhenAFactIsLost(t *testing.T) {
 			"records_app_a": "lock_timeout=4s,statement_timeout=10s",
 			"records_app_b": "lock_timeout=4s,statement_timeout=10s",
 			"records_owner": "lock_timeout=10s,statement_timeout=60s",
-		}}
+		}, CanLogin: map[string]bool{"records_app_a": true, "records_app_b": false}, Active: "records_app_a"}
 	}
 	if c := good().Check(); !c.Pass {
 		t.Fatalf("a correct restore: %+v", c)
@@ -101,6 +101,9 @@ func TestHygieneCheckFailsWhenAFactIsLost(t *testing.T) {
 		"a member lost its lock timeout": func(h *Hygiene) { h.Settings["records_app_a"] = "statement_timeout=10s" },
 		"a member has no settings":       func(h *Hygiene) { delete(h.Settings, "records_app_b") },
 		"the owner lost its timeouts":    func(h *Hygiene) { h.Settings["records_owner"] = "" },
+		"the inactive member can log in": func(h *Hygiene) { h.CanLogin["records_app_b"] = true },
+		"the active member cannot":       func(h *Hygiene) { h.CanLogin["records_app_a"] = false },
+		"no active member known":         func(h *Hygiene) { h.Active = "" },
 	} {
 		h := good()
 		mutate(&h)

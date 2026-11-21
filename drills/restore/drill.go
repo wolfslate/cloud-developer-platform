@@ -376,7 +376,13 @@ func Run(ctx context.Context, e *drill.Env, cfg Config) (err error) {
 	}
 	tl.Target = dst
 	tl.Checks = Compare(src, dst)
-	tl.Checks = append(tl.Checks, hygieneCheck(ctx, cr))
+	var pair struct {
+		ActiveMember string `json:"activeMember"`
+	}
+	if err := e.Node(http.MethodGet, "/v1/secrets/"+svc+"-db-app", nil, &pair); err != nil {
+		return e.Fail("the active member: %v", err)
+	}
+	tl.Checks = append(tl.Checks, hygieneCheck(ctx, cr, pair.ActiveMember))
 	tl.Checks = append(tl.Checks, replayChecks(e, cfg, src)...)
 	tl.VerifiedTS = time.Now().UTC()
 	tl.Steps["verification ended"] = tl.VerifiedTS
@@ -549,6 +555,8 @@ func negatives(ctx context.Context, e *drill.Env, cr *creds, dump string, m cont
 type Hygiene struct {
 	TempA, TempB, TempOps, TempPublic bool
 	Settings                          map[string]string // role -> rolconfig, comma-joined
+	CanLogin                          map[string]bool   // member role -> rolcanlogin
+	Active                            string            // the active member, from the node
 }
 
 // Check judges the facts: TEMPORARY for nobody but the owner; the login
@@ -565,17 +573,26 @@ func (h Hygiene) Check() report.Check {
 		}
 		return true
 	}
-	pass := !h.TempA && !h.TempB && !h.TempOps && !h.TempPublic &&
+	// Only the active member may log in; the other (the member a rotation
+	// retired, or the one never used yet) is NOLOGIN on the restored server.
+	logins := h.Active != "" && h.CanLogin[h.Active]
+	for _, m := range []string{"records_app_a", "records_app_b"} {
+		if m != h.Active && h.CanLogin[m] {
+			logins = false
+		}
+	}
+	pass := logins && !h.TempA && !h.TempB && !h.TempOps && !h.TempPublic &&
 		has("records_app_a", "lock_timeout=4s", "statement_timeout=10s") && has("records_app_b", "lock_timeout=4s", "statement_timeout=10s") &&
 		has("records_owner", "lock_timeout=10s") &&
 		(has("records_owner", "statement_timeout=60s") || has("records_owner", "statement_timeout=1min"))
 	return report.Check{Name: "privilege hygiene after restore", Pass: pass,
-		Detail: fmt.Sprintf("TEMPORARY on records: records_app_a %v, records_app_b %v, platform_ops %v, PUBLIC %v; settings %v (catalog read as restore-db's superuser)",
-			h.TempA, h.TempB, h.TempOps, h.TempPublic, h.Settings)}
+		Detail: fmt.Sprintf("TEMPORARY on records: records_app_a %v, records_app_b %v, platform_ops %v, PUBLIC %v; settings %v; rolcanlogin %v with %s active (catalog read as restore-db's superuser)",
+			h.TempA, h.TempB, h.TempOps, h.TempPublic, h.Settings, h.CanLogin, h.Active)}
 }
 
-// hygieneCheck reads the facts from the restored server and judges them.
-func hygieneCheck(ctx context.Context, cr *creds) report.Check {
+// hygieneCheck reads the facts from the restored server and judges them;
+// active is the member the node says is active.
+func hygieneCheck(ctx context.Context, cr *creds, active string) report.Check {
 	c := report.Check{Name: "privilege hygiene after restore"}
 	conn, err := cr.target(ctx, "records")
 	if err != nil {
@@ -583,7 +600,7 @@ func hygieneCheck(ctx context.Context, cr *creds) report.Check {
 		return c
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
-	h := Hygiene{Settings: map[string]string{}}
+	h := Hygiene{Settings: map[string]string{}, CanLogin: map[string]bool{}, Active: active}
 	if err := conn.QueryRow(ctx, `SELECT has_database_privilege('records_app_a', 'records', 'TEMPORARY'),
 		has_database_privilege('records_app_b', 'records', 'TEMPORARY'),
 		has_database_privilege('platform_ops', 'records', 'TEMPORARY'),
@@ -592,7 +609,7 @@ func hygieneCheck(ctx context.Context, cr *creds) report.Check {
 		c.Detail = "TEMPORARY: " + err.Error()
 		return c
 	}
-	rows, err := conn.Query(ctx, `SELECT rolname, coalesce(array_to_string(rolconfig, ','), '') FROM pg_roles WHERE rolname IN ('records_app_a', 'records_app_b', 'records_owner') ORDER BY rolname`)
+	rows, err := conn.Query(ctx, `SELECT rolname, coalesce(array_to_string(rolconfig, ','), ''), rolcanlogin FROM pg_roles WHERE rolname IN ('records_app_a', 'records_app_b', 'records_owner') ORDER BY rolname`)
 	if err != nil {
 		c.Detail = "role settings: " + err.Error()
 		return c
@@ -600,11 +617,15 @@ func hygieneCheck(ctx context.Context, cr *creds) report.Check {
 	defer rows.Close()
 	for rows.Next() {
 		var name, cfg string
-		if err := rows.Scan(&name, &cfg); err != nil {
+		var login bool
+		if err := rows.Scan(&name, &cfg, &login); err != nil {
 			c.Detail = "role settings: " + err.Error()
 			return c
 		}
 		h.Settings[name] = cfg
+		if name != "records_owner" {
+			h.CanLogin[name] = login
+		}
 	}
 	if err := rows.Err(); err != nil {
 		c.Detail = "role settings: " + err.Error()

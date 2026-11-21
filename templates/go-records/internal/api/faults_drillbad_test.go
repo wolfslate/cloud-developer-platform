@@ -35,3 +35,25 @@ func TestDrillbadFailsEveryFourthValidRequest(t *testing.T) {
 	}
 	t.Logf("drillbad build: valid requests that failed: %v of 12", failed)
 }
+
+// A create the drill fault fails leaves no row and no receipt: the store is
+// never called for it, so a retry with the same key creates the record once.
+func TestDrillbadFailedCreateLeavesNoRow(t *testing.T) {
+	h := newHarness(t)
+	var codes []int
+	for i := 1; i <= 4; i++ {
+		codes = append(codes, h.post("k-"+string(rune('0'+i)), `{"n":1}`).Code)
+	}
+	if codes[3] != http.StatusInternalServerError || codes[0] != 201 || codes[1] != 201 || codes[2] != 201 {
+		t.Fatalf("codes %v, want the fourth to fail", codes)
+	}
+	h.store.mu.Lock()
+	stored := len(h.store.creates)
+	h.store.mu.Unlock()
+	if stored != 3 {
+		t.Fatalf("the store saw %d creates, want 3 (none for the failed request)", stored)
+	}
+	if rec := h.post("k-4", `{"n":1}`); rec.Code != 201 || rec.Header().Get("Idempotent-Replay") != "" {
+		t.Fatalf("retry of the failed key: %d replay=%q, want a first creation", rec.Code, rec.Header().Get("Idempotent-Replay"))
+	}
+}
