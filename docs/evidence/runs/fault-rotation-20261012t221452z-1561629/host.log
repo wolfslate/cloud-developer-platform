@@ -1,0 +1,4 @@
+drill.sh: run fault-rotation-20261012t221452z-1561629: starting the driver in container ch-cdp-drill-fault-rotation-20261012t221452z-1561629
+drill.sh: driver exit status 0
+drill.sh: cleanup: removed the driver container ch-cdp-drill-fault-rotation-20261012t221452z-1561629
+drill.sh: run fault-rotation-20261012t221452z-1561629: exit status 0; outputs in runs/fault-rotation-20261012t221452z-1561629

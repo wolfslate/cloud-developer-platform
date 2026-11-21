@@ -1,13 +1,13 @@
 owned-removed     node-process       records-restore/a
 owned-removed     node-process       records-restore/b
 owned-removed     node-rootfs        records-restore/r1
-retained          node-registry-manifest registry:5000/ch/records@sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1 (not built by platform build for this service; left in place); remove with: docker compose run --rm dev crane delete --insecure registry:5000/ch/records@sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1 (only if no other service uses it)
+retained          node-registry-manifest registry:5000/ch/records@sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896 (not built by platform build for this service; left in place); remove with: docker compose run --rm dev crane delete --insecure registry:5000/ch/records@sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896 (only if no other service uses it)
 owned-removed     node-database      records-restore
 owned-removed     node-process       records/a
 owned-removed     node-process       records/b
 owned-removed     node-rootfs        records/r1
 owned-removed     node-rootfs        records/r2
-owned-removed     node-registry-manifest registry:5000/ch/records@sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1
+owned-removed     node-registry-manifest registry:5000/ch/records@sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896
 owned-removed     node-database      records
 owned-removed     container          ch-cloud-developer-platform-grafana-1
 owned-removed     container          ch-cloud-developer-platform-loadgen-1

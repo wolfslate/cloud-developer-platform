@@ -1,6 +1,6 @@
 ch-cdp-fresh-node-1 ch-cdp-fresh
 ch-cdp-fresh-postgres-1 ch-cdp-fresh
+ch-cdp-fresh-loadgen-1 ch-cdp-fresh
 ch-cdp-fresh-grafana-1 ch-cdp-fresh
 ch-cdp-fresh-prometheus-1 ch-cdp-fresh
 ch-cdp-fresh-registry-1 ch-cdp-fresh
-ch-cdp-fresh-loadgen-1 ch-cdp-fresh

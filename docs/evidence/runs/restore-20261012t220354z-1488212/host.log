@@ -1,0 +1,12 @@
+drill.sh: run restore-20261012t220354z-1488212: starting the driver in container ch-cdp-drill-restore-20261012t220354z-1488212
+drill.sh: host step restore-db-up requested
+drill.sh: host step restore-db-up -> exit status 0 at 2026-10-12T22:06:07.048Z
+drill.sh: host step restore-db-remove requested
+drill.sh: host step restore-db-remove -> exit status 0 at 2026-10-12T22:06:08.568Z
+drill.sh: host step restore-db-up requested
+drill.sh: host step restore-db-up -> exit status 0 at 2026-10-12T22:07:16.064Z
+drill.sh: host step restore-db-remove requested
+drill.sh: host step restore-db-remove -> exit status 0 at 2026-10-12T22:07:37.957Z
+drill.sh: driver exit status 0
+drill.sh: cleanup: removed the driver container ch-cdp-drill-restore-20261012t220354z-1488212
+drill.sh: run restore-20261012t220354z-1488212: exit status 0; outputs in runs/restore-20261012t220354z-1488212

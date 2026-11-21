@@ -9,13 +9,13 @@ interrupted-destroy: own-before-destroy -> exit status 0
 interrupted-destroy: pre-action -> exit status 0
 interrupted-destroy: destroy-start -> exit status 1
 interrupted-destroy: kill -> exit status 0
-interrupted-destroy: node killed at 2026-10-12T17:58:46.844Z
+interrupted-destroy: node killed at 2026-10-12T21:35:53.036Z
 interrupted-destroy: node-up -> exit status 0
-interrupted-destroy: node restarted at 2026-10-12T17:58:53.874Z
+interrupted-destroy: node restarted at 2026-10-12T21:36:00.141Z
 interrupted-destroy: accept -> exit status 0
 interrupted-destroy: status-after-restart -> exit status 0
 interrupted-destroy: own-before-rerun -> exit status 0
 interrupted-destroy: destroy-rerun -> exit status 0
 interrupted-destroy: inventory -> exit status 0
 interrupted-destroy: release -> exit status 0
-interrupted-destroy: passed; outputs in runs/interrupted-destroy-20261012T175827Z-3131478
+interrupted-destroy: passed; outputs in runs/interrupted-destroy-20261012T213534Z-1181846

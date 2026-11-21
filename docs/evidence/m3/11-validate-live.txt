@@ -1,9 +1,9 @@
  Container ch-cloud-developer-platform-secrets-init-1  Created
  Container ch-cloud-developer-platform-secrets-init-1  Starting
  Container ch-cloud-developer-platform-secrets-init-1  Started
-pushed image: registry:5000/ch/records:88a8f18@sha256:54025bb97d24b52686681bb3af17b0bdc906102c58a23ac0f5690fc0bd4da0c5
+pushed image: registry:5000/ch/records:84b7d9b@sha256:dd6dd0831283fa262f7ba55473b2a6374da116acaba9b0c2d508b28db8942168
 $ platform validate <full.yaml with the pushed digest>
-valid: /tmp/tmp.olWVXMP4kc.yaml (service records, image registry:5000/ch/records@sha256:54025bb97d24b52686681bb3af17b0bdc906102c58a23ac0f5690fc0bd4da0c5)
+valid: /tmp/tmp.WQZJk4jQXO.yaml (service records, image registry:5000/ch/records@sha256:dd6dd0831283fa262f7ba55473b2a6374da116acaba9b0c2d508b28db8942168)
 exit status: 0
 $ platform validate tests/fixtures/manifests/valid/full.yaml  # digest not in the registry
 tests/fixtures/manifests/valid/full.yaml: line 4: image_not_found at image: the registry has no manifest for this digest; hint: build and push the image (platform build) or fix the digest

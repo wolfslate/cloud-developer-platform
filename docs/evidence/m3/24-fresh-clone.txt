@@ -1,7 +1,7 @@
 ./scripts/one-runner.sh ./scripts/fresh-clone.sh
 fresh-clone: main project ch-cloud-developer-platform stopped (volumes kept); no container of this repo running
 fresh-clone: project ch-cdp-fresh is empty: containers=0 volumes=0 networks=0 images=0 backups=0
-fresh-clone: clone HEAD 88a8f185aec729e445ccccc614011e24d140500b; source HEAD 88a8f185aec729e445ccccc614011e24d140500b
+fresh-clone: clone HEAD 84b7d9b693eb78f06d636aac005b81d384fc76a6; source HEAD 84b7d9b693eb78f06d636aac005b81d384fc76a6
 fresh-clone: clone git status --porcelain lines: 0
 fresh-clone: clone filesystem: ext2/ext3
 fresh-clone: bin/platform and every script in scripts/ is 100755 in the index and executable in the clone (scripts/lib.sh, sourced, is 100644)

@@ -21,14 +21,14 @@ docker compose run --rm dev go test -count=1 -v ./tests/toolchain/
     toolchain_test.go:72: 1.7.12
 === RUN   TestPinnedToolVersions/pg_dump
     toolchain_test.go:72: pg_dump (PostgreSQL) 17.11 (Debian 17.11-0+deb13u1)
---- PASS: TestPinnedToolVersions (0.24s)
+--- PASS: TestPinnedToolVersions (0.16s)
     --- PASS: TestPinnedToolVersions/go (0.00s)
-    --- PASS: TestPinnedToolVersions/ko (0.07s)
-    --- PASS: TestPinnedToolVersions/crane (0.01s)
-    --- PASS: TestPinnedToolVersions/helm (0.05s)
+    --- PASS: TestPinnedToolVersions/ko (0.01s)
+    --- PASS: TestPinnedToolVersions/crane (0.00s)
+    --- PASS: TestPinnedToolVersions/helm (0.03s)
     --- PASS: TestPinnedToolVersions/kubeconform (0.01s)
-    --- PASS: TestPinnedToolVersions/promtool (0.02s)
-    --- PASS: TestPinnedToolVersions/golangci-lint (0.06s)
+    --- PASS: TestPinnedToolVersions/promtool (0.03s)
+    --- PASS: TestPinnedToolVersions/golangci-lint (0.05s)
     --- PASS: TestPinnedToolVersions/actionlint (0.00s)
     --- PASS: TestPinnedToolVersions/pg_dump (0.02s)
 === RUN   TestPgDumpPackagePin
@@ -48,4 +48,4 @@ docker compose run --rm dev go test -count=1 -v ./tests/toolchain/
     toolchain_test.go:215: write into /secrets/ops: open /secrets/ops/write-probe: read-only file system
 --- PASS: TestDevSeesOnlyOpsSecrets (0.00s)
 PASS
-ok  	ch.local/cloud-developer-platform/tests/toolchain	0.243s
+ok  	ch.local/cloud-developer-platform/tests/toolchain	0.168s

@@ -1,7 +1,7 @@
 {
   "destroyed": [
     {
-      "finished": "2026-10-12T17:57:47.251Z",
+      "finished": "2026-10-12T21:34:54.329Z",
       "service": "records",
       "steps": [
         {
@@ -31,7 +31,7 @@
         },
         {
           "kind": "registry-manifest",
-          "name": "registry:5000/ch/records@sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1",
+          "name": "registry:5000/ch/records@sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896",
           "state": "removed"
         },
         {
@@ -43,10 +43,10 @@
     }
   ],
   "lease": {
-    "acquired": "2026-10-12T17:57:25.630798239Z",
-    "heartbeat": "2026-10-12T17:57:40.795417722Z",
+    "acquired": "2026-10-12T21:34:33.22552223Z",
+    "heartbeat": "2026-10-12T21:34:48.373861574Z",
     "owner": "demo",
-    "runId": "demo-20261012T175724Z-7"
+    "runId": "demo-20261012T213432Z-7"
   },
   "releaseDirs": [],
   "services": []

@@ -1,0 +1,235 @@
+{
+  "runId": "incident-20261012t213612z-1190169",
+  "outcome": "PASS",
+  "flags": null,
+  "label": "drill measurement, not an SLO result",
+  "Config": {
+    "warmup": 360000000000,
+    "alertBound": 600000000000,
+    "pollEvery": 5000000000,
+    "window": 60000000000,
+    "minAttempts": 20,
+    "cleanWindows": 5,
+    "recoveryBound": 900000000000,
+    "countTolerance": 0.01,
+    "attemptsPerSecond": 2
+  },
+  "times": {
+    "alert": "2026-10-12T21:44:35.882066854Z",
+    "alertActiveAt": "2026-10-12T21:43:35.296455726Z",
+    "fault": "2026-10-12T21:42:20.67Z",
+    "firstFailure": "2026-10-12T21:42:22.545Z",
+    "recovered": "2026-10-12T21:49:36.852Z",
+    "recoveryAction": "2026-10-12T21:44:36.852Z",
+    "rollbackCommand": "2026-10-12T21:44:35.882766731Z",
+    "runEnd": "2026-10-12T21:49:42.339Z",
+    "runStart": "2026-10-12T21:36:19.544Z"
+  },
+  "seconds": {
+    "alert": 135.212066854,
+    "alertActiveAt": 74.626455726,
+    "fault": 0,
+    "firstFailure": 1.875,
+    "recovered": 436.182,
+    "recoveryAction": 136.182,
+    "rollbackCommand": 135.212766731
+  },
+  "alert": {
+    "ts": "2026-10-12T21:44:35.882066854Z",
+    "firing": true,
+    "state": "firing",
+    "activeAt": "2026-10-12T21:43:35.296455726Z"
+  },
+  "windows": [
+    {
+      "start": "2026-10-12T21:44:36.852Z",
+      "end": "2026-10-12T21:45:36.852Z",
+      "valid": 120,
+      "failed": 0,
+      "clean": true,
+      "cleanRun": 1
+    },
+    {
+      "start": "2026-10-12T21:45:36.852Z",
+      "end": "2026-10-12T21:46:36.852Z",
+      "valid": 120,
+      "failed": 0,
+      "clean": true,
+      "cleanRun": 2
+    },
+    {
+      "start": "2026-10-12T21:46:36.852Z",
+      "end": "2026-10-12T21:47:36.852Z",
+      "valid": 120,
+      "failed": 0,
+      "clean": true,
+      "cleanRun": 3
+    },
+    {
+      "start": "2026-10-12T21:47:36.852Z",
+      "end": "2026-10-12T21:48:36.852Z",
+      "valid": 120,
+      "failed": 0,
+      "clean": true,
+      "cleanRun": 4
+    },
+    {
+      "start": "2026-10-12T21:48:36.852Z",
+      "end": "2026-10-12T21:49:36.852Z",
+      "valid": 120,
+      "failed": 0,
+      "clean": true,
+      "cleanRun": 5
+    }
+  ],
+  "phases": [
+    {
+      "name": "warmup",
+      "from": "2026-10-12T21:36:19.544Z",
+      "to": "2026-10-12T21:42:20.67Z",
+      "valid": 722,
+      "failed": 0,
+      "invalid": 12,
+      "byOutcome": {
+        "invalid": 12,
+        "ok": 722
+      },
+      "successRatio": 1,
+      "within250ms": 1,
+      "latencyMs": {
+        "max": 76,
+        "p50": 1,
+        "p90": 3,
+        "p99": 42
+      },
+      "attemptsPerSec": 1.9993021826177015
+    },
+    {
+      "name": "fault",
+      "from": "2026-10-12T21:42:20.67Z",
+      "to": "2026-10-12T21:44:36.852Z",
+      "valid": 272,
+      "failed": 68,
+      "invalid": 4,
+      "byOutcome": {
+        "http_error": 68,
+        "invalid": 4,
+        "ok": 204
+      },
+      "successRatio": 0.75,
+      "within250ms": 1,
+      "latencyMs": {
+        "max": 26,
+        "p50": 1,
+        "p90": 3,
+        "p99": 18
+      },
+      "attemptsPerSec": 1.9973271063723548
+    },
+    {
+      "name": "recovery",
+      "from": "2026-10-12T21:44:36.852Z",
+      "to": "2026-10-12T21:49:36.852Z",
+      "valid": 600,
+      "failed": 0,
+      "invalid": 10,
+      "byOutcome": {
+        "invalid": 10,
+        "ok": 600
+      },
+      "successRatio": 1,
+      "within250ms": 1,
+      "latencyMs": {
+        "max": 65,
+        "p50": 1,
+        "p90": 3,
+        "p99": 37
+      },
+      "attemptsPerSec": 2
+    },
+    {
+      "name": "whole run",
+      "from": "2026-10-12T21:36:19.544Z",
+      "to": "2026-10-12T21:49:42.34Z",
+      "valid": 1605,
+      "failed": 68,
+      "invalid": 26,
+      "byOutcome": {
+        "http_error": 68,
+        "invalid": 26,
+        "ok": 1537
+      },
+      "successRatio": 0.957632398753894,
+      "within250ms": 1,
+      "latencyMs": {
+        "max": 77,
+        "p50": 1,
+        "p90": 3,
+        "p99": 39
+      },
+      "attemptsPerSec": 1.9992625772923631
+    }
+  ],
+  "counts": [
+    {
+      "outcome": "ok",
+      "jsonl": 1537,
+      "prometheus": 1537,
+      "flagged": false
+    },
+    {
+      "outcome": "http_error",
+      "jsonl": 68,
+      "prometheus": 68,
+      "flagged": false
+    },
+    {
+      "outcome": "timeout",
+      "jsonl": 0,
+      "prometheus": 0,
+      "flagged": false
+    },
+    {
+      "outcome": "conn_error",
+      "jsonl": 0,
+      "prometheus": 0,
+      "flagged": false
+    },
+    {
+      "outcome": "invalid",
+      "jsonl": 26,
+      "prometheus": 26,
+      "flagged": false
+    }
+  ],
+  "releases": {
+    "bad": "records/r2",
+    "rollback": "records/r3"
+  },
+  "meta": {
+    "alert rule": "RecordsFailureRatioHigh: failures \u003e 5% of valid attempts in 5 m with \u003e= 100 valid attempts, for 1 m; evaluated every 15 s, scraped every 5 s (KTD12)",
+    "bad manifest hash": "sha256:8f3c7aef0493db0b23b9ef5eb2e47614757f415793cf617989b8b0a59bb2516e",
+    "bad release image": "sha256:4e7ba3b7e805ddfa545aad1ad7cbfbeb319ff66ac32378ed998866f3716aa5e8",
+    "clock authority": "fault and recovery action: the node's switching timestamps; first failure: JSONL start_ts; alert: first firing poll (KTD13)",
+    "commit": "84b7d9b693eb78f06d636aac005b81d384fc76a6",
+    "cpus (nproc)": "12",
+    "credential, limits": "not isolated, declared not enforced (local node, ADR 0002)",
+    "go": "go version go1.27.2 linux/amd64",
+    "good manifest hash": "sha256:2a386dc1fecb640ba2bd4e14aa00b8579f733274c9572f00e7536d9845360d9d",
+    "good release image": "sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896",
+    "grafana, prometheus": "dashboard uid records; alerts from /api/v1/alerts",
+    "kernel": "Linux 6.8.0-138-generic x86_64",
+    "kind": "incident",
+    "load": "open loop, 2 valid attempts per second, at most 8 in flight, 2 s timeout, no retries, 1 invalid request per 30 s (KTD11)",
+    "memory (MemTotal)": "24392428 kB",
+    "observation": "alert polled every 5 s for at most 600 s; recovery windows of 60 s, 5 clean in a row, at least 20 valid attempts each, bound 900 s",
+    "prometheus start": "1791840393.250 before, 1791840393.250 after",
+    "proposed targets": "success 99.9% of valid requests succeed, over 30 days; latency 99% of valid requests complete within 250 ms, over 30 days (not evaluated by a drill)",
+    "report built from": "attempts.jsonl, alert-polls.jsonl, timeline.json (rebuild: drill report incident-20261012t213612z-1190169)",
+    "run": "incident-20261012t213612z-1190169",
+    "scope": "local (no Kubernetes, AWS or hosted CI)",
+    "tree changes (git status --porcelain lines)": "0",
+    "warm-up": "360 s"
+  },
+  "polls": 87
+}

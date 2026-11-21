@@ -1,43 +1,45 @@
-make[1]: Entering directory '/tmp/ch-cdp-fresh.nhZoRE/repo'
+make[1]: Entering directory '/tmp/ch-cdp-fresh.VfP0Zw/repo'
 ./scripts/stack-baseline.sh up
- Container ch-cdp-fresh-loadgen-1  Running
  Container ch-cdp-fresh-grafana-1  Running
  Container ch-cdp-fresh-registry-1  Running
  Container ch-cdp-fresh-secrets-init-1  Created
  Container ch-cdp-fresh-prometheus-1  Running
  Container ch-cdp-fresh-postgres-1  Running
+ Container ch-cdp-fresh-loadgen-1  Running
  Container ch-cdp-fresh-node-1  Running
  Container ch-cdp-fresh-secrets-init-1  Starting
  Container ch-cdp-fresh-secrets-init-1  Started
  Container ch-cdp-fresh-secrets-init-1  Waiting
+ Container ch-cdp-fresh-secrets-init-1  Waiting
  Container ch-cdp-fresh-secrets-init-1  Exited
+ Container ch-cdp-fresh-secrets-init-1  Exited
+ Container ch-cdp-fresh-registry-1  Waiting
  Container ch-cdp-fresh-secrets-init-1  Waiting
  Container ch-cdp-fresh-postgres-1  Waiting
- Container ch-cdp-fresh-registry-1  Waiting
  Container ch-cdp-fresh-registry-1  Healthy
  Container ch-cdp-fresh-secrets-init-1  Exited
  Container ch-cdp-fresh-postgres-1  Healthy
- Container ch-cdp-fresh-secrets-init-1  Waiting
+ Container ch-cdp-fresh-prometheus-1  Waiting
  Container ch-cdp-fresh-postgres-1  Waiting
- Container ch-cdp-fresh-registry-1  Waiting
+ Container ch-cdp-fresh-secrets-init-1  Waiting
  Container ch-cdp-fresh-loadgen-1  Waiting
  Container ch-cdp-fresh-grafana-1  Waiting
- Container ch-cdp-fresh-prometheus-1  Waiting
  Container ch-cdp-fresh-node-1  Waiting
+ Container ch-cdp-fresh-registry-1  Waiting
  Container ch-cdp-fresh-loadgen-1  Healthy
+ Container ch-cdp-fresh-node-1  Healthy
+ Container ch-cdp-fresh-grafana-1  Healthy
+ Container ch-cdp-fresh-secrets-init-1  Exited
  Container ch-cdp-fresh-registry-1  Healthy
  Container ch-cdp-fresh-postgres-1  Healthy
- Container ch-cdp-fresh-secrets-init-1  Exited
- Container ch-cdp-fresh-node-1  Healthy
  Container ch-cdp-fresh-prometheus-1  Healthy
- Container ch-cdp-fresh-grafana-1  Healthy
 stack baseline (runs/.stack-baseline-ch-cdp-fresh):
-grafana 9b667993049ef01b334ea1ac72e09ff8c6f72ebabac369b3fe912a34f5043e88 2026-10-12T18:41:02.403111041Z
-loadgen c618365fe49b41d9e172b15de3fffd8f06a190b3bf128031d7124849947206c1 2026-10-12T18:41:02.403536824Z
-node 3626ea4957b0492129512e7708f1d5cefa02440c450a58cd3f304e2438745252 2026-10-12T18:41:08.758581556Z
-postgres 3e4fbf8f37d6cded6eccccd21462e812c6e9fc26572fb8a41acc24b4f30f6e96 2026-10-12T18:41:03.128349957Z
-prometheus d01254746070b39c6df7d92cc298f9da1222d25b7baa914bcf8eaf3b2551d698 2026-10-12T18:41:02.407448566Z
-registry e16e104a42b835e741eac5a6251dff3e1b7e51a41c79af68ca6f16ac90eb4de7 2026-10-12T18:41:02.404021232Z
+grafana 4187c9c69f235649a7420aec5646fb4f35a993494ed5386372934e088f647652 2026-10-12T22:18:04.752445082Z
+loadgen 9bf12cd80e47edcd2952366ce2b7a5de5b1c2dd0d8ff277884b01c908465c37c 2026-10-12T22:18:05.510901939Z
+node c8a365fa1c1ba778ecb2140485948584bb3b5f88e8a28cb7bd52068f035494d6 2026-10-12T22:18:11.125574834Z
+postgres 16ce2d1573a964c227a43a9519f538735eff573125cdf289554b358bdfbf411a 2026-10-12T22:18:05.51033016Z
+prometheus 9641a82ded1336b7bfa4ca4236bfe9ab0272c34fc58dc24cde39620071c191ce 2026-10-12T22:18:04.752922226Z
+registry 5dc05ed251df5ff9991b665b82e3febb2a872f3b0e7a7981d17cd176283057d4 2026-10-12T22:18:04.754568939Z
 docker compose run --rm dev scripts/mirror-base.sh
  Container ch-cdp-fresh-secrets-init-1  Created
  Container ch-cdp-fresh-secrets-init-1  Starting
@@ -63,5 +65,5 @@ demo: status-after-rollback -> exit status 0
 demo: own-before-destroy -> exit status 0
 demo: destroy -> exit status 0
 demo: inventory -> exit status 0
-demo: passed (run demo-20261012T184138Z-7): records/r1, records/r2, rollback records/r3 to records/r1, destroyed; outputs in runs/demo-20261012T184138Z-7
-make[1]: Leaving directory '/tmp/ch-cdp-fresh.nhZoRE/repo'
+demo: passed (run demo-20261012T221837Z-7): records/r1, records/r2, rollback records/r3 to records/r1, destroyed; outputs in runs/demo-20261012T221837Z-7
+make[1]: Leaving directory '/tmp/ch-cdp-fresh.VfP0Zw/repo'

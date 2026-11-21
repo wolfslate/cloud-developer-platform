@@ -1,0 +1,150 @@
+{
+  "runId": "fault-rotation-20261012t221452z-1561629",
+  "kind": "rotation",
+  "outcome": "PASS",
+  "label": "drill measurement, not an SLO result",
+  "faultStart": "2026-10-12T22:15:58.096250926Z",
+  "faultEnd": "2026-10-12T22:15:59.294Z",
+  "firstFailure": "0001-01-01T00:00:00Z",
+  "lastFailure": "0001-01-01T00:00:00Z",
+  "firstSuccessAfter": "2026-10-12T22:15:59.591Z",
+  "recoverySeconds": 0.297,
+  "firstSuccessAfterLastFailure": "0001-01-01T00:00:00Z",
+  "impactSeconds": null,
+  "failures": 0,
+  "failuresOutside": 0,
+  "byOutcome": {},
+  "maxFailures": 0,
+  "checks": [
+    {
+      "name": "rotation release serving",
+      "pass": true,
+      "detail": "records/r2 kind rotation from records/r1"
+    },
+    {
+      "name": "secret version advanced",
+      "pass": true,
+      "detail": "1 before, 2 after"
+    },
+    {
+      "name": "retired member refused",
+      "pass": true,
+      "detail": "member records_app_a (active before the rotation: records_app_a) with its previous password: refused true, SQLSTATE 28P01, at 2026-10-12T22:16:04.355Z, rotation started 2026-10-12T22:15:58.096Z (the node's own check, ID76)"
+    }
+  ],
+  "steps": {
+    "rotation release records/r2 switched in": "2026-10-12T22:15:59.294Z"
+  },
+  "phases": [
+    {
+      "name": "before the fault",
+      "from": "2026-10-12T22:14:58.09Z",
+      "to": "2026-10-12T22:15:58.096250926Z",
+      "valid": 120,
+      "failed": 0,
+      "invalid": 2,
+      "byOutcome": {
+        "invalid": 2,
+        "ok": 120
+      },
+      "successRatio": 1,
+      "within250ms": 1,
+      "latencyMs": {
+        "max": 83,
+        "p50": 1,
+        "p90": 2,
+        "p99": 4
+      },
+      "attemptsPerSec": 1.9997916575055585
+    },
+    {
+      "name": "fault",
+      "from": "2026-10-12T22:15:58.096250926Z",
+      "to": "2026-10-12T22:15:59.294Z",
+      "valid": 2,
+      "failed": 0,
+      "invalid": 0,
+      "byOutcome": {
+        "ok": 2
+      },
+      "successRatio": 1,
+      "within250ms": 1,
+      "latencyMs": {
+        "max": 1,
+        "p50": 1,
+        "p90": 1,
+        "p99": 1
+      },
+      "attemptsPerSec": 1.669798827997257
+    },
+    {
+      "name": "after the fault",
+      "from": "2026-10-12T22:15:59.294Z",
+      "to": "2026-10-12T22:17:05.419Z",
+      "valid": 132,
+      "failed": 0,
+      "invalid": 2,
+      "byOutcome": {
+        "invalid": 2,
+        "ok": 132
+      },
+      "successRatio": 1,
+      "within250ms": 1,
+      "latencyMs": {
+        "max": 82,
+        "p50": 3,
+        "p90": 33,
+        "p99": 79
+      },
+      "attemptsPerSec": 1.996219281663516
+    }
+  ],
+  "counts": [
+    {
+      "outcome": "ok",
+      "jsonl": 254,
+      "prometheus": 254,
+      "flagged": false
+    },
+    {
+      "outcome": "http_error",
+      "jsonl": 0,
+      "prometheus": 0,
+      "flagged": false
+    },
+    {
+      "outcome": "timeout",
+      "jsonl": 0,
+      "prometheus": 0,
+      "flagged": false
+    },
+    {
+      "outcome": "conn_error",
+      "jsonl": 0,
+      "prometheus": 0,
+      "flagged": false
+    },
+    {
+      "outcome": "invalid",
+      "jsonl": 4,
+      "prometheus": 4,
+      "flagged": false
+    }
+  ],
+  "flags": null,
+  "meta": {
+    "bounds": "at most 0 failed valid attempts (target 0)",
+    "commit": "84b7d9b693eb78f06d636aac005b81d384fc76a6",
+    "cpus (nproc)": "12",
+    "go": "go version go1.27.2 linux/amd64",
+    "kernel": "Linux 6.8.0-138-generic x86_64",
+    "kind": "fault-rotation",
+    "load": "open loop, 2 valid attempts per second (KTD11)",
+    "memory (MemTotal)": "24392428 kB",
+    "observation": "60 s warm-up, 60 s after the switch",
+    "rotation": "platform secret rotate records records-db-app: new password on the inactive member, a rotation release through the readiness gate, then the old member NOLOGIN with a random password (KTD9 step 6)",
+    "run": "fault-rotation-20261012t221452z-1561629",
+    "scope": "local (no Kubernetes, AWS or hosted CI)",
+    "tree changes (git status --porcelain lines)": "0"
+  }
+}

@@ -11,8 +11,8 @@ go: downloading github.com/docker/docker-credential-helpers v0.9.3
 go: downloading golang.org/x/sys v0.48.0
 platform status: node answered 404 unknown_service: the node has no state for this service
 demo: unknown-before-lease -> exit status 1
-$ platform lease acquire demo-20261012T184138Z-7 demo
-lease acquire: run demo-20261012T184138Z-7
+$ platform lease acquire demo-20261012T221837Z-7 demo
+lease acquire: run demo-20261012T221837Z-7
 demo: lease -> exit status 0
 $ platform status records
 platform status: node answered 404 unknown_service: the node has no state for this service
@@ -21,53 +21,53 @@ $ platform create records
 created services/records from templates/go-records; next: platform build records
 demo: create -> exit status 0
 $ platform build records
-2026/10/12 18:42:31 Using base registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab for ch.local/cloud-developer-platform/services/records/cmd/records
-2026/10/12 18:42:31 git doesn't contain any tags. Tag info will not be available
-2026/10/12 18:42:31 Building ch.local/cloud-developer-platform/services/records/cmd/records for linux/amd64
-2026/10/12 18:43:16 Publishing registry:5000/ch/records:88a8f18
-2026/10/12 18:43:16 mounted blob: sha256:990a9c434e5e0f11549a8d4a41a1991e621b04e30cd63269adbc97b1dc38fd7e
-2026/10/12 18:43:16 mounted blob: sha256:a5789fc40e828c4e7467626e3f69ec5dea8e5da22fe660db8ae6d16f777b0bbf
-2026/10/12 18:43:16 mounted blob: sha256:39dc083afc39bd8dc43d456fe7ff7d39292e593bb2769972c11bb2e5f9119386
-2026/10/12 18:43:16 mounted blob: sha256:bf7a4185f01524837d19abde915ffde84e64368b250f5b5e9f6f75aea62a11d4
-2026/10/12 18:43:16 mounted blob: sha256:2780920e5dbfbe103d03a583ed75345306e572ec5a48cb10361f046767d9f29a
-2026/10/12 18:43:16 mounted blob: sha256:7c12895b777bcaa8ccae0605b4de635b68fc32d60fa08f421dc3818bf55ee212
-2026/10/12 18:43:16 mounted blob: sha256:3214acf345c0cc6bbdb56b698a41ccdefc624a09d6beb0d38b5de0b2303ecaf4
-2026/10/12 18:43:16 mounted blob: sha256:52630fc75a18675c530ed9eba5f55eca09b03e91bd5bc15307918bbc1a7e7296
-2026/10/12 18:43:16 mounted blob: sha256:dd64bf2dd177757451a98fcdc999a339c35dee5d9872d8f4dc69c8f3c4dd0112
-2026/10/12 18:43:16 mounted blob: sha256:b839dfae01f66e15c6a8b63520557ed315bdfe036342fa7a0c537259f10d7a9a
-2026/10/12 18:43:16 mounted blob: sha256:dcaa5a89b0ccda4b283e16d0b4d0891cd93d5fe05c6798f7806781a6a2d84354
-2026/10/12 18:43:16 mounted blob: sha256:96ed2737ae312e0bc637b40783f7c2f23416cb72ca957aa01855f1614278e64b
-2026/10/12 18:43:16 pushed blob: sha256:a0c910a18b95ab794a687a32c84d972dd19c16bf0529b1b498d9af077feda783
-2026/10/12 18:43:16 pushed blob: sha256:5b5de7a993e57133e7e653b73bcf6d4fc42f711b5aec1a0903b73f9a1c90d5a1
-2026/10/12 18:43:16 pushed blob: sha256:263dd3ceb8f40def47f43ce55c2d3d19bf1523a27a408197f793e58fb9538c32
-2026/10/12 18:43:16 registry:5000/ch/records:88a8f18: digest: sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1 size: 2768
-2026/10/12 18:43:16 Published registry:5000/ch/records:88a8f18@sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1
-registry:5000/ch/records:88a8f18@sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1
-built registry:5000/ch/records@sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1 (tag 88a8f18); wrote services/records/service.yaml
-recorded registry:5000/ch/records@sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1 with the node (operation op-1)
+2026/10/12 22:19:26 Using base registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab for ch.local/cloud-developer-platform/services/records/cmd/records
+2026/10/12 22:19:26 git doesn't contain any tags. Tag info will not be available
+2026/10/12 22:19:26 Building ch.local/cloud-developer-platform/services/records/cmd/records for linux/amd64
+2026/10/12 22:20:02 Publishing registry:5000/ch/records:84b7d9b
+2026/10/12 22:20:02 mounted blob: sha256:a5789fc40e828c4e7467626e3f69ec5dea8e5da22fe660db8ae6d16f777b0bbf
+2026/10/12 22:20:02 mounted blob: sha256:990a9c434e5e0f11549a8d4a41a1991e621b04e30cd63269adbc97b1dc38fd7e
+2026/10/12 22:20:02 mounted blob: sha256:39dc083afc39bd8dc43d456fe7ff7d39292e593bb2769972c11bb2e5f9119386
+2026/10/12 22:20:02 mounted blob: sha256:bf7a4185f01524837d19abde915ffde84e64368b250f5b5e9f6f75aea62a11d4
+2026/10/12 22:20:02 mounted blob: sha256:2780920e5dbfbe103d03a583ed75345306e572ec5a48cb10361f046767d9f29a
+2026/10/12 22:20:02 mounted blob: sha256:7c12895b777bcaa8ccae0605b4de635b68fc32d60fa08f421dc3818bf55ee212
+2026/10/12 22:20:02 mounted blob: sha256:3214acf345c0cc6bbdb56b698a41ccdefc624a09d6beb0d38b5de0b2303ecaf4
+2026/10/12 22:20:02 mounted blob: sha256:52630fc75a18675c530ed9eba5f55eca09b03e91bd5bc15307918bbc1a7e7296
+2026/10/12 22:20:02 mounted blob: sha256:dd64bf2dd177757451a98fcdc999a339c35dee5d9872d8f4dc69c8f3c4dd0112
+2026/10/12 22:20:02 mounted blob: sha256:b839dfae01f66e15c6a8b63520557ed315bdfe036342fa7a0c537259f10d7a9a
+2026/10/12 22:20:02 mounted blob: sha256:dcaa5a89b0ccda4b283e16d0b4d0891cd93d5fe05c6798f7806781a6a2d84354
+2026/10/12 22:20:02 mounted blob: sha256:96ed2737ae312e0bc637b40783f7c2f23416cb72ca957aa01855f1614278e64b
+2026/10/12 22:20:02 pushed blob: sha256:0d478f0cc7061e33c0407f8da267d531628b8cf4a3aacd90ec6aca0199f220fb
+2026/10/12 22:20:02 pushed blob: sha256:f2327159021530895c4b487e3a38e70fd2b9382e3b26f55a998904da59edc472
+2026/10/12 22:20:02 pushed blob: sha256:1784ff9d4042f0d36a13e405cea1f0e02a0f7d1cea0db5f6ec9a071847801014
+2026/10/12 22:20:02 registry:5000/ch/records:84b7d9b: digest: sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896 size: 2768
+2026/10/12 22:20:02 Published registry:5000/ch/records:84b7d9b@sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896
+registry:5000/ch/records:84b7d9b@sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896
+built registry:5000/ch/records@sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896 (tag 84b7d9b); wrote services/records/service.yaml
+recorded registry:5000/ch/records@sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896 with the node (operation op-1)
 demo: build -> exit status 0
 $ platform validate services/records/service.yaml
-valid: services/records/service.yaml (service records, image registry:5000/ch/records@sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1)
+valid: services/records/service.yaml (service records, image registry:5000/ch/records@sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896)
 demo: validate -> exit status 0
 $ platform deploy services/records/service.yaml
-helm: rendered and schema-validated against Kubernetes 1.34.1 (sha256:a055091037eee3c46efbdbbcf615658739e6087ecd37df6e4634a32a3872d1fc); not installed (B1)
+helm: rendered and schema-validated against Kubernetes 1.34.1 (sha256:17e7d33ba26297600819270cc50479effd9df8e9a6cc48959d9961a618cb8f8a); not installed (B1)
 deploy records succeeded: release records/r1 (operation op-2)
 demo: deploy -> exit status 0
 $ platform status records
 service records
 operation op-2 deploy succeeded release records/r1
 serving: records/r1 phase serving slot a proxy http://127.0.0.1:20000
-  digest sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1
-  manifest sha256:ff73f70504e729f2d61b5d422ce7d12cd49d2f5d598c73c67899496057be247e
-  helm sha256:a055091037eee3c46efbdbbcf615658739e6087ecd37df6e4634a32a3872d1fc
-  config sha256:21ee889bb02dcbab7ff1b78b0f9a4e0eb9620b9cc864b34dd232434fc99777f4
+  digest sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896
+  manifest sha256:2a386dc1fecb640ba2bd4e14aa00b8579f733274c9572f00e7536d9845360d9d
+  helm sha256:17e7d33ba26297600819270cc50479effd9df8e9a6cc48959d9961a618cb8f8a
+  config sha256:ecb2df3cb5f9f8fdfde5e9106584f7234e3e9126e418a445497a3639a052545b
   resources requests cpu 100m memory 64Mi, limits cpu 250m memory 128Mi: declared, not enforced (local node); GOMEMLIMIT and GOMAXPROCS are set from the limits
   credentials: not isolated (local node): release processes share the node's user
 releases:
-  records/r1 deploy serving run demo-20261012T184138Z-7 digest sha256:7bd9048d829b
+  records/r1 deploy serving run demo-20261012T221837Z-7 digest sha256:129e697ef2d0
 demo: status -> exit status 0
-$ platform deploy runs/demo-20261012T184138Z-7/service-v2.yaml
-helm: rendered and schema-validated against Kubernetes 1.34.1 (sha256:7c3f6b2e6a57ea616a42c502186b92fb14da2d744a784d907aa81ff52e8119f5); not installed (B1)
+$ platform deploy runs/demo-20261012T221837Z-7/service-v2.yaml
+helm: rendered and schema-validated against Kubernetes 1.34.1 (sha256:e01b9cd92529a87ce13c10b469b6c09cf7cd21ee37ff346efe78b3eea1bf8c17); not installed (B1)
 deploy records succeeded: release records/r2 (operation op-3)
 demo: deploy-v2 -> exit status 0
 demo: first release records/r1, second release records/r2
@@ -78,31 +78,31 @@ $ platform status records
 service records
 operation op-4 rollback succeeded release records/r3
 serving: records/r3 phase serving slot a proxy http://127.0.0.1:20000
-  digest sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1
-  manifest sha256:ff73f70504e729f2d61b5d422ce7d12cd49d2f5d598c73c67899496057be247e
-  helm sha256:a055091037eee3c46efbdbbcf615658739e6087ecd37df6e4634a32a3872d1fc
-  config sha256:21ee889bb02dcbab7ff1b78b0f9a4e0eb9620b9cc864b34dd232434fc99777f4
+  digest sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896
+  manifest sha256:2a386dc1fecb640ba2bd4e14aa00b8579f733274c9572f00e7536d9845360d9d
+  helm sha256:17e7d33ba26297600819270cc50479effd9df8e9a6cc48959d9961a618cb8f8a
+  config sha256:ecb2df3cb5f9f8fdfde5e9106584f7234e3e9126e418a445497a3639a052545b
   resources requests cpu 100m memory 64Mi, limits cpu 250m memory 128Mi: declared, not enforced (local node); GOMEMLIMIT and GOMAXPROCS are set from the limits
   credentials: not isolated (local node): release processes share the node's user
 releases:
-  records/r1 deploy superseded run demo-20261012T184138Z-7 digest sha256:7bd9048d829b
-  records/r2 deploy rolled-back run demo-20261012T184138Z-7 digest sha256:7bd9048d829b
-  records/r3 rollback serving from records/r1 run demo-20261012T184138Z-7 digest sha256:7bd9048d829b
+  records/r1 deploy superseded run demo-20261012T221837Z-7 digest sha256:129e697ef2d0
+  records/r2 deploy rolled-back run demo-20261012T221837Z-7 digest sha256:129e697ef2d0
+  records/r3 rollback serving from records/r1 run demo-20261012T221837Z-7 digest sha256:129e697ef2d0
 demo: status-after-rollback -> exit status 0
 $ platform status records
 service records
 operation op-4 rollback succeeded release records/r3
 serving: records/r3 phase serving slot a proxy http://127.0.0.1:20000
-  digest sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1
-  manifest sha256:ff73f70504e729f2d61b5d422ce7d12cd49d2f5d598c73c67899496057be247e
-  helm sha256:a055091037eee3c46efbdbbcf615658739e6087ecd37df6e4634a32a3872d1fc
-  config sha256:21ee889bb02dcbab7ff1b78b0f9a4e0eb9620b9cc864b34dd232434fc99777f4
+  digest sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896
+  manifest sha256:2a386dc1fecb640ba2bd4e14aa00b8579f733274c9572f00e7536d9845360d9d
+  helm sha256:17e7d33ba26297600819270cc50479effd9df8e9a6cc48959d9961a618cb8f8a
+  config sha256:ecb2df3cb5f9f8fdfde5e9106584f7234e3e9126e418a445497a3639a052545b
   resources requests cpu 100m memory 64Mi, limits cpu 250m memory 128Mi: declared, not enforced (local node); GOMEMLIMIT and GOMAXPROCS are set from the limits
   credentials: not isolated (local node): release processes share the node's user
 releases:
-  records/r1 deploy superseded run demo-20261012T184138Z-7 digest sha256:7bd9048d829b
-  records/r2 deploy rolled-back run demo-20261012T184138Z-7 digest sha256:7bd9048d829b
-  records/r3 rollback serving from records/r1 run demo-20261012T184138Z-7 digest sha256:7bd9048d829b
+  records/r1 deploy superseded run demo-20261012T221837Z-7 digest sha256:129e697ef2d0
+  records/r2 deploy rolled-back run demo-20261012T221837Z-7 digest sha256:129e697ef2d0
+  records/r3 rollback serving from records/r1 run demo-20261012T221837Z-7 digest sha256:129e697ef2d0
 demo: own-before-destroy -> exit status 0
 $ platform destroy records
 destroy records succeeded: release none (operation op-5)
@@ -111,7 +111,7 @@ $ platform inventory
 {
   "destroyed": [
     {
-      "finished": "2026-10-12T18:43:38.772Z",
+      "finished": "2026-10-12T22:20:23.181Z",
       "service": "records",
       "steps": [
         {
@@ -141,7 +141,7 @@ $ platform inventory
         },
         {
           "kind": "registry-manifest",
-          "name": "registry:5000/ch/records@sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1",
+          "name": "registry:5000/ch/records@sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896",
           "state": "removed"
         },
         {
@@ -153,14 +153,14 @@ $ platform inventory
     }
   ],
   "lease": {
-    "acquired": "2026-10-12T18:42:20.377403659Z",
-    "heartbeat": "2026-10-12T18:43:37.406971022Z",
+    "acquired": "2026-10-12T22:19:16.696097018Z",
+    "heartbeat": "2026-10-12T22:20:17.665701508Z",
     "owner": "demo",
-    "runId": "demo-20261012T184138Z-7"
+    "runId": "demo-20261012T221837Z-7"
   },
   "releaseDirs": [],
   "services": []
 }
 demo: inventory -> exit status 0
-demo: passed (run demo-20261012T184138Z-7): records/r1, records/r2, rollback records/r3 to records/r1, destroyed; outputs in runs/demo-20261012T184138Z-7
-lease release: run demo-20261012T184138Z-7
+demo: passed (run demo-20261012T221837Z-7): records/r1, records/r2, rollback records/r3 to records/r1, destroyed; outputs in runs/demo-20261012T221837Z-7
+lease release: run demo-20261012T221837Z-7

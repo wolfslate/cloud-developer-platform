@@ -1,0 +1,148 @@
+{
+  "destroyed": [
+    {
+      "finished": "2026-10-12T22:11:34.507Z",
+      "service": "records-restore",
+      "steps": [
+        {
+          "kind": "process",
+          "name": "records-restore/a",
+          "state": "removed"
+        },
+        {
+          "kind": "process",
+          "name": "records-restore/b",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records-restore/r1",
+          "state": "removed"
+        },
+        {
+          "detail": "not built by platform build for this service; left in place",
+          "kind": "registry-manifest",
+          "name": "registry:5000/ch/records@sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896",
+          "state": "retained"
+        },
+        {
+          "kind": "database",
+          "name": "records-restore",
+          "state": "removed"
+        }
+      ]
+    },
+    {
+      "finished": "2026-10-12T22:07:43.629Z",
+      "service": "records",
+      "steps": [
+        {
+          "kind": "process",
+          "name": "records/a",
+          "state": "removed"
+        },
+        {
+          "kind": "process",
+          "name": "records/b",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records/r1",
+          "state": "removed"
+        },
+        {
+          "kind": "registry-manifest",
+          "name": "registry:5000/ch/records@sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896",
+          "state": "removed"
+        },
+        {
+          "kind": "database",
+          "name": "records",
+          "state": "removed"
+        }
+      ]
+    }
+  ],
+  "lease": {
+    "acquired": "2026-10-12T22:07:51.42565926Z",
+    "heartbeat": "2026-10-12T22:11:21.433713383Z",
+    "owner": "restore",
+    "runId": "restore-20261012t220748z-1517149"
+  },
+  "releaseDirs": [
+    "releases/records/r1"
+  ],
+  "services": [
+    {
+      "id": "records",
+      "images": [
+        "registry:5000/ch/records@sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896"
+      ],
+      "next": 2,
+      "op": {
+        "finished": "2026-10-12T22:07:54.388Z",
+        "id": "op-43",
+        "kind": "deploy",
+        "releaseId": "records/r1",
+        "runId": "restore-20261012t220748z-1517149",
+        "service": "records",
+        "started": "2026-10-12T22:07:53.327Z",
+        "state": "succeeded"
+      },
+      "releases": [
+        {
+          "configRevision": "sha256:ecb2df3cb5f9f8fdfde5e9106584f7234e3e9126e418a445497a3639a052545b",
+          "environment": "local",
+          "imageDigest": "sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896",
+          "kind": "deploy",
+          "manifest": {
+            "contractVersion": "platform.ch/v1",
+            "env": {
+              "LOG_LEVEL": "info"
+            },
+            "image": "registry:5000/ch/records@sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896",
+            "port": 8080,
+            "readinessPath": "/readyz",
+            "resources": {
+              "limits": {
+                "cpu": "250m",
+                "memory": "128Mi"
+              },
+              "requests": {
+                "cpu": "100m",
+                "memory": "64Mi"
+              }
+            },
+            "secretRefs": {
+              "DATABASE_PASSWORD_FILE": "secret://records-db-app"
+            },
+            "serviceId": "records",
+            "telemetry": {
+              "metricsPath": "/metrics"
+            }
+          },
+          "manifestHash": "sha256:2a386dc1fecb640ba2bd4e14aa00b8579f733274c9572f00e7536d9845360d9d",
+          "phase": "serving",
+          "releaseId": "records/r1",
+          "renderedHash": "sha256:17e7d33ba26297600819270cc50479effd9df8e9a6cc48959d9961a618cb8f8a",
+          "runId": "restore-20261012t220748z-1517149",
+          "secretVersions": {
+            "records-db-app": 1
+          },
+          "serviceId": "records",
+          "slot": "a",
+          "timestamps": {
+            "pending": "2026-10-12T22:07:53.327Z",
+            "probing": "2026-10-12T22:07:54.120Z",
+            "pulling": "2026-10-12T22:07:53.328Z",
+            "serving": "2026-10-12T22:07:54.377Z",
+            "starting": "2026-10-12T22:07:53.989Z",
+            "switching": "2026-10-12T22:07:54.377Z"
+          }
+        }
+      ],
+      "serving": "records/r1"
+    }
+  ]
+}

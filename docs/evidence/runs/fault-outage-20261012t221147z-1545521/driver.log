@@ -1,0 +1,22 @@
+2026-10-12T22:11:49.326Z fault-outage: fault-outage: records unknown to the node before the lease -> ok
+2026-10-12T22:11:49.843Z fault-outage: fault-outage: lease-acquire -> exit status 0
+2026-10-12T22:11:49.844Z fault-outage: fault-outage: records unknown to the node under the lease -> ok
+2026-10-12T22:11:49.999Z fault-outage: fault-outage: create -> exit status 0
+2026-10-12T22:11:51.334Z fault-outage: fault-outage: build -> exit status 0
+2026-10-12T22:11:53.598Z fault-outage: fault-outage: deploy -> exit status 0
+2026-10-12T22:11:53.606Z fault-outage: phase warmup
+2026-10-12T22:12:53.614Z fault-outage: phase outage
+2026-10-12T22:12:53.616Z fault-outage: host step postgres-stop requested
+2026-10-12T22:12:54.618Z fault-outage: fault-outage: host postgres-stop -> exit status 0 (requested 2026-10-12T22:12:53.616Z, done 2026-10-12T22:12:54.359Z)
+2026-10-12T22:13:25.089Z fault-outage: host step postgres-start requested
+2026-10-12T22:13:33.102Z fault-outage: fault-outage: host postgres-start -> exit status 0 (requested 2026-10-12T22:13:25.088Z, done 2026-10-12T22:13:32.651Z)
+2026-10-12T22:13:33.102Z fault-outage: phase recovery
+2026-10-12T22:14:33.193Z fault-outage: phase end
+2026-10-12T22:14:33.195Z fault-outage: load stop: <nil>
+2026-10-12T22:14:45.215Z fault-outage: outcome PASS
+2026-10-12T22:14:45.216Z fault-outage: load stop: <nil>
+2026-10-12T22:14:45.220Z fault-outage: fault-outage: every release of records carries run fault-outage-20261012t221147z-1545521 -> ok
+2026-10-12T22:14:51.531Z fault-outage: fault-outage: destroy -> exit status 0
+2026-10-12T22:14:51.679Z fault-outage: fault-outage: inventory -> exit status 0
+2026-10-12T22:14:51.809Z fault-outage: fault-outage: lease-release -> exit status 0
+2026-10-12T22:14:51.810Z fault-outage: drill passed

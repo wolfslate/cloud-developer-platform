@@ -1,1 +1,0 @@
-valid: services/records/service.drillbad.yaml (service records, image registry:5000/ch/records-drillbad@sha256:9160ec135edf1726e17a1b7cd77f24e43c25bd33ee5212550cd4c47a51a391f3)

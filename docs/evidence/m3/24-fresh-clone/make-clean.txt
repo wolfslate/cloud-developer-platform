@@ -1,4 +1,4 @@
-make[1]: Entering directory '/tmp/ch-cdp-fresh.nhZoRE/repo'
+make[1]: Entering directory '/tmp/ch-cdp-fresh.VfP0Zw/repo'
 ./scripts/one-runner.sh ./scripts/clean.sh
 clean: platform destroy --all exit status 0
 owned-removed     node-process       records/a
@@ -6,7 +6,7 @@ owned-removed     node-process       records/b
 owned-removed     node-rootfs        records/r1
 owned-removed     node-rootfs        records/r2
 owned-removed     node-rootfs        records/r3
-owned-removed     node-registry-manifest registry:5000/ch/records@sha256:7bd9048d829bcf8306d78e55907b6e4212e05b65a8b9c4b1011f06c2b189d6f1
+owned-removed     node-registry-manifest registry:5000/ch/records@sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896
 owned-removed     node-database      records
 owned-removed     container          ch-cdp-fresh-grafana-1
 owned-removed     container          ch-cdp-fresh-loadgen-1
@@ -29,5 +29,5 @@ owned-removed     volume             ch-cdp-fresh_pg-data
 owned-removed     volume             ch-cdp-fresh_prometheus-data
 owned-removed     volume             ch-cdp-fresh_registry-data (registry blobs (garbage collection is not run; KTD7))
 inventory: 26 owned-removed, 1 retained, 0 failed-to-delete
-clean: inventory merge exit status 0; files in runs/clean-20261012T184340Z-3695557
-make[1]: Leaving directory '/tmp/ch-cdp-fresh.nhZoRE/repo'
+clean: inventory merge exit status 0; files in runs/clean-20261012T222024Z-1612455
+make[1]: Leaving directory '/tmp/ch-cdp-fresh.VfP0Zw/repo'
