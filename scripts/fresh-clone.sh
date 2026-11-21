@@ -1,6 +1,7 @@
 #!/bin/sh
 # make fresh-clone (KTD19, R15): clone the committed HEAD into a new scratch
-# directory and run `make build up demo clean purge-backups` there under its
+# directory and run `make build up demo` (or the targets in FRESH_TARGETS),
+# then `make clean purge-backups`, there under its
 # own compose project, with the main project stopped. Records what proves
 # the conditions: the clone's commit and clean tree, its filesystem, the
 # exec bits it got, which projects had containers while it ran, and the
@@ -53,8 +54,13 @@ cleanup() {
 trap cleanup EXIT
 git clone --no-local --quiet "$here" "$dir/repo"
 cd "$dir/repo"
-note "clone HEAD $(git rev-parse HEAD); source HEAD $(git -C "$here" rev-parse HEAD)"
-note "clone git status --porcelain lines: $(git status --porcelain | wc -l)"
+clone_head=$(git rev-parse HEAD)
+source_head=$(git -C "$here" rev-parse HEAD)
+porcelain=$(git status --porcelain)
+dirty=0
+[ -z "$porcelain" ] || dirty=$(printf '%s\n' "$porcelain" | grep -c .)
+note "clone HEAD $clone_head; source HEAD $source_head"
+note "clone git status --porcelain lines: $dirty"
 fstype=$(stat -f -c %T .)
 note "clone filesystem: $fstype"
 [ "$fstype" != fuseblk ] || { note "refusing: the clone is on fuseblk, which shows every file executable"; exit 1; }
@@ -69,7 +75,11 @@ note "bin/platform and every script in scripts/ is 100755 in the index and execu
 
 export COMPOSE_PROJECT_NAME=$fresh
 status=0
-for target in build up demo; do
+# FRESH_TARGETS: the make targets to run in the clone, in order (default
+# "build up demo"; the release evidence runs ci and every drill, ID93).
+targets=${FRESH_TARGETS:-build up demo}
+note "targets: $targets"
+for target in $targets; do
   rc=0
   make "$target" > "$out/make-$target.txt" 2>&1 || rc=$?
   note "make $target -> exit status $rc"
@@ -78,6 +88,11 @@ done
 docker ps --filter "label=jobs.repo=cloud-developer-platform" --format '{{.Names}} {{.Label "com.docker.compose.project"}}' > "$out/containers-during.txt"
 note "projects with running containers after the demo: $(cut -d' ' -f2 "$out/containers-during.txt" | sort -u | paste -sd' ' -)"
 cp runs/demo-*/demo.log "$out/demo.log" 2>/dev/null || note "no demo log"
+# Every run directory the targets wrote in the clone (drills, ci, demo).
+mkdir -p "$out/clone-runs"
+for d in runs/*/; do
+  [ -d "$d" ] && cp -r "${d%/}" "$out/clone-runs/"
+done
 rc=0
 make clean > "$out/make-clean.txt" 2>&1 || rc=$?
 note "make clean -> exit status $rc"

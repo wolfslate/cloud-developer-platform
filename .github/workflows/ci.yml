@@ -1,0 +1,25 @@
+# Mirrors `make ci` (plan KTD20). The repository has no remote, so this
+# workflow has never run on a hosted runner (BLOCKERS B3); it is checked
+# only with actionlint, inside dev.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the images
+        run: make build
+      - name: Run the local CI (check-compose, lint, tests, Helm, rules, actionlint, e2e smoke)
+        run: make ci
+      - name: Remove the stack
+        if: always()
+        run: docker compose --profile '*' down -v

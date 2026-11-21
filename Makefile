@@ -14,7 +14,7 @@ DEV := $(COMPOSE) run --rm dev
 
 .PHONY: build up ports down shell check-compose test test-integration toolchain build-check lint backups-volume \
         demo failure-deploys interrupted-destroy clean purge-backups fresh-clone \
-        incident-drill restore-drill fault-drill drill-interrupt-check helm-check rules-test ci
+        incident-drill restore-drill fault-drill drill-interrupt-check helm-check actionlint rules-test ci
 
 build:
 	$(COMPOSE) --profile tools build
@@ -116,5 +116,16 @@ fault-drill: up
 drill-interrupt-check: up
 	./scripts/one-runner.sh ./scripts/drill-interrupt-check.sh
 
-helm-check ci:
-	@echo "make $@: not implemented in this milestone (M3)" >&2; exit 2
+# The Helm chart rendered from the known-good manifest and validated with
+# kubeconform (strict) against the vendored Kubernetes 1.34 schemas, plus
+# the chart's failure cases (KTD8).
+helm-check: backups-volume
+	$(DEV) go test -count=1 -v -run 'TestKnownGoodManifestRendersAndValidates|TestUnknownValueFailsAtRender|TestLimitBelowRequestFailsPolicyFirst|TestTamperedSchemaFailsTheChecksum|TestSchemaValidationRejectsABadObject|TestLongSecretNamesKeepVolumeNamesShort|TestChartSetsTheDatabaseEndpoint' ./internal/contracts/
+
+# The workflow that mirrors make ci, checked offline (it never runs: B3).
+actionlint: backups-volume
+	$(DEV) actionlint .github/workflows/ci.yml
+
+# Everything above except the drills and the fresh clone (plan U15).
+ci: up
+	./scripts/one-runner.sh ./scripts/ci.sh
