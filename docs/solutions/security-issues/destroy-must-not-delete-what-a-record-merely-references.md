@@ -54,12 +54,26 @@ Tests in `internal/node/destroy_test.go`:
 
 The M2 review accepted the result at 86b0fa5 (evidence `docs/evidence/m2.md`, `m2-fixes/`).
 
+### Recurrence in M3: a marker that named the service, not the run (ID86)
+
+The M3 review found the same mistake one level up, in the drills' cleanup. Each drill creates its own copy of the service with `platform create` (`services/records`), and removes it at the end. The marker the drill checked before removing held only the service ID. Every `platform create` writes that same marker, so any copy, including one a person or another run had created, passed the check. The cleanup was also set up before the drill's refusal checks. A drill that refused to start, because the node already knew `records`, could still remove a `services/records` it had never created.
+
+Fix (`internal/drill`, `Env.Begin` / `Session.Close`):
+- `platform create` writes `.platform-created` as `<svc> run=<PLATFORM_RUN_ID>` (`run=-` outside a run).
+- `Begin` refuses before it creates anything: the node must not know any owned service, both before and under the lease, and `services/<svc>` must not exist. It gives the lease back on any refusal.
+- `Close` removes the copy only if this run's create succeeded and the marker names this run. It reports a refused or failed removal instead of swallowing it.
+- `make demo` and `make interrupted-destroy` compare the full marker.
+- Tests: `TestBeginNeverTouchesAServiceCopyItDidNotCreate` (another run's marker, no marker, the node already knowing either service) and `TestCloseRemovesOnlyThisRunsCopy`.
+
+The lesson for this repo: a marker is proof only if it names the creator, here the run. A marker that names the kind of thing (the service) is just another name. Cleanup is armed only after the refusals pass, and only for what this run then created.
+
 ## Why This Works
 
 Ownership has to come from how the thing was created, not from how it is referred to or where it sits. The node records each image `platform build` pushed for the service, each release directory it marked and each database object it was about to create. It writes the record before the thing exists or before it answers. Those are facts the platform made true itself, so they can stand as proof. A reference in a release record is just input, and the failure check proves that input can name anything. A repository or service name is also just input, and reserved names only close the collisions known so far. The recorded digest is what makes the delete safe.
 
 ## Prevention
 
+- Markers must name the creator (the run ID), not the kind of thing created, and cleanup is armed only after the refusal checks pass (M3, ID86).
 - Name-based ownership is the wrong tool even after narrowing it: the first fix (namespace only) was still unsafe for reserved-looking IDs and hand-pushed digests. Start every new cleanup from "what did we record creating?", never from "what is in our namespace?".
 - Every new cleanup path in this repo states its ownership proof before it deletes anything:
   - restore-target removal (U13): only the `restore-db` it started and `records-restore`;
