@@ -7,6 +7,8 @@
 //	drill fault-outage <run-id>       make fault-drill, database outage (U14)
 //	drill fault-rotation <run-id>     make fault-drill, credential rotation (U14)
 //	drill report <kind> <run-dir>     rebuild a report from a run's raw files
+//	drill verify-clean <kind> <run-id> after a drill ended however it ended:
+//	                                  exit 1 and list what it left behind
 package main
 
 import (
@@ -26,7 +28,7 @@ import (
 
 var runIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,99}$`)
 
-const usage = "usage: drill incident|restore|fault-outage|fault-rotation <run-id> | drill report incident|restore|fault <run-dir>"
+const usage = "usage: drill incident|restore|fault-outage|fault-rotation <run-id> | drill report incident|restore|fault <run-dir> | drill verify-clean <kind> <run-id>"
 
 func main() {
 	os.Exit(run(os.Args[1:]))
@@ -55,6 +57,32 @@ func run(args []string) int {
 			return 1
 		}
 		fmt.Printf("report rebuilt in %s: %s\n", args[2], outcome)
+		return 0
+	}
+	if len(args) == 3 && args[0] == "verify-clean" && runIDPattern.MatchString(args[2]) {
+		root, err := os.Getwd()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		e, err := drill.NewEnv(args[1], args[2], root)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "drill verify-clean: %v\n", err)
+			return 1
+		}
+		defer func() { _ = e.Close() }()
+		left, err := e.Leftovers()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "drill verify-clean: could not check: %v\n", err)
+			return 1
+		}
+		for _, l := range left {
+			fmt.Printf("LEFTOVER: %s\n", l)
+		}
+		if len(left) > 0 {
+			return 1
+		}
+		fmt.Printf("verified clean: the node knows none of %v, the lease is not held by %s, its load run has stopped\n", drill.Services(args[1]), args[2])
 		return 0
 	}
 	if len(args) != 2 || !runIDPattern.MatchString(args[1]) {

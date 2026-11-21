@@ -14,7 +14,7 @@ DEV := $(COMPOSE) run --rm dev
 
 .PHONY: build up ports down shell check-compose test test-integration toolchain build-check lint backups-volume \
         demo failure-deploys interrupted-destroy clean purge-backups fresh-clone \
-        incident-drill restore-drill fault-drill helm-check rules-test ci
+        incident-drill restore-drill fault-drill drill-interrupt-check helm-check rules-test ci
 
 build:
 	$(COMPOSE) --profile tools build
@@ -111,6 +111,10 @@ restore-drill: up
 fault-drill: up
 	./scripts/one-runner.sh ./scripts/drill.sh fault-outage
 	./scripts/one-runner.sh ./scripts/drill.sh fault-rotation
+
+# A drill interrupted as Ctrl-C would leaves nothing behind (ID91).
+drill-interrupt-check: up
+	./scripts/one-runner.sh ./scripts/drill-interrupt-check.sh
 
 helm-check ci:
 	@echo "make $@: not implemented in this milestone (M3)" >&2; exit 2

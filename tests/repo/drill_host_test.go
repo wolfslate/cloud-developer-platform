@@ -28,6 +28,7 @@ case $1 in
       *) echo "{}" ;;
     esac ;;
   logs) ;;
+  kill) n=$4; echo false > "$S/c/$n"; echo "kill TERM $n" >> "$S/log" ;;
   rm) shift; [ "$1" != -f ] || shift; rm -f "$S/c/$1"; echo "rm $1" >> "$S/log" ;;
   ps) [ ! -e "$S/c/restore-db" ] || echo restore-db ;;
   exec) printf 'oom 0\noom_kill 0\n' ;;
@@ -41,6 +42,9 @@ case $1 in
     case "$*" in
       "version --short") echo 2 ;;
       "run -d --name "*) n=$4; echo true > "$S/c/$n"; echo "run $n" >> "$S/log" ;;
+      "run --rm dev "*) echo "verify $*" >> "$S/log"
+        if [ "${VERIFY_LEFT:-}" ]; then echo "LEFTOVER: $VERIFY_LEFT"; exit 1; fi
+        echo "verified clean: shim" ;;
       "--profile restore up -d --wait restore-db") echo true > "$S/c/restore-db"; touch "$S/v/p_restore-data"; echo "up restore-db" >> "$S/log" ;;
       "--profile restore rm -sf restore-db") rm -f "$S/c/restore-db"; echo "rm restore-db" >> "$S/log" ;;
       "stop postgres") rm -f "$S/c/postgres"; echo "stop postgres" >> "$S/log" ;;
@@ -58,7 +62,7 @@ type hostRun struct {
 	cmd  *exec.Cmd
 }
 
-func startDrillHost(t *testing.T, preexistingRestoreDB bool) *hostRun {
+func startDrillHost(t *testing.T, preexistingRestoreDB bool, env ...string) *hostRun {
 	t.Helper()
 	root, _ := filepath.Abs(filepath.Join("..", ".."))
 	h := &hostRun{t: t, shim: t.TempDir(), work: t.TempDir()}
@@ -79,6 +83,7 @@ func startDrillHost(t *testing.T, preexistingRestoreDB bool) *hostRun {
 	h.cmd.Dir = h.work
 	h.cmd.Env = append(os.Environ(), "PATH="+filepath.Join(h.shim, "bin")+":"+os.Getenv("PATH"), "SHIM="+h.shim,
 		"COMPOSE_PROJECT_NAME=p")
+	h.cmd.Env = append(h.cmd.Env, env...)
 	if err := h.cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -179,5 +184,37 @@ func TestDrillHostAbortRemovesTheRestoreDBItCreated(t *testing.T) {
 	facts, _ := filepath.Glob(filepath.Join(h.work, "runs", "*", "host", "restore-db-facts.txt"))
 	if len(facts) != 1 {
 		t.Fatal("restore-db's memory and restart facts were not recorded before removal")
+	}
+}
+
+// On Ctrl-C the driver is asked to stop (SIGTERM, so its own cleanup runs)
+// before its container is removed, and the run is then verified clean.
+func TestDrillHostStopsTheDriverGracefullyAndVerifies(t *testing.T) {
+	h := startDrillHost(t, false)
+	h.hostDir()
+	_ = h.cmd.Process.Signal(syscall.SIGINT)
+	err := h.cmd.Wait()
+	if ee, ok := err.(*exec.ExitError); !ok || ee.ExitCode() == 0 {
+		t.Fatalf("an interrupted drill: %v", err)
+	}
+	b, _ := os.ReadFile(filepath.Join(h.shim, "log"))
+	log := string(b)
+	kill, rm, verify := strings.Index(log, "kill TERM ch-cdp-drill-"), strings.Index(log, "rm ch-cdp-drill-"), strings.Index(log, "verify ")
+	if kill < 0 || rm < kill || verify < rm || !strings.Contains(log[verify:], "verify-clean") {
+		t.Fatalf("want SIGTERM, then removal, then verify-clean:\n%s", log)
+	}
+}
+
+// Whatever a run leaves behind is reported and fails the run.
+func TestDrillHostReportsLeftovers(t *testing.T) {
+	h := startDrillHost(t, false, "VERIFY_LEFT=the node still holds state for records")
+	h.hostDir()
+	if code := h.abort(); code == 0 {
+		t.Fatal("exit 0 despite leftovers")
+	}
+	logs, _ := filepath.Glob(filepath.Join(h.work, "runs", "*", "host.log"))
+	b, _ := os.ReadFile(logs[0])
+	if !strings.Contains(string(b), "LEFTOVERS after run") || !strings.Contains(string(b), "LEFTOVER: the node still holds state for records") {
+		t.Fatalf("host.log:\n%s", b)
 	}
 }

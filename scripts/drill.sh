@@ -10,12 +10,17 @@
 #
 # It undoes only what it did (ID88). restore-db-up refuses an existing
 # restore-db container or volume, and every object a step creates or stops
-# is recorded under runs/<run-id>/host/. An EXIT/INT/TERM trap removes the
-# driver container this script started, starts postgres again if this run
-# stopped it, and removes the restore-db container and volume this run
-# created (after recording their memory events, OOM kills and restarts). A
-# restore-db the run did not create is never touched. make runs it under
-# one-runner.sh.
+# is recorded under runs/<run-id>/host/. On any exit (Ctrl-C included) an
+# EXIT/INT/TERM trap first asks the driver to stop (SIGTERM through dev's
+# init), and keeps serving its host steps while the driver destroys what it
+# deployed, stops the load and gives back the lease (up to 120 s). Only then
+# does it remove the driver container. It starts postgres again if this run
+# stopped it, and removes the restore-db this run created (after recording
+# its memory events, OOM kills and restarts); a restore-db the run did not
+# create is never touched. Last, `drill verify-clean` checks from dev that
+# the node knows none of the run's services, the lease is free and the load
+# has stopped; anything left is reported as LEFTOVER and fails the run
+# (ID91). make runs it under one-runner.sh.
 set -eu
 kind=${1:-}
 case $kind in
@@ -102,12 +107,47 @@ perform() {
   esac
 }
 
-# cleanup: undo what this run did, whatever stopped it.
+# serve_requests: performs every host step the driver has asked for and
+# not yet been answered.
+serve_requests() {
+  for req in "$host"/*.request; do
+    [ -e "$req" ] || continue
+    base=${req%.request}
+    [ ! -e "$base.done" ] || continue
+    action=$(cat "$req")
+    log "host step $action requested"
+    run_action "$action" "$base.out"
+    step_rc=$action_rc
+    at=$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)
+    printf 'status=%s at=%s\n' "$step_rc" "$at" > "$base.done.tmp"
+    mv "$base.done.tmp" "$base.done"
+    log "host step $action -> exit status $step_rc at $at"
+  done
+}
+
+# cleanup: undo what this run did, whatever stopped it. Further signals are
+# ignored while it runs, so a second Ctrl-C cannot cut it short.
 driver_started=""
 cleanup() {
   status=$?
-  trap - EXIT INT TERM
+  trap - EXIT
+  trap '' INT TERM
   if [ -n "$driver_started" ] && docker inspect "$name" > /dev/null 2>&1; then
+    running=$(docker inspect -f '{{.State.Running}}' "$name" 2>/dev/null || echo false)
+    if [ "$running" = true ]; then
+      log "cleanup: asking the driver to stop; serving its host steps while it unwinds (up to 120 s)"
+      docker kill --signal TERM "$name" > /dev/null 2>&1 || true
+      i=0
+      while [ "$i" -lt 120 ]; do
+        serve_requests
+        running=$(docker inspect -f '{{.State.Running}}' "$name" 2>/dev/null || echo false)
+        [ "$running" = true ] || break
+        sleep 1
+        i=$((i + 1))
+      done
+      serve_requests
+      [ "$running" != true ] || log "cleanup: the driver did not stop within 120 s; removing it"
+    fi
     docker logs "$name" > "$out/driver.stdout" 2>&1 || true
     docker rm -f "$name" > /dev/null 2>&1 || true
     log "cleanup: removed the driver container $name"
@@ -124,6 +164,20 @@ cleanup() {
     log "cleanup: restore-db-remove -> exit status $action_rc"
     [ "$action_rc" = 0 ] || status=1
   fi
+  if [ -n "$driver_started" ]; then
+    set +e
+    docker compose run --rm dev sh -c 'go build -o /tmp/drill ./cmd/drill && exec /tmp/drill verify-clean "$0" "$1"' "$kind" "$run_id" > "$out/verify-clean.txt" 2>&1
+    verify_rc=$?
+    set -e
+    if [ "$verify_rc" = 0 ]; then
+      log "cleanup: $(grep '^verified clean' "$out/verify-clean.txt" || echo 'verified clean')"
+    else
+      log "cleanup: LEFTOVERS after run $run_id (exit status $verify_rc, $out/verify-clean.txt):"
+      grep '^LEFTOVER' "$out/verify-clean.txt" | while IFS= read -r line; do log "  $line"; done
+      echo "drill.sh: run $run_id left things behind; see $out/verify-clean.txt" >&2
+      status=1
+    fi
+  fi
   log "run $run_id: exit status $status; outputs in $out"
   exit "$status"
 }
@@ -132,23 +186,12 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 log "run $run_id: starting the driver in container $name"
-docker compose run -d --name "$name" dev sh -c 'go build -o /tmp/drill ./cmd/drill && exec /tmp/drill "$0" "$1"' "$kind" "$run_id" > "$out/driver-container.txt"
+# Set before the start, so an interrupt during it still cleans up.
 driver_started=1
+docker compose run -d --name "$name" dev sh -c 'go build -o /tmp/drill ./cmd/drill && exec /tmp/drill "$0" "$1"' "$kind" "$run_id" > "$out/driver-container.txt"
 while :; do
   running=$(docker inspect -f '{{.State.Running}}' "$name")
-  for req in "$host"/*.request; do
-    [ -e "$req" ] || continue
-    base=${req%.request}
-    [ ! -e "$base.done" ] || continue
-    action=$(cat "$req")
-    log "host step $action requested"
-    run_action "$action" "$base.out"
-    rc=$action_rc
-    at=$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)
-    printf 'status=%s at=%s\n' "$rc" "$at" > "$base.done.tmp"
-    mv "$base.done.tmp" "$base.done"
-    log "host step $action -> exit status $rc at $at"
-  done
+  serve_requests
   [ "$running" = true ] || break
   sleep 1
 done

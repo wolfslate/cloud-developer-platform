@@ -168,3 +168,40 @@ func TestRequireRules(t *testing.T) {
 		}
 	}
 }
+
+// Leftovers names each thing a run left on the stack, and nothing when the
+// stack is clean.
+func TestLeftovers(t *testing.T) {
+	node := map[string]string{} // path -> body; a missing path is 404
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if b, ok := node[r.URL.Path]; ok {
+			_, _ = w.Write([]byte(b))
+			return
+		}
+		w.WriteHeader(404)
+		_, _ = w.Write([]byte(`{"error":"unknown_service"}`))
+	}))
+	t.Cleanup(srv.Close)
+	e := testEnv(t)
+	e.NodeURL, e.LoadgenURL, e.Kind = srv.URL, srv.URL, "restore"
+	node["/v1/inventory"] = `{"lease":null}`
+	if left, err := e.Leftovers(); err != nil || len(left) != 0 {
+		t.Fatalf("a clean stack: %v %v", left, err)
+	}
+	node["/v1/services/records-restore"] = `{"service":{"id":"records-restore","serving":"records-restore/r1"}}`
+	node["/v1/inventory"] = `{"lease":{"runId":"r1"}}`
+	node["/runs/r1"] = `{"runId":"r1","ended":false}`
+	_ = os.MkdirAll(filepath.Join(e.Root, "services", "records"), 0o755)
+	_ = os.WriteFile(filepath.Join(e.Root, "services", "records", CreatedMarker), []byte(MarkerFor("records", "r1")), 0o644)
+	left, err := e.Leftovers()
+	if err != nil || len(left) != 4 {
+		t.Fatalf("leftovers %v %v", left, err)
+	}
+	// Another run's lease and copy are not this run's leftovers.
+	node["/v1/inventory"] = `{"lease":{"runId":"other"}}`
+	_ = os.WriteFile(filepath.Join(e.Root, "services", "records", CreatedMarker), []byte(MarkerFor("records", "other")), 0o644)
+	node["/runs/r1"] = `{"runId":"r1","ended":true}`
+	if left, err := e.Leftovers(); err != nil || len(left) != 1 {
+		t.Fatalf("only the node state should remain: %v %v", left, err)
+	}
+}

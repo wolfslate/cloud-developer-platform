@@ -218,6 +218,58 @@ func (e *Env) DestroyIfKnown(svc, suffix string) error {
 	return e.DestroyOwn(svc, suffix)
 }
 
+// Services lists the node services a drill kind owns.
+func Services(kind string) []string {
+	if kind == "restore" {
+		return []string{"records", "records-restore"}
+	}
+	return []string{"records"}
+}
+
+// Leftovers checks, after a drill ended however it ended, that it left
+// nothing behind on the stack: the node knows none of its services, the
+// node's lease is not held by the run, and the load client's run (if it
+// exists) has stopped. It returns one line per leftover.
+func (e *Env) Leftovers() ([]string, error) {
+	var out []string
+	for _, svc := range Services(e.Kind) {
+		st, err := e.Status(svc)
+		if err != nil {
+			return nil, err
+		}
+		if st != nil {
+			out = append(out, fmt.Sprintf("the node still holds state for %s (serving %q)", svc, st.Service.Serving))
+		}
+	}
+	var inv struct {
+		Lease *struct {
+			RunID string `json:"runId"`
+		} `json:"lease"`
+	}
+	if err := e.Node(http.MethodGet, "/v1/inventory", nil, &inv); err != nil {
+		return nil, err
+	}
+	if inv.Lease != nil && inv.Lease.RunID == e.RunID {
+		out = append(out, "the node's lease is still held by run "+e.RunID)
+	}
+	var st LoadStatus
+	err := e.Loadgen(http.MethodGet, "/runs/"+e.RunID, nil, &st)
+	switch {
+	case err != nil && strings.Contains(err.Error(), "answered 404"):
+		// the run never started on the client
+	case err != nil:
+		return nil, err
+	case !st.Ended:
+		out = append(out, "the load client's run "+e.RunID+" is still sending")
+	}
+	if _, err := os.Stat(filepath.Join(e.Root, "services", "records", CreatedMarker)); err == nil {
+		if b, _ := os.ReadFile(filepath.Join(e.Root, "services", "records", CreatedMarker)); string(b) == MarkerFor("records", e.RunID) {
+			out = append(out, "services/records made by this run is still there")
+		}
+	}
+	return out, nil
+}
+
 // RunBounds is the load's start and stop events; a JSONL without either is
 // refused, so no report is built from a partial file.
 func RunBounds(events []report.Event) (time.Time, time.Time, error) {
