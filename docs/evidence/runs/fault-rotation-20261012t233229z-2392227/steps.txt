@@ -1,0 +1,11 @@
+fault-rotation: records unknown to the node before the lease -> ok
+fault-rotation: lease-acquire -> exit status 0
+fault-rotation: records unknown to the node under the lease -> ok
+fault-rotation: create -> exit status 0
+fault-rotation: build -> exit status 0
+fault-rotation: deploy -> exit status 0
+fault-rotation: rotate -> exit status 0
+fault-rotation: every release of records carries run fault-rotation-20261012t233229z-2392227 -> ok
+fault-rotation: destroy -> exit status 0
+fault-rotation: inventory -> exit status 0
+fault-rotation: lease-release -> exit status 0

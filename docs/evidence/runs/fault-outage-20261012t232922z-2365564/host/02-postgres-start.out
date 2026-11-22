@@ -1,0 +1,13 @@
+ Container ch-cdp-fresh-secrets-init-1  Created
+ Container ch-cdp-fresh-postgres-1  Created
+ Container ch-cdp-fresh-secrets-init-1  Starting
+ Container ch-cdp-fresh-secrets-init-1  Started
+ Container ch-cdp-fresh-secrets-init-1  Waiting
+ Container ch-cdp-fresh-secrets-init-1  Exited
+ Container ch-cdp-fresh-postgres-1  Starting
+ Container ch-cdp-fresh-postgres-1  Started
+ Container ch-cdp-fresh-secrets-init-1  Waiting
+ Container ch-cdp-fresh-postgres-1  Waiting
+ Container ch-cdp-fresh-secrets-init-1  Exited
+ Container ch-cdp-fresh-postgres-1  Healthy
+2026-10-12T23:31:08Z ch-cdp-fresh accepted postgres 692c5b07e72c9921ce866207353e11b1b3a97c113d81ad51c1c2163a99410ad0 2026-10-12T23:31:03.00435822Z (pre: max=0 oom=0 oom_kill=0): drill fault-outage-20261012t232922z-2365564 stopped and started postgres on purpose

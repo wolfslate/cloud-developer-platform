@@ -1,0 +1,73 @@
+make[2]: Entering directory '/tmp/ch-cdp-fresh.5OyIYk/repo'
+./scripts/stack-baseline.sh up
+ Container ch-cdp-fresh-registry-1  Running
+ Container ch-cdp-fresh-prometheus-1  Running
+ Container ch-cdp-fresh-secrets-init-1  Created
+ Container ch-cdp-fresh-grafana-1  Running
+ Container ch-cdp-fresh-loadgen-1  Running
+ Container ch-cdp-fresh-postgres-1  Running
+ Container ch-cdp-fresh-node-1  Running
+ Container ch-cdp-fresh-secrets-init-1  Starting
+ Container ch-cdp-fresh-secrets-init-1  Started
+ Container ch-cdp-fresh-secrets-init-1  Waiting
+ Container ch-cdp-fresh-secrets-init-1  Waiting
+ Container ch-cdp-fresh-secrets-init-1  Exited
+ Container ch-cdp-fresh-secrets-init-1  Exited
+ Container ch-cdp-fresh-postgres-1  Waiting
+ Container ch-cdp-fresh-registry-1  Waiting
+ Container ch-cdp-fresh-secrets-init-1  Waiting
+ Container ch-cdp-fresh-postgres-1  Healthy
+ Container ch-cdp-fresh-registry-1  Healthy
+ Container ch-cdp-fresh-secrets-init-1  Exited
+ Container ch-cdp-fresh-grafana-1  Waiting
+ Container ch-cdp-fresh-registry-1  Waiting
+ Container ch-cdp-fresh-loadgen-1  Waiting
+ Container ch-cdp-fresh-secrets-init-1  Waiting
+ Container ch-cdp-fresh-prometheus-1  Waiting
+ Container ch-cdp-fresh-node-1  Waiting
+ Container ch-cdp-fresh-postgres-1  Waiting
+ Container ch-cdp-fresh-grafana-1  Healthy
+ Container ch-cdp-fresh-prometheus-1  Healthy
+ Container ch-cdp-fresh-postgres-1  Healthy
+ Container ch-cdp-fresh-node-1  Healthy
+ Container ch-cdp-fresh-registry-1  Healthy
+ Container ch-cdp-fresh-loadgen-1  Healthy
+ Container ch-cdp-fresh-secrets-init-1  Exited
+stack baseline (runs/.stack-baseline-ch-cdp-fresh):
+grafana b333a971029f83f566ef512a882af7214688a89d31f39de38f64c40e2798276b 2026-10-12T23:06:19.933856214Z
+loadgen ce60a24d00415b3f6d2d731677bdcc08dbd13340edd4d72b6cad2c41649225c6 2026-10-12T23:06:20.784383644Z
+node 24d0192aebbb028012ca7628642a91e2538ef01ec8eec540d68405b0292b07de 2026-10-12T23:06:26.462734076Z
+postgres 692c5b07e72c9921ce866207353e11b1b3a97c113d81ad51c1c2163a99410ad0 2026-10-12T23:06:20.783670501Z
+prometheus ec96dffdf1e9b4b6a9be6843e25f0199e6b76fc989cf70c9fe1aaeb1329bea3e 2026-10-12T23:06:19.933180549Z
+registry 12dc843a9e58941c4fe3100de8a6247957b8f3872184164d63dff3a273560ea8 2026-10-12T23:06:19.934412834Z
+docker compose run --rm dev scripts/mirror-base.sh
+ Container ch-cdp-fresh-secrets-init-1  Created
+ Container ch-cdp-fresh-secrets-init-1  Starting
+ Container ch-cdp-fresh-secrets-init-1  Started
+mirror-base: registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab already present
+mirror-base: registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+./scripts/one-runner.sh docker compose run --rm dev go test -count=1 -v -tags e2e -run TestFailedDeploysKeepServing ./tests/e2e/
+ Container ch-cdp-fresh-secrets-init-1  Created
+ Container ch-cdp-fresh-secrets-init-1  Starting
+ Container ch-cdp-fresh-secrets-init-1  Started
+=== RUN   TestFailedDeploysKeepServing
+    lifecycle_test.go:210: records_app_a settings: lock_timeout=4s,statement_timeout=10s; rolcanlogin=true
+    lifecycle_test.go:210: records_app_b settings: lock_timeout=4s,statement_timeout=10s; rolcanlogin=false
+    lifecycle_test.go:210: TEMPORARY on database records: records_app_a=false records_app_b=false platform_ops=false PUBLIC=false; records_app writes schema_migrations=false
+    lifecycle_test.go:213: serving records/r1; probe reading /v1/records/1 through http://node:8080 every 50 ms
+    lifecycle_test.go:291: records-db-owner: refused by the CLI (exit 2) and the node (400 secret_not_allowed); the secret endpoint answers 404
+    lifecycle_test.go:291: records-db-app-a: refused by the CLI (exit 2) and the node (400 secret_not_allowed); the secret endpoint answers 404
+    lifecycle_test.go:291: records-restore-db-app: refused by the CLI (exit 2) and the node (400 secret_not_allowed); the secret endpoint answers 200
+    lifecycle_test.go:311: records-restore with DATABASE_HOST: postgres: refused by the CLI (exit 2) and the node (400 reserved_env_name); no state
+    lifecycle_test.go:321: bad image: exit 1; op op-3 failed image_pull; release records/r2 failed(image_pull); serving records/r1; probe so far ok=33 failed=0
+    lifecycle_test.go:321: missing secret: exit 1; op op-4 failed secret_missing; release records/r3 failed(secret_missing); serving records/r1; probe so far ok=43 failed=0
+    lifecycle_test.go:321: failed readiness: exit 1; op op-5 failed readiness_timeout; release records/r4 failed(readiness_timeout); serving records/r1; probe so far ok=259 failed=0
+    lifecycle_test.go:337: rotation: release records/r5 rotation serving; serving records/r5; probe so far ok=375 failed=0
+    lifecycle_test.go:341: records_app_a settings: lock_timeout=4s,statement_timeout=10s; rolcanlogin=false
+    lifecycle_test.go:341: records_app_b settings: lock_timeout=4s,statement_timeout=10s; rolcanlogin=true
+    lifecycle_test.go:341: TEMPORARY on database records: records_app_a=false records_app_b=false platform_ops=false PUBLIC=false; records_app writes schema_migrations=false
+    lifecycle_test.go:346: probe: 375 requests answered 200, 0 failed
+--- PASS: TestFailedDeploysKeepServing (68.05s)
+PASS
+ok  	ch.local/cloud-developer-platform/tests/e2e	68.051s
+make[2]: Leaving directory '/tmp/ch-cdp-fresh.5OyIYk/repo'

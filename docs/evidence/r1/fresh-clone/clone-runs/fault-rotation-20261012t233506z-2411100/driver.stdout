@@ -1,0 +1,13 @@
+2026-10-12T23:35:08.123Z fault-rotation: fault-rotation: records unknown to the node before the lease -> ok
+2026-10-12T23:35:08.733Z fault-rotation: fault-rotation: lease-acquire -> exit status 0
+2026-10-12T23:35:08.734Z fault-rotation: fault-rotation: records unknown to the node under the lease -> ok
+2026-10-12T23:35:08.875Z fault-rotation: fault-rotation: create -> exit status 0
+2026-10-12T23:35:10.051Z fault-rotation: fault-rotation: build -> exit status 0
+2026-10-12T23:35:11.251Z fault-rotation: fault-rotation: deploy -> exit status 0
+2026-10-12T23:35:11.255Z fault-rotation: phase warmup
+2026-10-12T23:35:11.682Z fault-rotation: load stop: <nil>
+2026-10-12T23:35:11.683Z fault-rotation: fault-rotation: every release of records carries run fault-rotation-20261012t233506z-2411100 -> ok
+2026-10-12T23:35:17.794Z fault-rotation: fault-rotation: destroy -> exit status 0
+2026-10-12T23:35:17.906Z fault-rotation: fault-rotation: inventory -> exit status 0
+2026-10-12T23:35:18.066Z fault-rotation: fault-rotation: lease-release -> exit status 0
+2026-10-12T23:35:18.066Z fault-rotation: drill failed: context canceled

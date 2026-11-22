@@ -1,0 +1,27 @@
+# Service manifest for the record service template (contract platform.ch/v1,
+# docs/decisions/0001-service-manifest-v1.md).
+contractVersion: platform.ch/v1
+serviceId: records
+# Placeholder: `platform build` replaces it with the pushed image's digest.
+# Until then the reference check fails with image_not_found, as it should.
+image: registry:5000/ch/records@sha256:1b80fcaf96e7a558e16880018c2c3af10d296eb82fec38b775ba29e2587e5013
+port: 8080
+readinessPath: /readyz
+resources:
+  requests:
+    cpu: 100m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 128Mi
+# The node sets LISTEN_ADDR, ADMIN_ADDR, DATABASE_USER (the active login
+# role) and the database endpoint (DATABASE_HOST, DATABASE_PORT,
+# DATABASE_NAME, from the service's database target) itself; see plan KTD1,
+# KTD9 and ID87.
+env:
+  DEMO_REVISION: "2"
+  LOG_LEVEL: info
+secretRefs:
+  DATABASE_PASSWORD_FILE: secret://records-db-app
+telemetry:
+  metricsPath: /metrics

@@ -1,0 +1,1 @@
+rotation records succeeded: release records/r2 (operation op-25)

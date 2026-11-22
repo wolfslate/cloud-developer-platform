@@ -1,0 +1,33 @@
+owned-removed     node-process       records-restore/a
+owned-removed     node-process       records-restore/b
+owned-removed     node-rootfs        records-restore/r1
+retained          node-registry-manifest registry:5000/ch/records@sha256:1b80fcaf96e7a558e16880018c2c3af10d296eb82fec38b775ba29e2587e5013 (not built by platform build for this service; left in place); remove with: docker compose run --rm dev crane delete --insecure registry:5000/ch/records@sha256:1b80fcaf96e7a558e16880018c2c3af10d296eb82fec38b775ba29e2587e5013 (only if no other service uses it)
+owned-removed     node-database      records-restore
+owned-removed     node-process       records/a
+owned-removed     node-process       records/b
+owned-removed     node-rootfs        records/r1
+owned-removed     node-rootfs        records/r2
+owned-removed     node-rootfs        records/r3
+owned-removed     node-registry-manifest registry:5000/ch/records@sha256:1b80fcaf96e7a558e16880018c2c3af10d296eb82fec38b775ba29e2587e5013
+owned-removed     node-database      records
+owned-removed     container          ch-cdp-fresh-grafana-1
+owned-removed     container          ch-cdp-fresh-loadgen-1
+owned-removed     container          ch-cdp-fresh-node-1
+owned-removed     container          ch-cdp-fresh-postgres-1
+owned-removed     container          ch-cdp-fresh-prometheus-1
+owned-removed     container          ch-cdp-fresh-registry-1
+owned-removed     container          ch-cdp-fresh-secrets-init-1
+owned-removed     network            ch-cdp-fresh_default
+retained          volume             ch-cdp-fresh-backups (backups outlive the stack (KTD15)); remove with: make purge-backups
+owned-removed     volume             ch-cdp-fresh_bootstrap-secrets
+owned-removed     volume             ch-cdp-fresh_gocache
+owned-removed     volume             ch-cdp-fresh_gomodcache
+owned-removed     volume             ch-cdp-fresh_grafana-data
+owned-removed     volume             ch-cdp-fresh_loadgen-runs
+owned-removed     volume             ch-cdp-fresh_node-secrets
+owned-removed     volume             ch-cdp-fresh_node-state
+owned-removed     volume             ch-cdp-fresh_ops-secrets
+owned-removed     volume             ch-cdp-fresh_pg-data
+owned-removed     volume             ch-cdp-fresh_prometheus-data
+owned-removed     volume             ch-cdp-fresh_registry-data (registry blobs (garbage collection is not run; KTD7))
+inventory: 30 owned-removed, 2 retained, 0 failed-to-delete

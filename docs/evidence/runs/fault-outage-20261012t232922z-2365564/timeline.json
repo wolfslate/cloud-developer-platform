@@ -1,0 +1,64 @@
+{
+  "runId": "fault-outage-20261012t232922z-2365564",
+  "kind": "outage",
+  "config": {
+    "Service": "records",
+    "WarmupSeconds": 60,
+    "OutageSeconds": 30,
+    "ObserveSeconds": 60,
+    "RecoveryBoundSeconds": 60,
+    "OutageMaxFailures": 120,
+    "RotationMaxFailures": 0,
+    "ProxyURL": "http://node:8080"
+  },
+  "faultStart": "2026-10-12T23:30:29.054345426Z",
+  "faultEnd": "2026-10-12T23:31:08.677Z",
+  "steps": {
+    "postgres started and healthy (host done)": "2026-10-12T23:31:08.677Z",
+    "postgres stopped (host done)": "2026-10-12T23:30:30.367Z"
+  },
+  "checks": [
+    {
+      "name": "readiness answered 503 during the outage",
+      "pass": true,
+      "detail": "/readyz through the proxy, once a second: map[503:24] (0 = no answer)"
+    },
+    {
+      "name": "the release kept serving",
+      "pass": true,
+      "detail": "serving records/r1 before, records/r1 after; proxy target \"http://127.0.0.1:20000\""
+    }
+  ],
+  "promStartBefore": 1791846379.88,
+  "promStartAfter": 1791846379.88,
+  "countsBefore": {
+    "conn_error": 0,
+    "http_error": 68,
+    "invalid": 32,
+    "ok": 1916,
+    "timeout": 0
+  },
+  "countsAfter": {
+    "conn_error": 0,
+    "http_error": 134,
+    "invalid": 37,
+    "ok": 2169,
+    "timeout": 0
+  },
+  "meta": {
+    "bounds": "at most 120 failed valid attempts, all between the stop and the first success; first success within 60 s of the start",
+    "commit": "33e2840db6edda7de6e3b3aa11e662644d375fc2",
+    "cpus (nproc)": "12",
+    "go": "go version go1.27.2 linux/amd64",
+    "kernel": "Linux 6.8.0-138-generic x86_64",
+    "kind": "fault-outage",
+    "load": "open loop, 2 valid attempts per second (KTD11)",
+    "memory (MemTotal)": "24392428 kB",
+    "observation": "60 s warm-up, 60 s after the start",
+    "outage": "docker compose stop postgres, 30 s after it is done docker compose up --wait postgres (host steps; the restart is accepted into the container baseline); the fault runs from the stop request to the healthy start",
+    "run": "fault-outage-20261012t232922z-2365564",
+    "scope": "local (no Kubernetes, AWS or hosted CI)",
+    "tree changes (git status --porcelain lines)": "0",
+    "write limits": "the service's 5 s write deadline and 4 s lock timeout; the client's 2 s timeout"
+  }
+}

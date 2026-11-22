@@ -1,0 +1,66 @@
+{
+  "runId": "incident-20261012t231130z-2218721",
+  "config": {
+    "Service": "records",
+    "AttemptsPerSecond": 2,
+    "WarmupSeconds": 360,
+    "AlertBoundSeconds": 600,
+    "PollSeconds": 5,
+    "WindowSeconds": 60,
+    "MinAttempts": 20,
+    "CleanWindows": 5,
+    "RecoveryBoundSeconds": 900,
+    "CountTolerance": 0.01,
+    "Targets": {
+      "latency": "99% of valid requests complete within 250 ms, over 30 days",
+      "success": "99.9% of valid requests succeed, over 30 days"
+    }
+  },
+  "goodRelease": "records/r1",
+  "badRelease": "records/r2",
+  "rollbackRelease": "records/r3",
+  "faultTs": "2026-10-12T23:17:39.251Z",
+  "rollbackTs": "2026-10-12T23:19:56.746Z",
+  "rollbackCommandTs": "2026-10-12T23:19:54.989474207Z",
+  "promStartBefore": 1791846379.88,
+  "promStartAfter": 1791846379.88,
+  "countsBefore": {
+    "conn_error": 0,
+    "http_error": 0,
+    "invalid": 0,
+    "ok": 0,
+    "timeout": 0
+  },
+  "countsAfter": {
+    "conn_error": 0,
+    "http_error": 68,
+    "invalid": 26,
+    "ok": 1541,
+    "timeout": 0
+  },
+  "meta": {
+    "alert rule": "RecordsFailureRatioHigh: failures \u003e 5% of valid attempts in 5 m with \u003e= 100 valid attempts, for 1 m; evaluated every 15 s, scraped every 5 s (KTD12)",
+    "bad manifest hash": "sha256:144fd467b3e77cf2ec04611bc8aa09a80f7f2c1dd0da4ba15dd332bdb1849cad",
+    "bad release image": "sha256:5f6d955c5bf01fae0a22e7bd68549be45f6ab9483b35ce94ccb174974fac1ba1",
+    "clock authority": "fault and recovery action: the node's switching timestamps; first failure: JSONL start_ts; alert: first firing poll (KTD13)",
+    "commit": "33e2840db6edda7de6e3b3aa11e662644d375fc2",
+    "cpus (nproc)": "12",
+    "credential, limits": "not isolated, declared not enforced (local node, ADR 0002)",
+    "go": "go version go1.27.2 linux/amd64",
+    "good manifest hash": "sha256:c9f07143efeebddb0515b0f19992f33638f445fedf770c6b65705e4ca2c0d17f",
+    "good release image": "sha256:1b80fcaf96e7a558e16880018c2c3af10d296eb82fec38b775ba29e2587e5013",
+    "grafana, prometheus": "dashboard uid records; alerts from /api/v1/alerts",
+    "kernel": "Linux 6.8.0-138-generic x86_64",
+    "kind": "incident",
+    "load": "open loop, 2 valid attempts per second, at most 8 in flight, 2 s timeout, no retries, 1 invalid request per 30 s (KTD11)",
+    "memory (MemTotal)": "24392428 kB",
+    "observation": "alert polled every 5 s for at most 600 s; recovery windows of 60 s, 5 clean in a row, at least 20 valid attempts each, bound 900 s",
+    "prometheus start": "1791846379.880 before, 1791846379.880 after",
+    "proposed targets": "success 99.9% of valid requests succeed, over 30 days; latency 99% of valid requests complete within 250 ms, over 30 days (not evaluated by a drill)",
+    "report built from": "attempts.jsonl, alert-polls.jsonl, timeline.json (rebuild: drill report incident-20261012t231130z-2218721)",
+    "run": "incident-20261012t231130z-2218721",
+    "scope": "local (no Kubernetes, AWS or hosted CI)",
+    "tree changes (git status --porcelain lines)": "0",
+    "warm-up": "360 s"
+  }
+}

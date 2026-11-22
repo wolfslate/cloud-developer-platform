@@ -1,0 +1,12 @@
+fault-outage: records unknown to the node before the lease -> ok
+fault-outage: lease-acquire -> exit status 0
+fault-outage: records unknown to the node under the lease -> ok
+fault-outage: create -> exit status 0
+fault-outage: build -> exit status 0
+fault-outage: deploy -> exit status 0
+fault-outage: host postgres-stop -> exit status 0 (requested 2026-10-12T23:30:29.054Z, done 2026-10-12T23:30:30.367Z)
+fault-outage: host postgres-start -> exit status 0 (requested 2026-10-12T23:31:01.252Z, done 2026-10-12T23:31:08.677Z)
+fault-outage: every release of records carries run fault-outage-20261012t232922z-2365564 -> ok
+fault-outage: destroy -> exit status 0
+fault-outage: inventory -> exit status 0
+fault-outage: lease-release -> exit status 0
