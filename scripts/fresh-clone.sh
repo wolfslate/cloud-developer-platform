@@ -1,26 +1,76 @@
 #!/bin/sh
 # make fresh-clone (KTD19, R15): clone the committed HEAD into a new scratch
 # directory and run `make build up demo` (or the targets in FRESH_TARGETS),
-# then `make clean purge-backups`, there under its
-# own compose project, with the main project stopped. Records what proves
-# the conditions: the clone's commit and clean tree, its filesystem, the
-# exec bits it got, which projects had containers while it ran, and the
-# demo log and clean inventory. It refuses unless the ch-cdp-fresh project
-# has nothing left from an earlier run, and the clone must be on a
-# filesystem that keeps exec bits (not fuseblk) with every script 100755 in
-# the index. Runs under one-runner.sh (make fresh-clone). Removes only what
-# it created.
+# then `make clean purge-backups`, there under a compose project of its own,
+# with the main project stopped. Records what proves the conditions: the
+# clone's commit and clean tree, its filesystem, the exec bits it got, which
+# projects had containers while it ran, and the demo log and clean
+# inventory. Runs under one-runner.sh (make fresh-clone).
+#
+# The project name is unique per run, ch-cdp-fresh-<time>-<pid> (ID95). The
+# script refuses while anything of any ch-cdp-fresh* project exists (another
+# run, or a leftover), and an EXIT/INT/TERM trap, set as soon as the name
+# exists, tears down only that exact project: its containers, volumes and
+# network, its images and its backups volume, and the clone directory. The
+# clone must be on a filesystem that keeps exec bits (not fuseblk), with
+# every script 100755 in the index.
 set -eu
 main=${COMPOSE_PROJECT_NAME:-ch-cloud-developer-platform}
-fresh=ch-cdp-fresh
 here=$(pwd -P)
-out=$here/runs/fresh-clone-$(date -u +%Y%m%dT%H%M%SZ)-$$
+stamp=$(date -u +%Y%m%dt%H%M%Sz)
+fresh=ch-cdp-fresh-$stamp-$$
+out=$here/runs/fresh-clone-$stamp-$$
 mkdir -p "$out"
 log=$out/fresh-clone.log
 note() { echo "fresh-clone: $*" | tee -a "$log"; }
-
+echo "$fresh" > "$out/project.txt"
 UID=$(id -u) GID=$(id -g)
 export UID GID
+
+# resources PROJECT: counts of what exists of a project, by its exact name.
+resources() {
+  c=$(docker ps -aq --filter "label=com.docker.compose.project=$1")
+  v=$(docker volume ls -q --filter "label=com.docker.compose.project=$1")
+  n=$(docker network ls -q --filter "label=com.docker.compose.project=$1")
+  i=$(docker images --format '{{.Repository}}')
+  b=$(docker volume ls -q)
+  printf 'containers=%s volumes=%s networks=%s images=%s backups=%s\n' \
+    "$(lines "$c")" "$(lines "$v")" "$(lines "$n")" \
+    "$(printf '%s\n' "$i" | grep -c "^$1-" || true)" "$(printf '%s\n' "$b" | grep -cx "$1-backups" || true)"
+}
+lines() { [ -z "$1" ] && echo 0 || printf '%s\n' "$1" | grep -c .; }
+
+dir=""
+# teardown: remove whatever of this run's own project is left, and the
+# clone; the name is this run's, so nothing else can match it.
+teardown() {
+  status=$?
+  trap - EXIT
+  trap '' INT TERM
+  left=$(resources "$fresh")
+  if [ "$left" != "containers=0 volumes=0 networks=0 images=0 backups=0" ]; then
+    note "teardown: $fresh still has $left; removing it"
+    docker compose -p "$fresh" --profile '*' down -v --remove-orphans > "$out/teardown.txt" 2>&1 || true
+    imgs=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep "^$fresh-" || true)
+    [ -z "$imgs" ] || docker rmi $imgs >> "$out/teardown.txt" 2>&1 || true
+    if docker volume inspect "$fresh-backups" > /dev/null 2>&1; then
+      docker volume rm "$fresh-backups" >> "$out/teardown.txt" 2>&1 || true
+    fi
+    left=$(resources "$fresh")
+    note "teardown: left of $fresh: $left"
+    [ "$left" = "containers=0 volumes=0 networks=0 images=0 backups=0" ] || status=1
+  fi
+  case $dir in
+    "${TMPDIR:-/tmp}"/ch-cdp-fresh.*) rm -rf "$dir" ;;
+  esac
+  note "fresh-clone exit status $status"
+  exit "$status"
+}
+trap teardown EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+note "project $fresh (unique to this run)"
+
 COMPOSE_PROJECT_NAME=$main docker compose --profile '*' stop > "$out/main-stop.txt" 2>&1
 running=$(docker ps --filter "label=jobs.repo=cloud-developer-platform" --format '{{.Names}}')
 if [ -n "$running" ]; then
@@ -28,30 +78,18 @@ if [ -n "$running" ]; then
   exit 1
 fi
 note "main project $main stopped (volumes kept); no container of this repo running"
-# count CMD...: the number of lines CMD prints; a failing CMD stops the
-# script (an assignment, not a pipeline, so its status is not lost).
-count() { lines=$("$@"); printf '%s' "$lines" | grep -c . || true; }
-containers=$(count docker ps -aq --filter label=com.docker.compose.project=$fresh)
-volumes=$(count docker volume ls -q --filter label=com.docker.compose.project=$fresh)
-networks=$(count docker network ls -q --filter label=com.docker.compose.project=$fresh)
-names=$(docker images --format '{{.Repository}}')
-images=$(printf '%s\n' "$names" | grep -c "^$fresh-" || true)
-names=$(docker volume ls -q)
-backups=$(printf '%s\n' "$names" | grep -cx "$fresh-backups" || true)
-leftover="containers=$containers volumes=$volumes networks=$networks images=$images backups=$backups"
-if [ "$leftover" != "containers=0 volumes=0 networks=0 images=0 backups=0" ]; then
-  note "refusing: project $fresh is not empty ($leftover); remove what an earlier run left first"
+# Another fresh-clone run, or one that left things behind: refuse.
+projects=$(docker ps -a --format '{{.Label "com.docker.compose.project"}}')
+vols=$(docker volume ls -q)
+imgs=$(docker images --format '{{.Repository}}')
+others=$(printf '%s\n%s\n%s\n' "$projects" "$vols" "$imgs" | grep '^ch-cdp-fresh' | sort -u || true)
+if [ -n "$others" ]; then
+  note "refusing: other fresh-clone resources exist: $(echo $others)"
   exit 1
 fi
-note "project $fresh is empty: $leftover"
+note "no other ch-cdp-fresh* containers, volumes or images exist"
 
 dir=$(mktemp -d "${TMPDIR:-/tmp}/ch-cdp-fresh.XXXXXX")
-cleanup() {
-  case $dir in
-    "${TMPDIR:-/tmp}"/ch-cdp-fresh.*) rm -rf "$dir" ;;
-  esac
-}
-trap cleanup EXIT
 git clone --no-local --quiet "$here" "$dir/repo"
 cd "$dir/repo"
 clone_head=$(git rev-parse HEAD)
@@ -86,7 +124,8 @@ for target in $targets; do
   [ "$rc" = 0 ] || { status=$rc; break; }
 done
 docker ps --filter "label=jobs.repo=cloud-developer-platform" --format '{{.Names}} {{.Label "com.docker.compose.project"}}' > "$out/containers-during.txt"
-note "projects with running containers after the demo: $(cut -d' ' -f2 "$out/containers-during.txt" | sort -u | paste -sd' ' -)"
+during=$(cut -d' ' -f2 "$out/containers-during.txt" | sort -u | paste -sd' ' -)
+note "projects with running containers after the targets: $during"
 cp runs/demo-*/demo.log "$out/demo.log" 2>/dev/null || note "no demo log"
 # Every run directory the targets wrote in the clone (drills, ci, demo).
 mkdir -p "$out/clone-runs"
@@ -102,8 +141,8 @@ rc=0
 make purge-backups > "$out/make-purge-backups.txt" 2>&1 || rc=$?
 note "make purge-backups -> exit status $rc"
 [ "$rc" = 0 ] || status=$rc
-images=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep "^$fresh-" || true)
-[ -z "$images" ] || docker rmi $images > "$out/rmi.txt" 2>&1
-note "left of $fresh: containers=$(docker ps -aq --filter label=com.docker.compose.project=$fresh | wc -l) volumes=$(docker volume ls -q --filter label=com.docker.compose.project=$fresh | wc -l) networks=$(docker network ls -q --filter label=com.docker.compose.project=$fresh | wc -l) images=$(docker images --format '{{.Repository}}' | grep -c "^$fresh-" || true) backups=$(docker volume ls -q | grep -cx "$fresh-backups" || true)"
-note "fresh-clone exit status $status"
+imgs=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep "^$fresh-" || true)
+[ -z "$imgs" ] || docker rmi $imgs > "$out/rmi.txt" 2>&1
+left=$(resources "$fresh")
+note "left of $fresh: $left"
 exit "$status"

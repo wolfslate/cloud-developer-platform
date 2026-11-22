@@ -13,7 +13,7 @@ COMPOSE := docker compose
 DEV := $(COMPOSE) run --rm dev
 
 .PHONY: build up ports down shell check-compose test test-integration toolchain build-check lint backups-volume \
-        demo failure-deploys interrupted-destroy clean purge-backups fresh-clone \
+        demo failure-deploys interrupted-destroy clean purge-backups fresh-clone fresh-clone-abort-check \
         incident-drill restore-drill fault-drill drill-interrupt-check helm-check actionlint rules-test ci
 
 build:
@@ -90,9 +90,14 @@ purge-backups:
 	docker volume rm $(BACKUPS)
 
 # make demo and make clean from a fresh clone of HEAD under project
-# ch-cdp-fresh (KTD19).
+# ch-cdp-fresh-<time>-<pid>, unique per run (KTD19, ID95).
 fresh-clone:
 	./scripts/one-runner.sh ./scripts/fresh-clone.sh
+
+# A second fresh-clone run refuses while one is running, and SIGTERM leaves
+# nothing of the interrupted run's project (ID95).
+fresh-clone-abort-check:
+	./scripts/one-runner.sh ./scripts/fresh-clone-abort-check.sh
 
 # promtool: the Prometheus configuration and rules, and the rule unit tests
 # (plan U11).
