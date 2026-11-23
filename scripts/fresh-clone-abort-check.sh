@@ -4,7 +4,10 @@
 # fresh clone (targets "build up"), and once its project has containers,
 # (1) a second fresh clone must refuse, (2) SIGTERM to the first must leave
 # nothing of its project (containers, volumes, network, images, backups
-# volume) behind. Output in runs/fresh-clone-abort-check-<time>/.
+# volume) behind. Then, with nothing running, (3) a ch-cdp-fresh* volume this
+# check creates must make a third run refuse at the preflight, and that run
+# must leave the volume in place. Output in
+# runs/fresh-clone-abort-check-<time>/.
 set -eu
 out=runs/fresh-clone-abort-check-$(date -u +%Y%m%dt%H%M%Sz)-$$
 mkdir -p "$out"
@@ -50,8 +53,28 @@ vols=$(docker volume ls -q)
 backups=$(printf '%s\n' "$vols" | grep -cx "$project-backups" || true)
 left="containers=$(printf '%s' "$c" | grep -c . || true) volumes=$(printf '%s' "$v" | grep -c . || true) networks=$(printf '%s' "$n" | grep -c . || true) images=$imgs backups=$backups"
 log "left of $project: $left"
-if [ "$second_rc" != 0 ] && [ "$refused" -ge 1 ] && [ "$first_rc" != 0 ] && [ "$left" = "containers=0 volumes=0 networks=0 images=0 backups=0" ]; then
-  log "passed: a second run refused while $project existed; SIGTERM left nothing of it"
+
+# (3) The preflight alone: no container runs, one leftover volume exists.
+control=ch-cdp-fresh-control-$(date -u +%Y%m%dt%H%M%Sz)-$$
+docker volume create --label jobs.team=ch --label jobs.repo=cloud-developer-platform \
+  --label jobs.control=fresh-clone-abort-check "$control" > /dev/null
+trap 'docker volume rm "$control" > /dev/null 2>&1 || true' EXIT
+log "created volume $control"
+set +e
+FRESH_TARGETS="build" scripts/fresh-clone.sh > "$out/third.txt" 2>&1
+third_rc=$?
+set -e
+preflight=$(grep -c "^fresh-clone: refusing: other fresh-clone resources exist: .*$control" "$out/third.txt" || true)
+vols=$(docker volume ls -q)
+kept=$(printf '%s\n' "$vols" | grep -cx "$control" || true)
+log "third run exited $third_rc; preflight refusal lines: $preflight; $control still exists: $kept"
+docker volume rm "$control" > /dev/null
+trap - EXIT
+log "removed volume $control"
+
+if [ "$second_rc" != 0 ] && [ "$refused" -ge 1 ] && [ "$first_rc" != 0 ] && [ "$left" = "containers=0 volumes=0 networks=0 images=0 backups=0" ] \
+  && [ "$third_rc" != 0 ] && [ "$preflight" = 1 ] && [ "$kept" = 1 ]; then
+  log "passed: a second run refused while $project existed; SIGTERM left nothing of it; a leftover ch-cdp-fresh* volume made a third run refuse and was kept"
   exit 0
 fi
 log "FAILED"
