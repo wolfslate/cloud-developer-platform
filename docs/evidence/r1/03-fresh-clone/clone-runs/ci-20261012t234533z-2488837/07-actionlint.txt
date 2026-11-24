@@ -1,0 +1,6 @@
+make[2]: Entering directory '/tmp/ch-cdp-fresh.BgThmA/repo'
+docker compose run --rm dev actionlint .github/workflows/ci.yml
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Created
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Starting
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Started
+make[2]: Leaving directory '/tmp/ch-cdp-fresh.BgThmA/repo'

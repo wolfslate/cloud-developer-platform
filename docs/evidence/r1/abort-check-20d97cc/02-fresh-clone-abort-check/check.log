@@ -1,0 +1,8 @@
+fresh-clone-abort-check: first run uses project ch-cdp-fresh-20261013t001924z-2858698 and has containers
+fresh-clone-abort-check: second run exited 1; refusal lines: 1
+fresh-clone-abort-check: first run exited 143 after SIGTERM
+fresh-clone-abort-check: left of ch-cdp-fresh-20261013t001924z-2858698: containers=0 volumes=0 networks=0 images=0 backups=0
+fresh-clone-abort-check: created volume ch-cdp-fresh-control-20261013t002022z-2858684
+fresh-clone-abort-check: third run exited 1; preflight refusal lines: 1; ch-cdp-fresh-control-20261013t002022z-2858684 still exists: 1
+fresh-clone-abort-check: removed volume ch-cdp-fresh-control-20261013t002022z-2858684
+fresh-clone-abort-check: passed: a second run refused while ch-cdp-fresh-20261013t001924z-2858698 existed; SIGTERM left nothing of it; a leftover ch-cdp-fresh* volume made a third run refuse and was kept

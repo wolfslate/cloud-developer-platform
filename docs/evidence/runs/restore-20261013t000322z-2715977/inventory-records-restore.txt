@@ -1,0 +1,163 @@
+{
+  "destroyed": [
+    {
+      "finished": "2026-10-13T00:07:04.932Z",
+      "service": "records-restore",
+      "steps": [
+        {
+          "kind": "process",
+          "name": "records-restore/a",
+          "state": "removed"
+        },
+        {
+          "kind": "process",
+          "name": "records-restore/b",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records-restore/r1",
+          "state": "removed"
+        },
+        {
+          "detail": "not built by platform build for this service; left in place",
+          "kind": "registry-manifest",
+          "name": "registry:5000/ch/records@sha256:6a45236246496fe60824cbc62963f1865a35ec32480c7f959a3779cc9f32a4d5",
+          "state": "retained"
+        },
+        {
+          "kind": "database",
+          "name": "records-restore",
+          "state": "removed"
+        }
+      ]
+    },
+    {
+      "finished": "2026-10-13T00:03:14.902Z",
+      "service": "records",
+      "steps": [
+        {
+          "kind": "process",
+          "name": "records/a",
+          "state": "removed"
+        },
+        {
+          "kind": "process",
+          "name": "records/b",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records/r1",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records/r2",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records/r3",
+          "state": "removed"
+        },
+        {
+          "kind": "registry-manifest",
+          "name": "registry:5000/ch/records-drillbad@sha256:4cf7dee3c409593e3050a481d46893e077e3eee6aa468fe1fc932b33260ab241",
+          "state": "removed"
+        },
+        {
+          "kind": "registry-manifest",
+          "name": "registry:5000/ch/records@sha256:6a45236246496fe60824cbc62963f1865a35ec32480c7f959a3779cc9f32a4d5",
+          "state": "removed"
+        },
+        {
+          "kind": "database",
+          "name": "records",
+          "state": "removed"
+        }
+      ]
+    }
+  ],
+  "lease": {
+    "acquired": "2026-10-13T00:03:25.202910853Z",
+    "heartbeat": "2026-10-13T00:06:55.211956061Z",
+    "owner": "restore",
+    "runId": "restore-20261013t000322z-2715977"
+  },
+  "releaseDirs": [
+    "releases/records/r1"
+  ],
+  "services": [
+    {
+      "id": "records",
+      "images": [
+        "registry:5000/ch/records@sha256:6a45236246496fe60824cbc62963f1865a35ec32480c7f959a3779cc9f32a4d5"
+      ],
+      "next": 2,
+      "op": {
+        "finished": "2026-10-13T00:03:28.980Z",
+        "id": "op-15",
+        "kind": "deploy",
+        "releaseId": "records/r1",
+        "runId": "restore-20261013t000322z-2715977",
+        "service": "records",
+        "started": "2026-10-13T00:03:27.893Z",
+        "state": "succeeded"
+      },
+      "releases": [
+        {
+          "configRevision": "sha256:ecb2df3cb5f9f8fdfde5e9106584f7234e3e9126e418a445497a3639a052545b",
+          "environment": "local",
+          "imageDigest": "sha256:6a45236246496fe60824cbc62963f1865a35ec32480c7f959a3779cc9f32a4d5",
+          "kind": "deploy",
+          "manifest": {
+            "contractVersion": "platform.ch/v1",
+            "env": {
+              "LOG_LEVEL": "info"
+            },
+            "image": "registry:5000/ch/records@sha256:6a45236246496fe60824cbc62963f1865a35ec32480c7f959a3779cc9f32a4d5",
+            "port": 8080,
+            "readinessPath": "/readyz",
+            "resources": {
+              "limits": {
+                "cpu": "250m",
+                "memory": "128Mi"
+              },
+              "requests": {
+                "cpu": "100m",
+                "memory": "64Mi"
+              }
+            },
+            "secretRefs": {
+              "DATABASE_PASSWORD_FILE": "secret://records-db-app"
+            },
+            "serviceId": "records",
+            "telemetry": {
+              "metricsPath": "/metrics"
+            }
+          },
+          "manifestHash": "sha256:52fa55ff4f95f603ff98197cc9a2b7b197c7f2dde221be3199c12da65c716166",
+          "phase": "serving",
+          "releaseId": "records/r1",
+          "renderedHash": "sha256:6d50de12c1b3d9bddfc3f3727af27e24aabb0f9850766a2e3f28e4954d3a2832",
+          "runId": "restore-20261013t000322z-2715977",
+          "secretVersions": {
+            "records-db-app": 1
+          },
+          "serviceId": "records",
+          "slot": "a",
+          "timestamps": {
+            "pending": "2026-10-13T00:03:27.893Z",
+            "probing": "2026-10-13T00:03:28.722Z",
+            "pulling": "2026-10-13T00:03:27.894Z",
+            "serving": "2026-10-13T00:03:28.979Z",
+            "starting": "2026-10-13T00:03:28.593Z",
+            "switching": "2026-10-13T00:03:28.979Z"
+          }
+        }
+      ],
+      "serving": "records/r1"
+    }
+  ]
+}

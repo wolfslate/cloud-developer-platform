@@ -1,0 +1,13 @@
+drill.sh: run restore-20261013t000322z-2715977: starting the driver in container ch-cdp-drill-restore-20261013t000322z-2715977
+drill.sh: host step restore-db-up requested
+drill.sh: host step restore-db-up -> exit status 0 at 2026-10-13T00:05:35.745Z
+drill.sh: host step restore-db-remove requested
+drill.sh: host step restore-db-remove -> exit status 0 at 2026-10-13T00:05:37.191Z
+drill.sh: host step restore-db-up requested
+drill.sh: host step restore-db-up -> exit status 0 at 2026-10-13T00:06:44.389Z
+drill.sh: host step restore-db-remove requested
+drill.sh: host step restore-db-remove -> exit status 0 at 2026-10-13T00:07:07.214Z
+drill.sh: driver exit status 0
+drill.sh: cleanup: removed the driver container ch-cdp-drill-restore-20261013t000322z-2715977
+drill.sh: cleanup: verified clean: the node knows none of [records records-restore], the lease is not held by restore-20261013t000322z-2715977, its load run has stopped
+drill.sh: run restore-20261013t000322z-2715977: exit status 0; outputs in runs/restore-20261013t000322z-2715977

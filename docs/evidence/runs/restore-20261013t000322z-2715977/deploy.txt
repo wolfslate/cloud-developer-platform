@@ -1,0 +1,2 @@
+helm: rendered and schema-validated against Kubernetes 1.34.1 (sha256:6d50de12c1b3d9bddfc3f3727af27e24aabb0f9850766a2e3f28e4954d3a2832); not installed (B1)
+deploy records succeeded: release records/r1 (operation op-15)

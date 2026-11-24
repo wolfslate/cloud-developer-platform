@@ -1,0 +1,5 @@
+drill.sh: run incident-20261012t234936z-2543944: starting the driver in container ch-cdp-drill-incident-20261012t234936z-2543944
+drill.sh: driver exit status 0
+drill.sh: cleanup: removed the driver container ch-cdp-drill-incident-20261012t234936z-2543944
+drill.sh: cleanup: verified clean: the node knows none of [records], the lease is not held by incident-20261012t234936z-2543944, its load run has stopped
+drill.sh: run incident-20261012t234936z-2543944: exit status 0; outputs in runs/incident-20261012t234936z-2543944

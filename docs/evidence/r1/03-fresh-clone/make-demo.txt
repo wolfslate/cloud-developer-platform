@@ -1,0 +1,69 @@
+make[1]: Entering directory '/tmp/ch-cdp-fresh.BgThmA/repo'
+./scripts/stack-baseline.sh up
+ Container ch-cdp-fresh-20261012t234452z-2480843-grafana-1  Running
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Created
+ Container ch-cdp-fresh-20261012t234452z-2480843-loadgen-1  Running
+ Container ch-cdp-fresh-20261012t234452z-2480843-prometheus-1  Running
+ Container ch-cdp-fresh-20261012t234452z-2480843-registry-1  Running
+ Container ch-cdp-fresh-20261012t234452z-2480843-postgres-1  Running
+ Container ch-cdp-fresh-20261012t234452z-2480843-node-1  Running
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Starting
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Started
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Waiting
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Waiting
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Exited
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Exited
+ Container ch-cdp-fresh-20261012t234452z-2480843-registry-1  Waiting
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Waiting
+ Container ch-cdp-fresh-20261012t234452z-2480843-postgres-1  Waiting
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Exited
+ Container ch-cdp-fresh-20261012t234452z-2480843-postgres-1  Healthy
+ Container ch-cdp-fresh-20261012t234452z-2480843-registry-1  Healthy
+ Container ch-cdp-fresh-20261012t234452z-2480843-loadgen-1  Waiting
+ Container ch-cdp-fresh-20261012t234452z-2480843-prometheus-1  Waiting
+ Container ch-cdp-fresh-20261012t234452z-2480843-grafana-1  Waiting
+ Container ch-cdp-fresh-20261012t234452z-2480843-registry-1  Waiting
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Waiting
+ Container ch-cdp-fresh-20261012t234452z-2480843-postgres-1  Waiting
+ Container ch-cdp-fresh-20261012t234452z-2480843-node-1  Waiting
+ Container ch-cdp-fresh-20261012t234452z-2480843-registry-1  Healthy
+ Container ch-cdp-fresh-20261012t234452z-2480843-postgres-1  Healthy
+ Container ch-cdp-fresh-20261012t234452z-2480843-prometheus-1  Healthy
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Exited
+ Container ch-cdp-fresh-20261012t234452z-2480843-loadgen-1  Healthy
+ Container ch-cdp-fresh-20261012t234452z-2480843-node-1  Healthy
+ Container ch-cdp-fresh-20261012t234452z-2480843-grafana-1  Healthy
+stack baseline (runs/.stack-baseline-ch-cdp-fresh-20261012t234452z-2480843):
+grafana 21c49106ea05f12c0c28e4aa7ba3f91a6bd2d4185b1735e75300030880599718 2026-10-12T23:44:58.873704567Z
+loadgen 2ff1b6a2e94856b1ce63cd37297f558f5575a8a9f244942b1d5c0009f915cdab 2026-10-12T23:44:59.647915979Z
+node 2124568a1e06434a48e3712de17d01bcf2687e52528db8163b29d574dbb0ea66 2026-10-12T23:45:05.26386412Z
+postgres e38ab7ff267879a9cd97a3f13df76bb33ddf2aad078477fe4022d4b0fc038d9f 2026-10-13T00:08:58.445933796Z
+prometheus 8c21dedebd50b56741e5567ce7d045eef4baa045a3ce8040f9b24dc64d20a4fd 2026-10-12T23:44:58.874198167Z
+registry 0ebbc3b6ed832a21888d6a1398372f91468739e1d210e7704709ebe0895a102d 2026-10-12T23:44:58.872311479Z
+docker compose run --rm dev scripts/mirror-base.sh
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Created
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Starting
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Started
+mirror-base: registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab already present
+mirror-base: registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+./scripts/one-runner.sh docker compose run --rm dev scripts/demo.sh
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Created
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Starting
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Started
+demo: unknown-before-lease -> exit status 1
+demo: lease -> exit status 0
+demo: unknown-under-lease -> exit status 1
+demo: create -> exit status 0
+demo: build -> exit status 0
+demo: validate -> exit status 0
+demo: deploy -> exit status 0
+demo: status -> exit status 0
+demo: deploy-v2 -> exit status 0
+demo: first release records/r1, second release records/r2
+demo: rollback -> exit status 0
+demo: status-after-rollback -> exit status 0
+demo: own-before-destroy -> exit status 0
+demo: destroy -> exit status 0
+demo: inventory -> exit status 0
+demo: passed (run demo-20261013T001323Z-7): records/r1, records/r2, rollback records/r3 to records/r1, destroyed; outputs in runs/demo-20261013T001323Z-7
+make[1]: Leaving directory '/tmp/ch-cdp-fresh.BgThmA/repo'

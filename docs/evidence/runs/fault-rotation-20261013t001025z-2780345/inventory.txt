@@ -1,0 +1,80 @@
+{
+  "destroyed": [
+    {
+      "finished": "2026-10-13T00:07:04.932Z",
+      "service": "records-restore",
+      "steps": [
+        {
+          "kind": "process",
+          "name": "records-restore/a",
+          "state": "removed"
+        },
+        {
+          "kind": "process",
+          "name": "records-restore/b",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records-restore/r1",
+          "state": "removed"
+        },
+        {
+          "detail": "not built by platform build for this service; left in place",
+          "kind": "registry-manifest",
+          "name": "registry:5000/ch/records@sha256:6a45236246496fe60824cbc62963f1865a35ec32480c7f959a3779cc9f32a4d5",
+          "state": "retained"
+        },
+        {
+          "kind": "database",
+          "name": "records-restore",
+          "state": "removed"
+        }
+      ]
+    },
+    {
+      "finished": "2026-10-13T00:12:54.557Z",
+      "service": "records",
+      "steps": [
+        {
+          "kind": "process",
+          "name": "records/a",
+          "state": "removed"
+        },
+        {
+          "kind": "process",
+          "name": "records/b",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records/r1",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records/r2",
+          "state": "removed"
+        },
+        {
+          "kind": "registry-manifest",
+          "name": "registry:5000/ch/records@sha256:6a45236246496fe60824cbc62963f1865a35ec32480c7f959a3779cc9f32a4d5",
+          "state": "removed"
+        },
+        {
+          "kind": "database",
+          "name": "records",
+          "state": "removed"
+        }
+      ]
+    }
+  ],
+  "lease": {
+    "acquired": "2026-10-13T00:10:27.623985798Z",
+    "heartbeat": "2026-10-13T00:12:42.695771507Z",
+    "owner": "fault-rotation",
+    "runId": "fault-rotation-20261013t001025z-2780345"
+  },
+  "releaseDirs": [],
+  "services": []
+}

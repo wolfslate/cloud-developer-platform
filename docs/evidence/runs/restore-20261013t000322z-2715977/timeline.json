@@ -1,0 +1,154 @@
+{
+  "runId": "restore-20261013t000322z-2715977",
+  "config": {
+    "Service": "records",
+    "RestoreService": "records-restore",
+    "RTOSeconds": 600,
+    "RPOSeconds": 300,
+    "FailureDelaySeconds": 60,
+    "DrainTimeoutSeconds": 10,
+    "WarmupSeconds": 120,
+    "BackupDir": "/backups",
+    "RestoreURL": "http://node:8081"
+  },
+  "restorePoint": "2026-10-13T00:05:37.237381807Z",
+  "maxAcknowledgedId": 127,
+  "failureTs": "2026-10-13T00:06:37.392108595Z",
+  "steps": {
+    "artifact and schema verified": "2026-10-13T00:06:44.400949563Z",
+    "gate open, load resumed": "2026-10-13T00:05:37.378623392Z",
+    "pg_restore done": "2026-10-13T00:06:45.482932273Z",
+    "records-restore serving": "2026-10-13T00:06:47.678689353Z",
+    "restore-db up (host)": "2026-10-13T00:06:44.389Z",
+    "roles and empty database on restore-db": "2026-10-13T00:06:45.443991028Z",
+    "verification ended": "2026-10-13T00:06:47.697784081Z"
+  },
+  "verifiedTs": "2026-10-13T00:06:47.697784081Z",
+  "checks": [
+    {
+      "name": "schema version",
+      "pass": true,
+      "detail": "source 1, target 1"
+    },
+    {
+      "name": "record identities",
+      "pass": true,
+      "detail": "127 IDs; missing on the target none; extra on the target none"
+    },
+    {
+      "name": "row counts",
+      "pass": true,
+      "detail": "records 127/127, receipts 127/127 (source/target)"
+    },
+    {
+      "name": "logical checksum",
+      "pass": true,
+      "detail": "source sha256:6db30bca8a7e8cce42ab33567c2c50a3ab48aed3c169c4f543b853659483e178, target sha256:6db30bca8a7e8cce42ab33567c2c50a3ab48aed3c169c4f543b853659483e178"
+    },
+    {
+      "name": "sequence state",
+      "pass": true,
+      "detail": "target sequence at 127, source max ID 127, source sequence 127"
+    },
+    {
+      "name": "privilege hygiene after restore",
+      "pass": true,
+      "detail": "TEMPORARY on records: records_app_a false, records_app_b false, platform_ops false, PUBLIC false; settings map[records_app_a:lock_timeout=4s,statement_timeout=10s records_app_b:lock_timeout=4s,statement_timeout=10s records_owner:lock_timeout=10s,statement_timeout=60s]; rolcanlogin map[records_app_a:true records_app_b:false] with records_app_a active (catalog read as restore-db's superuser)"
+    },
+    {
+      "name": "acknowledged-write replay",
+      "pass": true,
+      "detail": "key restore-20261013t000322z-2715977-253 (record 127): status 201, Idempotent-Replay \"true\", response equal to the source receipt: true, error \u003cnil\u003e"
+    },
+    {
+      "name": "new write",
+      "pass": true,
+      "detail": "status 201, new ID 129, restored max ID 127, error \u003cnil\u003e"
+    }
+  ],
+  "negatives": [
+    {
+      "name": "corrupted artifact",
+      "pass": true,
+      "detail": "byte 11749 flipped; verification: artifact_checksum_mismatch: the artifact's bytes do not match the manifest"
+    },
+    {
+      "name": "wrong schema version",
+      "pass": true,
+      "detail": "manifest names version 2 against a version 1 target; verification: schema_version_mismatch: the backup holds schema version 2, the target runs 1"
+    },
+    {
+      "name": "restore without roles",
+      "pass": true,
+      "detail": "pg_restore exited 1; cause role \"records_owner\" does not exist: true; tables left in public: 0"
+    }
+  ],
+  "retained": [
+    "/backups/restore-20261013t000322z-2715977/records.dump and manifest.json on the backups volume (remove with: make purge-backups)",
+    "/backups/restore-20261013t000322z-2715977/negative/ (the negative cases' artifacts; same removal)"
+  ],
+  "source": {
+    "records": 127,
+    "receipts": 127,
+    "maxId": 127,
+    "sequenceLast": 127,
+    "schemaVersion": 1,
+    "checksum": "sha256:6db30bca8a7e8cce42ab33567c2c50a3ab48aed3c169c4f543b853659483e178"
+  },
+  "target": {
+    "records": 127,
+    "receipts": 127,
+    "maxId": 127,
+    "sequenceLast": 127,
+    "schemaVersion": 1,
+    "checksum": "sha256:6db30bca8a7e8cce42ab33567c2c50a3ab48aed3c169c4f543b853659483e178"
+  },
+  "manifest": {
+    "backupId": "restore-20261013t000322z-2715977",
+    "environment": "local",
+    "schemaVersion": 1,
+    "backupTimestamp": "2026-10-13T00:05:37.237381807Z",
+    "maxAcknowledgedId": 127,
+    "rowCounts": {
+      "receipts": 127,
+      "records": 127
+    },
+    "logicalChecksum": "sha256:6db30bca8a7e8cce42ab33567c2c50a3ab48aed3c169c4f543b853659483e178",
+    "artifactChecksum": "sha256:6c14b1ce0a582bb7b3aa27f669dbc3cc7a415d92e0ed66aad54261e851e77a5b"
+  },
+  "promStartBefore": 1791848698.8,
+  "promStartAfter": 1791848698.8,
+  "countsBefore": {
+    "conn_error": 0,
+    "http_error": 63,
+    "invalid": 26,
+    "ok": 1525,
+    "timeout": 0
+  },
+  "countsAfter": {
+    "conn_error": 0,
+    "http_error": 63,
+    "invalid": 32,
+    "ok": 1899,
+    "timeout": 0
+  },
+  "meta": {
+    "artifact": "sha256:6c14b1ce0a582bb7b3aa27f669dbc3cc7a415d92e0ed66aad54261e851e77a5b",
+    "backup": "pg_dump -Fc as platform_ops (ID13 grants only); pg_restore --exit-on-error --single-transaction as restore-db's superuser",
+    "commit": "e2b5873b6ed7a8e9ac19094818749780ad93e0fb",
+    "cpus (nproc)": "12",
+    "drain": "in-flight writes to 0 within 10 s, through the node's write gate",
+    "failure delay": "60 s after the load resumed",
+    "go": "go version go1.27.2 linux/amd64",
+    "kernel": "Linux 6.8.0-138-generic x86_64",
+    "kind": "restore",
+    "load": "open loop, 2 valid attempts per second (KTD11); paused for the drain and from the declared failure",
+    "memory (MemTotal)": "24392428 kB",
+    "pg_dump": "pg_dump (PostgreSQL) 17.11 (Debian 17.11-0+deb13u1)",
+    "pg_restore": "pg_restore (PostgreSQL) 17.11 (Debian 17.11-0+deb13u1)",
+    "run": "restore-20261013t000322z-2715977",
+    "scope": "local (no Kubernetes, AWS or hosted CI)",
+    "targets": "RTO 600 s, RPO 300 s, declared before the run",
+    "tree changes (git status --porcelain lines)": "0"
+  }
+}

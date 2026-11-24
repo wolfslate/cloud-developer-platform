@@ -1,0 +1,44 @@
+fresh-clone: project ch-cdp-fresh-20261012t234452z-2480843 (unique to this run)
+fresh-clone: main project ch-cloud-developer-platform stopped (volumes kept); no container of this repo running
+fresh-clone: no other ch-cdp-fresh* containers, volumes or images exist
+fresh-clone: clone HEAD e2b5873b6ed7a8e9ac19094818749780ad93e0fb; source HEAD e2b5873b6ed7a8e9ac19094818749780ad93e0fb
+fresh-clone: clone git status --porcelain lines: 0
+fresh-clone: clone filesystem: ext2/ext3
+100755 11c70ab734876fb36bba7b737f3d5de0174368c0 0	bin/platform
+100755 893bd4796dcce980eef3e2dacd35e7784298e297 0	deploy/compose/postgres-init/10-platform-ops.sh
+100755 6e55a6b3c01b489804c28f5423e337e58b49b6a9 0	scripts/check-compose-negctl.sh
+100755 8412c6afa7b0f3b8f238be9bebba20bf543d2761 0	scripts/check-compose.sh
+100755 e50571c4a7f453efa6574649032bf813ed8217ab 0	scripts/ci.sh
+100755 73fb6e0941fc429b37dd7986a87be7a1c6277a92 0	scripts/clean.sh
+100755 b2751f32a8a8143ef8a200510d02c3962c5abd8a 0	scripts/demo.sh
+100755 aabc2139a7a6e41cb824f96a7ffe7e35bbf3654c 0	scripts/drill-interrupt-check.sh
+100755 5c049d8a8d185b78faa216e11186d18a5c88e60f 0	scripts/drill.sh
+100755 30f639e8ffad3eebdc51e3fa978cf37d6a32ddc0 0	scripts/evidence.sh
+100755 8c01da0d56a520e90a9f0769c35232ad24dbf370 0	scripts/fresh-clone-abort-check.sh
+100755 96de9b7bd8e80dd29e417055e8ea6f74cc2624fa 0	scripts/fresh-clone.sh
+100755 7794723f3483910b1d948135eb1fc8239716bbcb 0	scripts/interrupted-destroy.sh
+100755 3ac8e4ec57387b32a2167d2787fdbf262e41dba0 0	scripts/inventory-host.sh
+100755 998de2cd241ebbdc8cd8e83df01d88980c8e70ad 0	scripts/ko-build.sh
+100644 45753082358fc5319d8cd5ed83c979a1d4b2b0e3 0	scripts/lib.sh
+100755 2299998c96ea000800bfafc9e04644c197c8070a 0	scripts/mirror-base.sh
+100755 f5e4c54f053f876e3f8e80755706496001f70a8f 0	scripts/one-runner.sh
+100755 4653415fd7b10541ac1072f5450afcf1136c0490 0	scripts/rebuild-reports.sh
+100755 774316dc5a8d2b692600b73dbb14da3881f330f3 0	scripts/sample-memory.sh
+100755 5d700c5fd6262d3a9f99ac0652899987d38f8c4f 0	scripts/stack-baseline.sh
+100755 0b678aa6a694bc6aa4bf403c2ea15514570ea67e 0	scripts/validate-live.sh
+100755 e1de0e454676d36a6034d365ac7d1d5f392927c0 0	scripts/vendor-schemas.sh
+fresh-clone: bin/platform and every script in scripts/ is 100755 in the index and executable in the clone (scripts/lib.sh, sourced, is 100644)
+fresh-clone: targets: build up ci incident-drill restore-drill fault-drill drill-interrupt-check demo
+fresh-clone: make build -> exit status 0
+fresh-clone: make up -> exit status 0
+fresh-clone: make ci -> exit status 0
+fresh-clone: make incident-drill -> exit status 0
+fresh-clone: make restore-drill -> exit status 0
+fresh-clone: make fault-drill -> exit status 0
+fresh-clone: make drill-interrupt-check -> exit status 0
+fresh-clone: make demo -> exit status 0
+fresh-clone: projects with running containers after the targets: ch-cdp-fresh-20261012t234452z-2480843
+fresh-clone: make clean -> exit status 0
+fresh-clone: make purge-backups -> exit status 0
+fresh-clone: left of ch-cdp-fresh-20261012t234452z-2480843: containers=0 volumes=0 networks=0 images=0 backups=0
+fresh-clone: fresh-clone exit status 0

@@ -1,0 +1,3 @@
+evidence: context -> exit status 0
+evidence: fresh-clone-abort-check -> exit status 0
+evidence: git status --porcelain lines at the end: 0

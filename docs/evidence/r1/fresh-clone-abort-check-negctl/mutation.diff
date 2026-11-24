@@ -1,0 +1,13 @@
+diff --git a/scripts/fresh-clone.sh b/scripts/fresh-clone.sh
+index 96de9b7..4cc444a 100755
+--- a/scripts/fresh-clone.sh
++++ b/scripts/fresh-clone.sh
+@@ -83,7 +83,7 @@ projects=$(docker ps -a --format '{{.Label "com.docker.compose.project"}}')
+ vols=$(docker volume ls -q)
+ imgs=$(docker images --format '{{.Repository}}')
+ others=$(printf '%s\n%s\n%s\n' "$projects" "$vols" "$imgs" | grep '^ch-cdp-fresh' | sort -u || true)
+-if [ -n "$others" ]; then
++if false; then
+   note "refusing: other fresh-clone resources exist: $(echo $others)"
+   exit 1
+ fi

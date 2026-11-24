@@ -1,0 +1,1 @@
+created services/records from templates/go-records; next: platform build records
