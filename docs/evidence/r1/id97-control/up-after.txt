@@ -1,0 +1,5 @@
+make[1]: Entering directory '/work/projects/cloud-developer-platform/runs/scratch-control'
+./scripts/stack-baseline.sh up
+stack-baseline: registry (e01786677961615505c448bd58b550efdcf59e9e0c68cf717cb883c6280462e6) stopped abnormally (OOMKilled=false, exit 2); inspect it before starting the stack again
+make[1]: *** [Makefile:25: up] Error 1
+make[1]: Leaving directory '/work/projects/cloud-developer-platform/runs/scratch-control'

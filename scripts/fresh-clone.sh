@@ -2,7 +2,7 @@
 # make fresh-clone (KTD19, R15): clone the committed HEAD into a new scratch
 # directory and run `make build up demo` (or the targets in FRESH_TARGETS),
 # then `make clean purge-backups`, there under a compose project of its own,
-# with the main project stopped. Records what proves the conditions: the
+# with the main project taken down (volumes kept; ID97). Records what proves the conditions: the
 # clone's commit and clean tree, its filesystem, the exec bits it got, which
 # projects had containers while it ran, and the demo log and clean
 # inventory. Runs under one-runner.sh (make fresh-clone).
@@ -71,13 +71,16 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 note "project $fresh (unique to this run)"
 
-COMPOSE_PROJECT_NAME=$main docker compose --profile '*' stop > "$out/main-stop.txt" 2>&1
+# down, not stop (ID97): the registry exits 2 on SIGTERM, and a stopped
+# container with that status makes the main stack's next make up refuse
+# (stack-baseline). down removes the containers and keeps every volume.
+COMPOSE_PROJECT_NAME=$main docker compose --profile '*' down > "$out/main-stop.txt" 2>&1
 running=$(docker ps --filter "label=jobs.repo=cloud-developer-platform" --format '{{.Names}}')
 if [ -n "$running" ]; then
   note "refusing: containers of this repo are still running: $(echo $running)"
   exit 1
 fi
-note "main project $main stopped (volumes kept); no container of this repo running"
+note "main project $main taken down (containers removed, volumes kept); no container of this repo running"
 # Another fresh-clone run, or one that left things behind: refuse.
 projects=$(docker ps -a --format '{{.Label "com.docker.compose.project"}}')
 vols=$(docker volume ls -q)

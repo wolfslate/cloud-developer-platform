@@ -13,7 +13,7 @@ COMPOSE := docker compose
 DEV := $(COMPOSE) run --rm dev
 
 .PHONY: build up ports down shell check-compose test test-integration toolchain build-check lint backups-volume \
-        demo failure-deploys interrupted-destroy clean purge-backups fresh-clone fresh-clone-abort-check \
+        demo failure-deploys interrupted-destroy clean purge-backups fresh-clone fresh-clone-abort-check fresh-clone-restart-check \
         incident-drill restore-drill fault-drill drill-interrupt-check helm-check actionlint rules-test ci
 
 build:
@@ -98,6 +98,10 @@ fresh-clone:
 # nothing of the interrupted run's project (ID95).
 fresh-clone-abort-check:
 	./scripts/one-runner.sh ./scripts/fresh-clone-abort-check.sh
+
+# After a fresh clone the main stack's next make up succeeds (ID97).
+fresh-clone-restart-check:
+	./scripts/one-runner.sh ./scripts/fresh-clone-restart-check.sh
 
 # promtool: the Prometheus configuration and rules, and the rule unit tests
 # (plan U11).
