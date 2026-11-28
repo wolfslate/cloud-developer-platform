@@ -14,8 +14,9 @@
 # EXIT/INT/TERM trap first asks the driver to stop (SIGTERM through dev's
 # init), and keeps serving its host steps while the driver destroys what it
 # deployed, stops the load and gives back the lease (up to 120 s). Only then
-# does it remove the driver container. It starts postgres again if this run
-# stopped it, and removes the restore-db this run created (after recording
+# does it remove the driver container. Before signalling the driver it starts
+# postgres again if this run stopped it, so the destroy can drop the run's
+# database and roles (ID96). It removes the restore-db this run created (after recording
 # its memory events, OOM kills and restarts); a restore-db the run did not
 # create is never touched. Last, `drill verify-clean` checks from dev that
 # the node knows none of the run's services, the lease is free and the load
@@ -132,6 +133,14 @@ cleanup() {
   status=$?
   trap - EXIT
   trap '' INT TERM
+  # postgres first: the driver's destroy drops the run's database and roles,
+  # and with postgres down it would keep them (ID96).
+  if [ -e "$host/stopped-postgres" ]; then
+    log "cleanup: this run stopped postgres; starting it before the driver unwinds"
+    run_action postgres-start "$out/host.log"
+    log "cleanup: postgres-start -> exit status $action_rc"
+    [ "$action_rc" = 0 ] || status=1
+  fi
   if [ -n "$driver_started" ] && docker inspect "$name" > /dev/null 2>&1; then
     running=$(docker inspect -f '{{.State.Running}}' "$name" 2>/dev/null || echo false)
     if [ "$running" = true ]; then
@@ -151,12 +160,6 @@ cleanup() {
     docker logs "$name" > "$out/driver.stdout" 2>&1 || true
     docker rm -f "$name" > /dev/null 2>&1 || true
     log "cleanup: removed the driver container $name"
-  fi
-  if [ -e "$host/stopped-postgres" ]; then
-    log "cleanup: this run stopped postgres; starting it"
-    run_action postgres-start "$out/host.log"
-    log "cleanup: postgres-start -> exit status $action_rc"
-    [ "$action_rc" = 0 ] || status=1
   fi
   if [ -e "$host/created-restore-db" ]; then
     log "cleanup: removing the restore-db this run created"

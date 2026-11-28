@@ -18,6 +18,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -228,8 +230,10 @@ func Services(kind string) []string {
 
 // Leftovers checks, after a drill ended however it ended, that it left
 // nothing behind on the stack: the node knows none of its services, the
-// node's lease is not held by the run, and the load client's run (if it
-// exists) has stopped. It returns one line per leftover.
+// node's lease is not held by the run, the load client's run (if it exists)
+// has stopped, and no destroy of its services since the run started kept
+// its database step (a destroy while postgres was down leaves the database
+// and its roles; ID96). It returns one line per leftover.
 func (e *Env) Leftovers() ([]string, error) {
 	var out []string
 	for _, svc := range Services(e.Kind) {
@@ -245,12 +249,40 @@ func (e *Env) Leftovers() ([]string, error) {
 		Lease *struct {
 			RunID string `json:"runId"`
 		} `json:"lease"`
+		Destroyed []struct {
+			Service  string `json:"service"`
+			Finished string `json:"finished"`
+			Steps    []struct {
+				Kind  string `json:"kind"`
+				Name  string `json:"name"`
+				State string `json:"state"`
+			} `json:"steps"`
+		} `json:"destroyed"`
 	}
 	if err := e.Node(http.MethodGet, "/v1/inventory", nil, &inv); err != nil {
 		return nil, err
 	}
 	if inv.Lease != nil && inv.Lease.RunID == e.RunID {
 		out = append(out, "the node's lease is still held by run "+e.RunID)
+	}
+	// The run's own destroys are those finished since its start (one run at a
+	// time holds the lease). A run ID without a start time counts every one.
+	start, startErr := RunStart(e.RunID)
+	for _, d := range inv.Destroyed {
+		if !slices.Contains(Services(e.Kind), d.Service) {
+			continue
+		}
+		if startErr == nil {
+			fin, err := time.Parse(time.RFC3339Nano, d.Finished)
+			if err == nil && fin.Before(start) {
+				continue
+			}
+		}
+		for _, st := range d.Steps {
+			if st.Kind == "database" && st.State != "removed" {
+				out = append(out, fmt.Sprintf("the destroy of %s kept its database step %s (%s): the database and its roles are still there", d.Service, st.Name, st.State))
+			}
+		}
 	}
 	var st LoadStatus
 	err := e.Loadgen(http.MethodGet, "/runs/"+e.RunID, nil, &st)
@@ -269,6 +301,18 @@ func (e *Env) Leftovers() ([]string, error) {
 	}
 	return out, nil
 }
+
+// RunStart is the start time a run ID carries (<kind>-<yyyymmdd>t<hhmmss>z-<pid>),
+// to the second.
+func RunStart(runID string) (time.Time, error) {
+	m := runStartPattern.FindStringSubmatch(runID)
+	if m == nil {
+		return time.Time{}, fmt.Errorf("run ID %q carries no start time", runID)
+	}
+	return time.Parse("20060102t150405z", m[1])
+}
+
+var runStartPattern = regexp.MustCompile(`-([0-9]{8}t[0-9]{6}z)-[0-9]+$`)
 
 // RunBounds is the load's start and stop events; a JSONL without either is
 // refused, so no report is built from a partial file.

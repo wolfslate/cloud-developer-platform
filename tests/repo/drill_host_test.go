@@ -28,7 +28,7 @@ case $1 in
       *) echo "{}" ;;
     esac ;;
   logs) ;;
-  kill) n=$4; echo false > "$S/c/$n"; echo "kill TERM $n" >> "$S/log" ;;
+  kill) n=$4; echo false > "$S/c/$n"; pg=down; [ ! -e "$S/c/postgres" ] || pg=up; echo "kill TERM $n postgres=$pg" >> "$S/log" ;;
   rm) shift; [ "$1" != -f ] || shift; rm -f "$S/c/$1"; echo "rm $1" >> "$S/log" ;;
   ps) [ ! -e "$S/c/restore-db" ] || echo restore-db ;;
   exec) printf 'oom 0\noom_kill 0\n' ;;
@@ -202,6 +202,25 @@ func TestDrillHostStopsTheDriverGracefullyAndVerifies(t *testing.T) {
 	kill, rm, verify := strings.Index(log, "kill TERM ch-cdp-drill-"), strings.Index(log, "rm ch-cdp-drill-"), strings.Index(log, "verify ")
 	if kill < 0 || rm < kill || verify < rm || !strings.Contains(log[verify:], "verify-clean") {
 		t.Fatalf("want SIGTERM, then removal, then verify-clean:\n%s", log)
+	}
+}
+
+// An interrupt after postgres-stop starts postgres again before the driver
+// is signalled, so the driver's destroy reaches the database and drops the
+// run's database and roles (ID96).
+func TestDrillHostStartsPostgresBeforeTheDriverUnwinds(t *testing.T) {
+	h := startDrillHost(t, false)
+	if done := h.request(1, "postgres-stop"); !strings.HasPrefix(done, "status=0 ") {
+		t.Fatalf("postgres-stop: %s", done)
+	}
+	if code := h.abort(); code == 0 {
+		t.Fatal("an aborted drill exited 0")
+	}
+	b, _ := os.ReadFile(filepath.Join(h.shim, "log"))
+	log := string(b)
+	start, kill := strings.Index(log, "start postgres"), strings.Index(log, "kill TERM ch-cdp-drill-")
+	if start < 0 || kill < 0 || start > kill || !strings.Contains(log, " postgres=up\n") || strings.Contains(log, " postgres=down") {
+		t.Fatalf("want postgres started before the driver is signalled, and up when it is:\n%s", log)
 	}
 }
 

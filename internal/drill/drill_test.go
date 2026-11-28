@@ -169,6 +169,51 @@ func TestRequireRules(t *testing.T) {
 	}
 }
 
+// A destroy of the run's service since the run started that kept its
+// database step is a leftover (ID96); an earlier destroy, another service's,
+// or a removed step is not.
+func TestLeftoversDatabaseKeptByTheRunsDestroy(t *testing.T) {
+	var inventory string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/inventory" {
+			_, _ = w.Write([]byte(inventory))
+			return
+		}
+		w.WriteHeader(404)
+		_, _ = w.Write([]byte(`{"error":"unknown_service"}`))
+	}))
+	t.Cleanup(srv.Close)
+	e := testEnv(t)
+	e.NodeURL, e.LoadgenURL, e.Kind = srv.URL, srv.URL, "fault-outage"
+	e.RunID = "fault-outage-20261013t000719z-42"
+	step := func(service, finished, state string) string {
+		return `{"service":"` + service + `","finished":"` + finished + `","steps":[{"kind":"process","name":"x","state":"removed"},{"kind":"database","name":"` + service + `","state":"` + state + `"}]}`
+	}
+	for name, c := range map[string]struct {
+		destroyed string
+		left      int
+	}{
+		"kept after the start":            {step("records", "2026-10-13T00:08:00.000Z", "retained"), 1},
+		"kept in the start second":        {step("records", "2026-10-13T00:07:19.500Z", "retained"), 1},
+		"removed":                         {step("records", "2026-10-13T00:08:00.000Z", "removed"), 0},
+		"kept before the start":           {step("records", "2026-10-13T00:07:18.999Z", "retained"), 0},
+		"another service's":               {step("records-restore", "2026-10-13T00:08:00.000Z", "retained"), 0},
+		"kept, unparseable finished time": {step("records", "soon", "retained"), 1},
+	} {
+		inventory = `{"lease":null,"destroyed":[` + c.destroyed + `]}`
+		left, err := e.Leftovers()
+		if err != nil || len(left) != c.left {
+			t.Errorf("%s: %v %v", name, left, err)
+		}
+	}
+	// A run ID without a start time counts every destroy of its services.
+	e.RunID = "r1"
+	inventory = `{"lease":null,"destroyed":[` + step("records", "2020-01-01T00:00:00.000Z", "retained") + `]}`
+	if left, err := e.Leftovers(); err != nil || len(left) != 1 {
+		t.Errorf("no start time: %v %v", left, err)
+	}
+}
+
 // Leftovers names each thing a run left on the stack, and nothing when the
 // stack is clean.
 func TestLeftovers(t *testing.T) {

@@ -1,0 +1,20 @@
+=== RUN   TestLeftoversDatabaseKeptByTheRunsDestroy
+    drill_test.go:206: kept in the start second: [] <nil>
+    drill_test.go:206: kept, unparseable finished time: [] <nil>
+    drill_test.go:206: kept after the start: [] <nil>
+    drill_test.go:213: no start time: [] <nil>
+--- FAIL: TestLeftoversDatabaseKeptByTheRunsDestroy (0.00s)
+FAIL
+FAIL	ch.local/cloud-developer-platform/internal/drill	0.005s
+=== RUN   TestDrillHostStartsPostgresBeforeTheDriverUnwinds
+    drill_host_test.go:223: want postgres started before the driver is signalled, and up when it is:
+        run ch-cdp-drill-fault-outage-20261013t003729z-119
+        stop postgres
+        kill TERM ch-cdp-drill-fault-outage-20261013t003729z-119 postgres=down
+        rm ch-cdp-drill-fault-outage-20261013t003729z-119
+        start postgres
+        verify run --rm dev sh -c go build -o /tmp/drill ./cmd/drill && exec /tmp/drill verify-clean "$0" "$1" fault-outage fault-outage-20261013t003729z-119
+--- FAIL: TestDrillHostStartsPostgresBeforeTheDriverUnwinds (2.05s)
+FAIL
+FAIL	ch.local/cloud-developer-platform/tests/repo	2.054s
+FAIL

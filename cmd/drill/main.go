@@ -82,7 +82,7 @@ func run(args []string) int {
 		if len(left) > 0 {
 			return 1
 		}
-		fmt.Printf("verified clean: the node knows none of %v, the lease is not held by %s, its load run has stopped\n", drill.Services(args[1]), args[2])
+		fmt.Printf("verified clean: the node knows none of %v, the lease is not held by %s, its load run has stopped, no destroy since it started kept a database\n", drill.Services(args[1]), args[2])
 		return 0
 	}
 	if len(args) != 2 || !runIDPattern.MatchString(args[1]) {
