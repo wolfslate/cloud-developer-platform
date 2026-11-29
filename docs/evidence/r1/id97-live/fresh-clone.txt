@@ -1,0 +1,15 @@
+fresh-clone: project ch-cdp-fresh-20261013t004709z-3187584 (unique to this run)
+fresh-clone: main project ch-cloud-developer-platform taken down (containers removed, volumes kept); no container of this repo running
+fresh-clone: no other ch-cdp-fresh* containers, volumes or images exist
+fresh-clone: clone HEAD 2de53f574c7bf41a6f0fa97cbcaf6d33bd333a09; source HEAD 2de53f574c7bf41a6f0fa97cbcaf6d33bd333a09
+fresh-clone: clone git status --porcelain lines: 0
+fresh-clone: clone filesystem: ext2/ext3
+fresh-clone: bin/platform and every script in scripts/ is 100755 in the index and executable in the clone (scripts/lib.sh, sourced, is 100644)
+fresh-clone: targets: build
+fresh-clone: make build -> exit status 0
+fresh-clone: projects with running containers after the targets: 
+fresh-clone: no demo log
+fresh-clone: make clean -> exit status 0
+fresh-clone: make purge-backups -> exit status 0
+fresh-clone: left of ch-cdp-fresh-20261013t004709z-3187584: containers=0 volumes=0 networks=0 images=0 backups=0
+fresh-clone: fresh-clone exit status 0

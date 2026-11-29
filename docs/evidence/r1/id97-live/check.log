@@ -1,0 +1,6 @@
+fresh-clone-restart-check: make up before the fresh clone exited 0
+fresh-clone-restart-check: fresh clone exited 0
+fresh-clone-restart-check: main project containers after the fresh clone: 0
+fresh-clone-restart-check: make up after the fresh clone exited 0
+fresh-clone-restart-check: make down exited 0
+fresh-clone-restart-check: passed: after a fresh clone the main stack's next make up succeeded
