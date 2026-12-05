@@ -1,0 +1,5 @@
+drill.sh: run fault-rotation-20261012t233229z-2392227: starting the driver in container ch-cdp-drill-fault-rotation-20261012t233229z-2392227
+drill.sh: driver exit status 0
+drill.sh: cleanup: removed the driver container ch-cdp-drill-fault-rotation-20261012t233229z-2392227
+drill.sh: cleanup: verified clean: the node knows none of [records], the lease is not held by fault-rotation-20261012t233229z-2392227, its load run has stopped
+drill.sh: run fault-rotation-20261012t233229z-2392227: exit status 0; outputs in runs/fault-rotation-20261012t233229z-2392227

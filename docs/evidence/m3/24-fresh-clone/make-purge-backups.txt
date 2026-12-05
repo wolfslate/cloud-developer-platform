@@ -1,0 +1,4 @@
+make[1]: Entering directory '/tmp/ch-cdp-fresh.VfP0Zw/repo'
+docker volume rm ${COMPOSE_PROJECT_NAME:-ch-cloud-developer-platform}-backups
+ch-cdp-fresh-backups
+make[1]: Leaving directory '/tmp/ch-cdp-fresh.VfP0Zw/repo'

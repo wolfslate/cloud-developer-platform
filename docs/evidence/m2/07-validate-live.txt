@@ -1,0 +1,16 @@
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+pushed image: registry:5000/ch/records:6c09881@sha256:4bda0e5cd29ec7ee7a56219364b84073a09b2a0e443d2673360757a95e11fcbc
+$ platform validate <full.yaml with the pushed digest>
+valid: /tmp/tmp.RNrVoIgd0T.yaml (service records, image registry:5000/ch/records@sha256:4bda0e5cd29ec7ee7a56219364b84073a09b2a0e443d2673360757a95e11fcbc)
+exit status: 0
+$ platform validate tests/fixtures/manifests/valid/full.yaml  # digest not in the registry
+tests/fixtures/manifests/valid/full.yaml: line 4: image_not_found at image: the registry has no manifest for this digest; hint: build and push the image (platform build) or fix the digest
+exit status: 2
+$ platform validate tests/fixtures/manifests/invalid/unknown_field--nested.yaml
+tests/fixtures/manifests/invalid/unknown_field--nested.yaml: line 14: unknown_field at resources.limits.gpu: the field is not part of platform.ch/v1; hint: allowed fields here: cpu, memory
+exit status: 2
+$ platform validate tests/fixtures/manifests/policy/inline_secret--env-password.yaml
+tests/fixtures/manifests/policy/inline_secret--env-password.yaml: line 16: inline_secret at env.DB_PASSWORD: the name looks like a credential, so env must not hold its value; hint: move it to secretRefs as secret://<name>
+exit status: 2

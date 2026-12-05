@@ -1,0 +1,1 @@
+valid: services/records/service.yaml (service records, image registry:5000/ch/records@sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896)

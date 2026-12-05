@@ -1,0 +1,26 @@
+owned-removed     node-process       records/a
+owned-removed     node-process       records/b
+owned-removed     node-rootfs        records/r1
+owned-removed     node-rootfs        records/r2
+owned-removed     node-rootfs        records/r3
+owned-removed     node-registry-manifest registry:5000/ch/records@sha256:78334b62bf6abb52f1012d1605873e5ed0605ca7566a38217d2788bc7b6a3864
+owned-removed     node-database      records
+owned-removed     container          ch-cdp-fresh-grafana-1
+owned-removed     container          ch-cdp-fresh-node-1
+owned-removed     container          ch-cdp-fresh-postgres-1
+owned-removed     container          ch-cdp-fresh-prometheus-1
+owned-removed     container          ch-cdp-fresh-registry-1
+owned-removed     container          ch-cdp-fresh-secrets-init-1
+owned-removed     network            ch-cdp-fresh_default
+retained          volume             ch-cdp-fresh-backups (backups outlive the stack (KTD15)); remove with: make purge-backups
+owned-removed     volume             ch-cdp-fresh_bootstrap-secrets
+owned-removed     volume             ch-cdp-fresh_gocache
+owned-removed     volume             ch-cdp-fresh_gomodcache
+owned-removed     volume             ch-cdp-fresh_grafana-data
+owned-removed     volume             ch-cdp-fresh_node-secrets
+owned-removed     volume             ch-cdp-fresh_node-state
+owned-removed     volume             ch-cdp-fresh_ops-secrets
+owned-removed     volume             ch-cdp-fresh_pg-data
+owned-removed     volume             ch-cdp-fresh_prometheus-data
+owned-removed     volume             ch-cdp-fresh_registry-data (registry blobs (garbage collection is not run; KTD7))
+inventory: 24 owned-removed, 1 retained, 0 failed-to-delete

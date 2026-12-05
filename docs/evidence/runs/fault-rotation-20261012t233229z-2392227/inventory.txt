@@ -1,0 +1,80 @@
+{
+  "destroyed": [
+    {
+      "finished": "2026-10-12T23:29:08.196Z",
+      "service": "records-restore",
+      "steps": [
+        {
+          "kind": "process",
+          "name": "records-restore/a",
+          "state": "removed"
+        },
+        {
+          "kind": "process",
+          "name": "records-restore/b",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records-restore/r1",
+          "state": "removed"
+        },
+        {
+          "detail": "not built by platform build for this service; left in place",
+          "kind": "registry-manifest",
+          "name": "registry:5000/ch/records@sha256:1b80fcaf96e7a558e16880018c2c3af10d296eb82fec38b775ba29e2587e5013",
+          "state": "retained"
+        },
+        {
+          "kind": "database",
+          "name": "records-restore",
+          "state": "removed"
+        }
+      ]
+    },
+    {
+      "finished": "2026-10-12T23:34:59.590Z",
+      "service": "records",
+      "steps": [
+        {
+          "kind": "process",
+          "name": "records/a",
+          "state": "removed"
+        },
+        {
+          "kind": "process",
+          "name": "records/b",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records/r1",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records/r2",
+          "state": "removed"
+        },
+        {
+          "kind": "registry-manifest",
+          "name": "registry:5000/ch/records@sha256:1b80fcaf96e7a558e16880018c2c3af10d296eb82fec38b775ba29e2587e5013",
+          "state": "removed"
+        },
+        {
+          "kind": "database",
+          "name": "records",
+          "state": "removed"
+        }
+      ]
+    }
+  ],
+  "lease": {
+    "acquired": "2026-10-12T23:32:32.216505097Z",
+    "heartbeat": "2026-10-12T23:34:47.223842268Z",
+    "owner": "fault-rotation",
+    "runId": "fault-rotation-20261012t233229z-2392227"
+  },
+  "releaseDirs": [],
+  "services": []
+}

@@ -1,0 +1,15 @@
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+service records
+operation op-21 destroy failed (node_restart) release none
+destroy: in progress (rerun platform destroy to continue)
+serving: records/r1 phase serving slot a proxy none
+  digest sha256:84f4301cd13b77080f7422bb0a64f6024eb3849ae9a430fb46e5f4e3c4bde144
+  manifest sha256:df5c88449d2acc9ff3588a21392d3a436eeee4b196a77dc95f6d9a287b08ad51
+  helm sha256:d38d663595720718edf259a0807ecf5cc738502508560c0a9d8754d66729413f
+  config sha256:21ee889bb02dcbab7ff1b78b0f9a4e0eb9620b9cc864b34dd232434fc99777f4
+  resources requests cpu 100m memory 64Mi, limits cpu 250m memory 128Mi: declared, not enforced (local node); GOMEMLIMIT and GOMAXPROCS are set from the limits
+  credentials: not isolated (local node): release processes share the node's user
+releases:
+  records/r1 deploy serving digest sha256:84f4301cd13b

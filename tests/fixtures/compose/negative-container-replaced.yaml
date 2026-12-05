@@ -1,0 +1,8 @@
+# Negative control for scripts/check-compose.sh (run by
+# scripts/check-compose-negctl.sh): the running registry container is not the
+# one make up recorded (it was restarted or recreated outside make up, which
+# resets its memory.events). negctl writes the stale baseline entry named
+# below for the run's project; the stack itself is unchanged.
+# stale-baseline: registry
+# expect-fail: FAIL registry: container_replaced: it is '[0-9a-f]{64} [^']+', but make up recorded '0{64} 2026-01-01T00:00:00Z'
+services: {}

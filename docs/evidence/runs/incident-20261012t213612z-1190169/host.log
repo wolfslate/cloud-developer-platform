@@ -1,0 +1,4 @@
+drill.sh: run incident-20261012t213612z-1190169: starting the driver in container ch-cdp-drill-incident-20261012t213612z-1190169
+drill.sh: driver exit status 0
+drill.sh: cleanup: removed the driver container ch-cdp-drill-incident-20261012t213612z-1190169
+drill.sh: run incident-20261012t213612z-1190169: exit status 0; outputs in runs/incident-20261012t213612z-1190169

@@ -1,0 +1,38 @@
+make[1]: Entering directory '/tmp/ch-cdp-fresh.BgThmA/repo'
+./scripts/one-runner.sh ./scripts/clean.sh
+clean: platform destroy --all exit status 0
+owned-removed     node-process       records-restore/a
+owned-removed     node-process       records-restore/b
+owned-removed     node-rootfs        records-restore/r1
+retained          node-registry-manifest registry:5000/ch/records@sha256:6a45236246496fe60824cbc62963f1865a35ec32480c7f959a3779cc9f32a4d5 (not built by platform build for this service; left in place); remove with: docker compose run --rm dev crane delete --insecure registry:5000/ch/records@sha256:6a45236246496fe60824cbc62963f1865a35ec32480c7f959a3779cc9f32a4d5 (only if no other service uses it)
+owned-removed     node-database      records-restore
+owned-removed     node-process       records/a
+owned-removed     node-process       records/b
+owned-removed     node-rootfs        records/r1
+owned-removed     node-rootfs        records/r2
+owned-removed     node-rootfs        records/r3
+owned-removed     node-registry-manifest registry:5000/ch/records@sha256:6a45236246496fe60824cbc62963f1865a35ec32480c7f959a3779cc9f32a4d5
+owned-removed     node-database      records
+owned-removed     container          ch-cdp-fresh-20261012t234452z-2480843-grafana-1
+owned-removed     container          ch-cdp-fresh-20261012t234452z-2480843-loadgen-1
+owned-removed     container          ch-cdp-fresh-20261012t234452z-2480843-node-1
+owned-removed     container          ch-cdp-fresh-20261012t234452z-2480843-postgres-1
+owned-removed     container          ch-cdp-fresh-20261012t234452z-2480843-prometheus-1
+owned-removed     container          ch-cdp-fresh-20261012t234452z-2480843-registry-1
+owned-removed     container          ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1
+owned-removed     network            ch-cdp-fresh-20261012t234452z-2480843_default
+retained          volume             ch-cdp-fresh-20261012t234452z-2480843-backups (backups outlive the stack (KTD15)); remove with: make purge-backups
+owned-removed     volume             ch-cdp-fresh-20261012t234452z-2480843_bootstrap-secrets
+owned-removed     volume             ch-cdp-fresh-20261012t234452z-2480843_gocache
+owned-removed     volume             ch-cdp-fresh-20261012t234452z-2480843_gomodcache
+owned-removed     volume             ch-cdp-fresh-20261012t234452z-2480843_grafana-data
+owned-removed     volume             ch-cdp-fresh-20261012t234452z-2480843_loadgen-runs
+owned-removed     volume             ch-cdp-fresh-20261012t234452z-2480843_node-secrets
+owned-removed     volume             ch-cdp-fresh-20261012t234452z-2480843_node-state
+owned-removed     volume             ch-cdp-fresh-20261012t234452z-2480843_ops-secrets
+owned-removed     volume             ch-cdp-fresh-20261012t234452z-2480843_pg-data
+owned-removed     volume             ch-cdp-fresh-20261012t234452z-2480843_prometheus-data
+owned-removed     volume             ch-cdp-fresh-20261012t234452z-2480843_registry-data (registry blobs (garbage collection is not run; KTD7))
+inventory: 30 owned-removed, 2 retained, 0 failed-to-delete
+clean: inventory merge exit status 0; files in runs/clean-20261013T001346Z-2808822
+make[1]: Leaving directory '/tmp/ch-cdp-fresh.BgThmA/repo'

@@ -1,0 +1,10 @@
+Untagged: ch-cdp-fresh-node:local
+Deleted: sha256:91fe6921d523f74d11717122a2942e3fa7dc199199f0feb8d4fd8aa08fc553ba
+Untagged: ch-cdp-fresh-dev:local
+Deleted: sha256:2edab07d4a52fa4b95de4dd316446499c3d8e88639cc9a3e2f68a097c5d52923
+Untagged: ch-cdp-fresh-postgres:local
+Deleted: sha256:5139c9d159220adb81e5835eef8eed05108667aaecd6055a3a30c6b0777fb718
+Untagged: ch-cdp-fresh-registry:local
+Deleted: sha256:c1eaf554b06a48c68a3bb11883f1270af456c17a5cde2165574d9b415e345f28
+Untagged: ch-cdp-fresh-prometheus:local
+Deleted: sha256:a5fbeefbd081f6bdcc001575aff372a203a52a5b16b2cb449fc0ca819daceb9b

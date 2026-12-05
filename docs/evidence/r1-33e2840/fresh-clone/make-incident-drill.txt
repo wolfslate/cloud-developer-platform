@@ -1,0 +1,58 @@
+make[1]: Entering directory '/tmp/ch-cdp-fresh.5OyIYk/repo'
+./scripts/stack-baseline.sh up
+ Container ch-cdp-fresh-prometheus-1  Running
+ Container ch-cdp-fresh-registry-1  Running
+ Container ch-cdp-fresh-secrets-init-1  Created
+ Container ch-cdp-fresh-postgres-1  Running
+ Container ch-cdp-fresh-node-1  Running
+ Container ch-cdp-fresh-grafana-1  Running
+ Container ch-cdp-fresh-loadgen-1  Running
+ Container ch-cdp-fresh-secrets-init-1  Starting
+ Container ch-cdp-fresh-secrets-init-1  Started
+ Container ch-cdp-fresh-secrets-init-1  Waiting
+ Container ch-cdp-fresh-secrets-init-1  Waiting
+ Container ch-cdp-fresh-secrets-init-1  Exited
+ Container ch-cdp-fresh-secrets-init-1  Exited
+ Container ch-cdp-fresh-postgres-1  Waiting
+ Container ch-cdp-fresh-registry-1  Waiting
+ Container ch-cdp-fresh-secrets-init-1  Waiting
+ Container ch-cdp-fresh-postgres-1  Healthy
+ Container ch-cdp-fresh-secrets-init-1  Exited
+ Container ch-cdp-fresh-registry-1  Healthy
+ Container ch-cdp-fresh-node-1  Waiting
+ Container ch-cdp-fresh-grafana-1  Waiting
+ Container ch-cdp-fresh-secrets-init-1  Waiting
+ Container ch-cdp-fresh-registry-1  Waiting
+ Container ch-cdp-fresh-postgres-1  Waiting
+ Container ch-cdp-fresh-prometheus-1  Waiting
+ Container ch-cdp-fresh-loadgen-1  Waiting
+ Container ch-cdp-fresh-grafana-1  Healthy
+ Container ch-cdp-fresh-prometheus-1  Healthy
+ Container ch-cdp-fresh-loadgen-1  Healthy
+ Container ch-cdp-fresh-postgres-1  Healthy
+ Container ch-cdp-fresh-node-1  Healthy
+ Container ch-cdp-fresh-secrets-init-1  Exited
+ Container ch-cdp-fresh-registry-1  Healthy
+stack baseline (runs/.stack-baseline-ch-cdp-fresh):
+grafana b333a971029f83f566ef512a882af7214688a89d31f39de38f64c40e2798276b 2026-10-12T23:06:19.933856214Z
+loadgen ce60a24d00415b3f6d2d731677bdcc08dbd13340edd4d72b6cad2c41649225c6 2026-10-12T23:06:20.784383644Z
+node 24d0192aebbb028012ca7628642a91e2538ef01ec8eec540d68405b0292b07de 2026-10-12T23:06:26.462734076Z
+postgres 692c5b07e72c9921ce866207353e11b1b3a97c113d81ad51c1c2163a99410ad0 2026-10-12T23:06:20.783670501Z
+prometheus ec96dffdf1e9b4b6a9be6843e25f0199e6b76fc989cf70c9fe1aaeb1329bea3e 2026-10-12T23:06:19.933180549Z
+registry 12dc843a9e58941c4fe3100de8a6247957b8f3872184164d63dff3a273560ea8 2026-10-12T23:06:19.934412834Z
+docker compose run --rm dev scripts/mirror-base.sh
+ Container ch-cdp-fresh-secrets-init-1  Created
+ Container ch-cdp-fresh-secrets-init-1  Starting
+ Container ch-cdp-fresh-secrets-init-1  Started
+mirror-base: registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab already present
+mirror-base: registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+./scripts/one-runner.sh ./scripts/drill.sh incident
+drill.sh: run incident-20261012t231130z-2218721: starting the driver in container ch-cdp-drill-incident-20261012t231130z-2218721
+ Container ch-cdp-fresh-secrets-init-1  Created
+ Container ch-cdp-fresh-secrets-init-1  Starting
+ Container ch-cdp-fresh-secrets-init-1  Started
+drill.sh: driver exit status 0
+drill.sh: cleanup: removed the driver container ch-cdp-drill-incident-20261012t231130z-2218721
+drill.sh: cleanup: verified clean: the node knows none of [records], the lease is not held by incident-20261012t231130z-2218721, its load run has stopped
+drill.sh: run incident-20261012t231130z-2218721: exit status 0; outputs in runs/incident-20261012t231130z-2218721
+make[1]: Leaving directory '/tmp/ch-cdp-fresh.5OyIYk/repo'

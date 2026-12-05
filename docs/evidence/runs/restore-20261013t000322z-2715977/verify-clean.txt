@@ -1,0 +1,4 @@
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Created
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Starting
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Started
+verified clean: the node knows none of [records records-restore], the lease is not held by restore-20261013t000322z-2715977, its load run has stopped

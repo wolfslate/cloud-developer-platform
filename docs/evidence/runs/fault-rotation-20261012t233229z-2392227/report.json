@@ -1,0 +1,150 @@
+{
+  "runId": "fault-rotation-20261012t233229z-2392227",
+  "kind": "rotation",
+  "outcome": "PASS",
+  "label": "drill measurement, not an SLO result",
+  "faultStart": "2026-10-12T23:33:35.181209492Z",
+  "faultEnd": "2026-10-12T23:33:36.279Z",
+  "firstFailure": "0001-01-01T00:00:00Z",
+  "lastFailure": "0001-01-01T00:00:00Z",
+  "firstSuccessAfter": "2026-10-12T23:33:36.677Z",
+  "recoverySeconds": 0.398,
+  "firstSuccessAfterLastFailure": "0001-01-01T00:00:00Z",
+  "impactSeconds": null,
+  "failures": 0,
+  "failuresOutside": 0,
+  "byOutcome": {},
+  "maxFailures": 0,
+  "checks": [
+    {
+      "name": "rotation release serving",
+      "pass": true,
+      "detail": "records/r2 kind rotation from records/r1"
+    },
+    {
+      "name": "secret version advanced",
+      "pass": true,
+      "detail": "1 before, 2 after"
+    },
+    {
+      "name": "retired member refused",
+      "pass": true,
+      "detail": "member records_app_a (active before the rotation: records_app_a) with its previous password: refused true, SQLSTATE 28P01, at 2026-10-12T23:33:41.361Z, rotation started 2026-10-12T23:33:35.181Z (the node's own check, ID76)"
+    }
+  ],
+  "steps": {
+    "rotation release records/r2 switched in": "2026-10-12T23:33:36.279Z"
+  },
+  "phases": [
+    {
+      "name": "before the fault",
+      "from": "2026-10-12T23:32:35.176Z",
+      "to": "2026-10-12T23:33:35.181209492Z",
+      "valid": 120,
+      "failed": 0,
+      "invalid": 2,
+      "byOutcome": {
+        "invalid": 2,
+        "ok": 120
+      },
+      "successRatio": 1,
+      "within250ms": 1,
+      "latencyMs": {
+        "max": 76,
+        "p50": 1,
+        "p90": 37,
+        "p99": 75
+      },
+      "attemptsPerSec": 1.9998263653424726
+    },
+    {
+      "name": "fault",
+      "from": "2026-10-12T23:33:35.181209492Z",
+      "to": "2026-10-12T23:33:36.279Z",
+      "valid": 2,
+      "failed": 0,
+      "invalid": 0,
+      "byOutcome": {
+        "ok": 2
+      },
+      "successRatio": 1,
+      "within250ms": 1,
+      "latencyMs": {
+        "max": 1,
+        "p50": 1,
+        "p90": 1,
+        "p99": 1
+      },
+      "attemptsPerSec": 1.8218412214582564
+    },
+    {
+      "name": "after the fault",
+      "from": "2026-10-12T23:33:36.279Z",
+      "to": "2026-10-12T23:34:42.393Z",
+      "valid": 132,
+      "failed": 0,
+      "invalid": 2,
+      "byOutcome": {
+        "invalid": 2,
+        "ok": 132
+      },
+      "successRatio": 1,
+      "within250ms": 1,
+      "latencyMs": {
+        "max": 68,
+        "p50": 1,
+        "p90": 37,
+        "p99": 67
+      },
+      "attemptsPerSec": 1.9965514111988383
+    }
+  ],
+  "counts": [
+    {
+      "outcome": "ok",
+      "jsonl": 254,
+      "prometheus": 254,
+      "flagged": false
+    },
+    {
+      "outcome": "http_error",
+      "jsonl": 0,
+      "prometheus": 0,
+      "flagged": false
+    },
+    {
+      "outcome": "timeout",
+      "jsonl": 0,
+      "prometheus": 0,
+      "flagged": false
+    },
+    {
+      "outcome": "conn_error",
+      "jsonl": 0,
+      "prometheus": 0,
+      "flagged": false
+    },
+    {
+      "outcome": "invalid",
+      "jsonl": 4,
+      "prometheus": 4,
+      "flagged": false
+    }
+  ],
+  "flags": null,
+  "meta": {
+    "bounds": "at most 0 failed valid attempts (target 0)",
+    "commit": "33e2840db6edda7de6e3b3aa11e662644d375fc2",
+    "cpus (nproc)": "12",
+    "go": "go version go1.27.2 linux/amd64",
+    "kernel": "Linux 6.8.0-138-generic x86_64",
+    "kind": "fault-rotation",
+    "load": "open loop, 2 valid attempts per second (KTD11)",
+    "memory (MemTotal)": "24392428 kB",
+    "observation": "60 s warm-up, 60 s after the switch",
+    "rotation": "platform secret rotate records records-db-app: new password on the inactive member, a rotation release through the readiness gate, then the old member NOLOGIN with a random password (KTD9 step 6)",
+    "run": "fault-rotation-20261012t233229z-2392227",
+    "scope": "local (no Kubernetes, AWS or hosted CI)",
+    "tree changes (git status --porcelain lines)": "0"
+  }
+}

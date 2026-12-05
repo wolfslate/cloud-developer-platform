@@ -1,0 +1,52 @@
+docker compose up -d --wait
+ Container ch-cloud-developer-platform-registry-1  Running
+ Container ch-cloud-developer-platform-grafana-1  Running
+ Container ch-cloud-developer-platform-prometheus-1  Running
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-postgres-1  Running
+ Container ch-cloud-developer-platform-node-1  Running
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-registry-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-postgres-1  Waiting
+ Container ch-cloud-developer-platform-registry-1  Healthy
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-postgres-1  Healthy
+ Container ch-cloud-developer-platform-registry-1  Waiting
+ Container ch-cloud-developer-platform-node-1  Waiting
+ Container ch-cloud-developer-platform-postgres-1  Waiting
+ Container ch-cloud-developer-platform-prometheus-1  Waiting
+ Container ch-cloud-developer-platform-grafana-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-postgres-1  Healthy
+ Container ch-cloud-developer-platform-grafana-1  Healthy
+ Container ch-cloud-developer-platform-node-1  Healthy
+ Container ch-cloud-developer-platform-prometheus-1  Healthy
+ Container ch-cloud-developer-platform-registry-1  Healthy
+docker compose run --rm dev scripts/mirror-base.sh
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+mirror-base: registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab already present
+mirror-base: registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+./scripts/one-runner.sh
+docker compose run --rm dev go test -count=1 -v -tags e2e -run TestFailedDeploysKeepServing ./tests/e2e/
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+=== RUN   TestFailedDeploysKeepServing
+    lifecycle_test.go:170: records_app_a settings: lock_timeout=4s,statement_timeout=10s
+    lifecycle_test.go:170: records_app_b settings: lock_timeout=4s,statement_timeout=10s
+    lifecycle_test.go:170: TEMPORARY on database records: records_app_a=false platform_ops=false PUBLIC=false
+    lifecycle_test.go:183: serving records/r1; probe reading /v1/records/1 through http://node:8080 every 50 ms
+    lifecycle_test.go:238: bad image: exit 1; op op-16 failed image_pull; release records/r2 failed(image_pull); serving records/r1; probe so far ok=23 failed=0
+    lifecycle_test.go:238: missing secret: exit 1; op op-17 failed secret_missing; release records/r3 failed(secret_missing); serving records/r1; probe so far ok=33 failed=0
+    lifecycle_test.go:238: failed readiness: exit 1; op op-18 failed readiness_timeout; release records/r4 failed(readiness_timeout); serving records/r1; probe so far ok=246 failed=0
+    lifecycle_test.go:249: probe: 246 requests answered 200, 0 failed
+--- PASS: TestFailedDeploysKeepServing (22.64s)
+PASS
+ok  	ch.local/cloud-developer-platform/tests/e2e	22.640s

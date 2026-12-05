@@ -1,0 +1,14 @@
+fresh-clone-restart-check: make up before the fresh clone exited 0
+fresh-clone-restart-check: fresh clone exited 0
+fresh-clone-restart-check: main project containers after the fresh clone: 7
+fresh-clone-restart-check:   node Exited (0) About a minute ago
+fresh-clone-restart-check:   postgres Exited (0) About a minute ago
+fresh-clone-restart-check:   loadgen Exited (0) About a minute ago
+fresh-clone-restart-check:   grafana Exited (0) About a minute ago
+fresh-clone-restart-check:   secrets-init Exited (0) About a minute ago
+fresh-clone-restart-check:   prometheus Exited (0) About a minute ago
+fresh-clone-restart-check:   registry Exited (2) About a minute ago
+fresh-clone-restart-check: make up after the fresh clone exited 2
+fresh-clone-restart-check:   stack-baseline: registry (e01786677961615505c448bd58b550efdcf59e9e0c68cf717cb883c6280462e6) stopped abnormally (OOMKilled=false, exit 2); inspect it before starting the stack again
+fresh-clone-restart-check: make down exited 0
+fresh-clone-restart-check: FAILED

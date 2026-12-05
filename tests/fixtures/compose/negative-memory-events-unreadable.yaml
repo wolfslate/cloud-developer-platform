@@ -1,0 +1,10 @@
+# Negative control for scripts/check-compose.sh (run by
+# scripts/check-compose-negctl.sh): an empty tmpfs over the cgroup directory,
+# so memory.events cannot be read. The extra mount fails too.
+# expect-fail: FAIL registry: mounts are '.*tmpfs
+# expect-fail: FAIL registry: cannot read /sys/fs/cgroup/memory.events
+services:
+  registry:
+    volumes:
+      - type: tmpfs
+        target: /sys/fs/cgroup

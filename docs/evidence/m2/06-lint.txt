@@ -1,0 +1,5 @@
+docker compose run --rm dev sh -c 'out=$(gofmt -l .); test -z "$out" || { echo "gofmt needed: $out"; exit 1; }; go vet -tags integration,e2e ./... && go vet -tags drillbad ./templates/... && golangci-lint run --build-tags integration,e2e ./...'
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+0 issues.

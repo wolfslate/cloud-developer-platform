@@ -1,0 +1,7 @@
+negctl: negative-oom: check-compose exit status 1; FAIL lines 3; expected FAIL patterns matched 3 of 3
+negctl:   check-compose: FAIL registry: State.OOMKilled=true (the kernel OOM-killed a process in the container)
+negctl:   check-compose: FAIL registry: OOM at the memory cap: memory.events oom=119 oom_kill=1
+negctl:   check-compose: FAIL registry: memory.events max=2073 (it reached its memory cap) and has no waiver
+negctl: project ch-cdp-negctl-2970829
+negctl: left after cleanup: containers=0 volumes=0 networks=0 images=0
+check-compose-negctl exit status: 0

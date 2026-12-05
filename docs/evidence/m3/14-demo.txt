@@ -1,0 +1,68 @@
+./scripts/stack-baseline.sh up
+ Container ch-cloud-developer-platform-grafana-1  Running
+ Container ch-cloud-developer-platform-prometheus-1  Running
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-loadgen-1  Running
+ Container ch-cloud-developer-platform-registry-1  Running
+ Container ch-cloud-developer-platform-postgres-1  Running
+ Container ch-cloud-developer-platform-node-1  Running
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-postgres-1  Waiting
+ Container ch-cloud-developer-platform-registry-1  Waiting
+ Container ch-cloud-developer-platform-registry-1  Healthy
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-postgres-1  Healthy
+ Container ch-cloud-developer-platform-prometheus-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-registry-1  Waiting
+ Container ch-cloud-developer-platform-loadgen-1  Waiting
+ Container ch-cloud-developer-platform-postgres-1  Waiting
+ Container ch-cloud-developer-platform-grafana-1  Waiting
+ Container ch-cloud-developer-platform-node-1  Waiting
+ Container ch-cloud-developer-platform-grafana-1  Healthy
+ Container ch-cloud-developer-platform-postgres-1  Healthy
+ Container ch-cloud-developer-platform-registry-1  Healthy
+ Container ch-cloud-developer-platform-prometheus-1  Healthy
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-loadgen-1  Healthy
+ Container ch-cloud-developer-platform-node-1  Healthy
+stack baseline (runs/.stack-baseline-ch-cloud-developer-platform):
+grafana 4e9638666f4768d7f884899cbe365e582b46dfb64918f38d1b979eb0b5f4fb8e 2026-10-12T21:26:33.313896327Z
+loadgen 461e1c2f6a4112812a5bea2a01009237c7b20deccdbbeb661b261656058cac4a 2026-10-12T21:26:34.095827345Z
+node 3c7332cf13a07040d293fda6d79056072f1952e0bb5a0877243c650bfec59340 2026-10-12T21:26:39.717192488Z
+postgres af8454253e457e751b3c374081e3ba4e6cff3c05b6855724cca4b604fa65876d 2026-10-12T21:26:34.098005781Z
+prometheus 0cc73b788ca3637e86be969f71088b001c6e3621e673022376d98eea00cda2a0 2026-10-12T21:26:33.314333037Z
+registry 7d25b63a9d6aa24a74e58ba09e7635499f51bfa1bf3a26cb05418aea77aa0ea1 2026-10-12T21:26:33.310031838Z
+secrets-init ffd5849afbebc088191e4d628dff4c68e26a1e5072cd149e176cd7a1c91757be 2026-10-12T19:42:14.77104962Z
+docker compose run --rm dev scripts/mirror-base.sh
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+mirror-base: registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab already present
+mirror-base: registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+./scripts/one-runner.sh docker compose run --rm dev scripts/demo.sh
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+demo: unknown-before-lease -> exit status 1
+demo: lease -> exit status 0
+demo: unknown-under-lease -> exit status 1
+demo: create -> exit status 0
+demo: build -> exit status 0
+demo: validate -> exit status 0
+demo: deploy -> exit status 0
+demo: status -> exit status 0
+demo: deploy-v2 -> exit status 0
+demo: first release records/r1, second release records/r2
+demo: rollback -> exit status 0
+demo: status-after-rollback -> exit status 0
+demo: own-before-destroy -> exit status 0
+demo: destroy -> exit status 0
+demo: inventory -> exit status 0
+demo: passed (run demo-20261012T213432Z-7): records/r1, records/r2, rollback records/r3 to records/r1, destroyed; outputs in runs/demo-20261012T213432Z-7

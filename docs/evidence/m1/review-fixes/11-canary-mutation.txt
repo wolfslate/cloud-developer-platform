@@ -1,0 +1,5 @@
+--- FAIL: TestNoProblemEchoesAValue (0.00s)
+    canary_test.go:63: secretRefs plaintext: output repeats the value: line 18: invalid_secret_ref at secretRefs.DATABASE_PASSWORD_FILE: the value CANARY7f3a is not a secret:// reference; hint: use secret://<name> with a lower-case name
+FAIL
+FAIL	ch.local/cloud-developer-platform/internal/contracts	0.004s
+FAIL

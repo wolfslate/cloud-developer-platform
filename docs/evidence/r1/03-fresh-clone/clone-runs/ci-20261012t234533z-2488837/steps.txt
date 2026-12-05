@@ -1,0 +1,10 @@
+ci: commit e2b5873b6ed7a8e9ac19094818749780ad93e0fb; git status --porcelain lines: 0
+ci: check-compose -> exit status 0
+ci: lint -> exit status 0
+ci: test -> exit status 0
+ci: test-integration -> exit status 0
+ci: helm-check -> exit status 0
+ci: rules-test -> exit status 0
+ci: actionlint -> exit status 0
+ci: failure-deploys -> exit status 0
+ci: exit status 0; outputs in runs/ci-20261012t234533z-2488837

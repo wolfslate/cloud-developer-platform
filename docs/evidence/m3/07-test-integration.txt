@@ -1,0 +1,96 @@
+docker compose run --rm dev go test -count=1 -v -tags integration ./tests/integration/... ./templates/...
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+=== RUN   TestPlatformOpsRole
+    platformops_test.go:58: logged in as platform_ops with the ops-secrets password: rolsuper=false rolcreatedb=true member of roles=""
+=== RUN   TestPlatformOpsRole/creates_and_drops_a_database
+    platformops_test.go:76: created database m0_ops_check_1791840733602229346, created a table in it, dropped it
+=== RUN   TestPlatformOpsRole/cannot_read_password_verifiers
+    platformops_test.go:87: SELECT FROM pg_authid: SQLSTATE 42501 (permission denied for table pg_authid)
+=== RUN   TestPlatformOpsRole/reads_but_cannot_write_a_table_it_does_not_own
+    platformops_test.go:108: INSERT INTO platform_canary: SQLSTATE 42501 (permission denied for table platform_canary); row count 1 before, 1 after
+--- PASS: TestPlatformOpsRole (0.10s)
+    --- PASS: TestPlatformOpsRole/creates_and_drops_a_database (0.08s)
+    --- PASS: TestPlatformOpsRole/cannot_read_password_verifiers (0.00s)
+    --- PASS: TestPlatformOpsRole/reads_but_cannot_write_a_table_it_does_not_own (0.00s)
+PASS
+ok  	ch.local/cloud-developer-platform/tests/integration	0.102s
+?   	ch.local/cloud-developer-platform/templates/go-records/cmd/records	[no test files]
+=== RUN   TestNormalBuildFailsNothing
+--- PASS: TestNormalBuildFailsNothing (0.00s)
+=== RUN   TestCreateReturnsReceiptAndCanonicalHash
+--- PASS: TestCreateReturnsReceiptAndCanonicalHash (0.00s)
+=== RUN   TestReplayAndConflict
+--- PASS: TestReplayAndConflict (0.00s)
+=== RUN   TestInvalidWritesCreateNothing
+--- PASS: TestInvalidWritesCreateNothing (0.00s)
+=== RUN   TestGet
+--- PASS: TestGet (0.00s)
+=== RUN   TestWriteGate
+2026/10/12 21:32:13 INFO write gate changed open=false
+2026/10/12 21:32:13 INFO write gate changed open=true
+--- PASS: TestWriteGate (0.00s)
+=== RUN   TestInflightCountsAcceptedWrites
+2026/10/12 21:32:13 INFO write gate changed open=false
+--- PASS: TestInflightCountsAcceptedWrites (0.00s)
+=== RUN   TestReadiness
+--- PASS: TestReadiness (0.00s)
+=== RUN   TestStoreErrorsMapToStatus
+2026/10/12 21:32:13 ERROR store error route="POST /v1/records" error="acquire: connection refused: database unavailable"
+2026/10/12 21:32:13 ERROR store error route="POST /v1/records" error="unexpected: secret detail"
+--- PASS: TestStoreErrorsMapToStatus (0.00s)
+=== RUN   TestMetrics
+--- PASS: TestMetrics (0.00s)
+=== RUN   TestRoutingErrorsAreJSON
+--- PASS: TestRoutingErrorsAreJSON (0.00s)
+PASS
+ok  	ch.local/cloud-developer-platform/templates/go-records/internal/api	0.010s
+=== RUN   TestKeyOrderAndWhitespaceDoNotMatter
+--- PASS: TestKeyOrderAndWhitespaceDoNotMatter (0.00s)
+=== RUN   TestDifferentValuesDiffer
+--- PASS: TestDifferentValuesDiffer (0.00s)
+=== RUN   TestEscapesAreCanonical
+--- PASS: TestEscapesAreCanonical (0.00s)
+=== RUN   TestUnsafeInputIsRejected
+--- PASS: TestUnsafeInputIsRejected (0.00s)
+PASS
+ok  	ch.local/cloud-developer-platform/templates/go-records/internal/canonjson	0.042s
+?   	ch.local/cloud-developer-platform/templates/go-records/internal/faults	[no test files]
+=== RUN   TestRetryAfterLostResponse
+    store_integration_test.go:187: key ae1-lost-1: first attempt lost its response (Post "http://127.0.0.1:42635/v1/records": read tcp 127.0.0.1:57590->127.0.0.1:42635: read: connection reset by peer; proxy swallowed 311 bytes containing the receipt); retry 201 Idempotent-Replay=true with the stored receipt for record 1; records=1 receipts=1 orphans=0
+--- PASS: TestRetryAfterLostResponse (0.10s)
+=== RUN   TestKeyReuseWithDifferentContentConflicts
+    store_integration_test.go:217: key ae1-conflict-1: second write with different content -> 409 idempotency_conflict; record 1 payload {"n": 1} unchanged; records=1 receipts=1 orphans=0
+--- PASS: TestKeyReuseWithDifferentContentConflicts (0.60s)
+=== RUN   TestCompetingWriteWaitsForReceiptHolder
+=== RUN   TestCompetingWriteWaitsForReceiptHolder/commit
+    store_integration_test.go:321: key held-commit: API session waited on the holder (query "INSERT INTO receipts (idempotency_key, request_hash, record_id, response) VALUES ($1, $2, $3, $4) ON CONFLICT (idempotency_key) DO NOTHING") and was still waiting 500 ms later; holder commit; request -> 201 replay="true" {"id":1,"heldBy":"test transaction"}; records=1 receipts=1 orphans=0
+=== RUN   TestCompetingWriteWaitsForReceiptHolder/commit-different-body
+    store_integration_test.go:321: key held-commit-different-body: API session waited on the holder (query "INSERT INTO receipts (idempotency_key, request_hash, record_id, response) VALUES ($1, $2, $3, $4) ON CONFLICT (idempotency_key) DO NOTHING") and was still waiting 500 ms later; holder commit-different-body; request -> 409 replay="" {"error":"idempotency_conflict","message":"this Idempotency-Key was used with a different request"}; records=1 receipts=1 orphans=0
+=== RUN   TestCompetingWriteWaitsForReceiptHolder/rollback
+    store_integration_test.go:321: key held-rollback: API session waited on the holder (query "INSERT INTO receipts (idempotency_key, request_hash, record_id, response) VALUES ($1, $2, $3, $4) ON CONFLICT (idempotency_key) DO NOTHING") and was still waiting 500 ms later; holder rollback; request -> 201 replay="" {"id":2,"schemaVersion":1,"createdAt":"2026-10-12T21:32:16.504173Z","idempotencyKey":"held-rollback","requestHash":"8ed16b102953923d51d6cd81125cf85dc3c97697c5c6bf6065c85b4d80de86b4"}; records=1 receipts=1 orphans=0
+--- PASS: TestCompetingWriteWaitsForReceiptHolder (2.11s)
+    --- PASS: TestCompetingWriteWaitsForReceiptHolder/commit (0.74s)
+    --- PASS: TestCompetingWriteWaitsForReceiptHolder/commit-different-body (0.68s)
+    --- PASS: TestCompetingWriteWaitsForReceiptHolder/rollback (0.69s)
+=== RUN   TestConnectionLossMidWriteIs503
+2026/10/12 21:32:17 ERROR store error route="POST /v1/records" error="insert receipt: FATAL: terminating connection due to administrator command (SQLSTATE 57P01): database unavailable"
+    store_integration_test.go:361: key kill-conn-1: backend terminated between the inserts -> response 503 Retry-After="1" {"error":"database_unavailable","message":"the database is unavailable"}; counts {records:0 receipts:0 orphans:0}; next write 201
+--- PASS: TestConnectionLossMidWriteIs503 (0.19s)
+=== RUN   TestFailureBetweenRecordAndReceiptLeavesNothing
+2026/10/12 21:32:17 ERROR store error route="POST /v1/records" error="insert receipt: ERROR: injected failure between the record and receipt inserts (SQLSTATE P0001)"
+    store_integration_test.go:400: key inject-fail-1: 500 replay="" {"error":"internal_error","message":"internal error"}; store error: insert receipt: ERROR: injected failure between the record and receipt inserts (SQLSTATE P0001); records=0 receipts=0 after the failure
+--- PASS: TestFailureBetweenRecordAndReceiptLeavesNothing (0.19s)
+=== RUN   TestMigrateTwiceChangesNothing
+    store_integration_test.go:433: first migrate applied [1], second applied []; schema: receipts.idempotency_key:text:NO,receipts.request_hash:text:NO,receipts.record_id:bigint:NO,receipts.response:bytea:NO,receipts.created_at:timestamp with time zone:NO,records.id:bigint:NO,records.payload:jsonb:NO,records.schema_version:integer:NO,records.created_at:timestamp with time zone:NO,schema_migrations.version:integer:NO,schema_migrations.name:text:NO,schema_migrations.applied_at:timestamp with time zone:NO | 1:0001_init.sql
+--- PASS: TestMigrateTwiceChangesNothing (0.13s)
+=== RUN   TestReadinessAgainstARealDatabase
+    store_integration_test.go:472: readiness: unmigrated -> schema mismatch; migrated -> ready; nothing listening -> unavailable
+--- PASS: TestReadinessAgainstARealDatabase (0.18s)
+=== RUN   TestLockWaitPastTheDeadlineIsWriteTimeout
+    store_integration_test.go:503: key held-too-long: waited 5.005s on the holder -> 503 replay="" {"error":"write_timeout","message":"the write did not finish in time; retry with the same Idempotency-Key"}; after the holder committed the retry replayed its receipt; records=1 receipts=1 orphans=0
+--- PASS: TestLockWaitPastTheDeadlineIsWriteTimeout (5.13s)
+PASS
+ok  	ch.local/cloud-developer-platform/templates/go-records/internal/store	8.648s
+?   	ch.local/cloud-developer-platform/templates/go-records/internal/testutil	[no test files]

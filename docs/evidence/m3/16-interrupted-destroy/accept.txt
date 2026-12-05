@@ -1,0 +1,1 @@
+2026-10-12T21:36:00Z ch-cloud-developer-platform accepted node 3c7332cf13a07040d293fda6d79056072f1952e0bb5a0877243c650bfec59340 2026-10-12T21:35:54.551177704Z (pre: max=0 oom=0 oom_kill=0): interrupted-destroy interrupted-destroy-20261012T213534Z-1181846 killed and restarted the node on purpose

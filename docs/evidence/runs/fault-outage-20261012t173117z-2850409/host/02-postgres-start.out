@@ -1,0 +1,13 @@
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-postgres-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-postgres-1  Starting
+ Container ch-cloud-developer-platform-postgres-1  Started
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-postgres-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-postgres-1  Healthy
+2026-10-12T17:33:00Z ch-cloud-developer-platform accepted postgres 0f94b2f3ffa7fb1df253f3a1678742a12ceecbeb79158822fa7bb817023fce54 2026-10-12T17:32:54.718166093Z (pre: max=0 oom=0 oom_kill=0): drill fault-outage-20261012t173117z-2850409 stopped and started postgres on purpose

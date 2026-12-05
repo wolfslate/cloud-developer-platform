@@ -1,0 +1,9 @@
+# Negative control for scripts/check-compose.sh (run by
+# scripts/check-compose-negctl.sh): bind-mounts a host directory into a
+# service other than dev. The directory is inside the repo, so the control
+# itself mounts nothing the workspace forbids.
+# expect-fail: FAIL registry: mounts are 'bind:/.*/runs/negctl-bind:/mnt:rw,
+services:
+  registry:
+    volumes:
+      - ./runs/negctl-bind:/mnt

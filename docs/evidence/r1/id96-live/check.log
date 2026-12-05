@@ -1,0 +1,7 @@
+drill-interrupt-check: run fault-rotation-20261013t004002z-3073191 deployed records and started the load; sending SIGINT
+drill-interrupt-check: drill.sh exited 130 (an interrupted drill must not exit 0)
+drill-interrupt-check:   drill.sh: cleanup: asking the driver to stop; serving its host steps while it unwinds (up to 120 s)
+drill-interrupt-check:   drill.sh: cleanup: removed the driver container ch-cdp-drill-fault-rotation-20261013t004002z-3073191
+drill-interrupt-check:   drill.sh: cleanup: verified clean: the node knows none of [records], the lease is not held by fault-rotation-20261013t004002z-3073191, its load run has stopped, no destroy since it started kept a database
+drill-interrupt-check:   verified clean: the node knows none of [records], the lease is not held by fault-rotation-20261013t004002z-3073191, its load run has stopped, no destroy since it started kept a database
+drill-interrupt-check: passed: interrupted during the warm-up, the drill destroyed records, stopped its load and gave back the lease

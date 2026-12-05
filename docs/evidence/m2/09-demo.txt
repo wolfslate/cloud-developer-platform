@@ -1,0 +1,53 @@
+docker compose up -d --wait
+ Container ch-cloud-developer-platform-prometheus-1  Running
+ Container ch-cloud-developer-platform-grafana-1  Running
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-registry-1  Running
+ Container ch-cloud-developer-platform-postgres-1  Running
+ Container ch-cloud-developer-platform-node-1  Running
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-postgres-1  Waiting
+ Container ch-cloud-developer-platform-registry-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-registry-1  Healthy
+ Container ch-cloud-developer-platform-postgres-1  Healthy
+ Container ch-cloud-developer-platform-prometheus-1  Waiting
+ Container ch-cloud-developer-platform-grafana-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-registry-1  Waiting
+ Container ch-cloud-developer-platform-node-1  Waiting
+ Container ch-cloud-developer-platform-postgres-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-grafana-1  Healthy
+ Container ch-cloud-developer-platform-node-1  Healthy
+ Container ch-cloud-developer-platform-registry-1  Healthy
+ Container ch-cloud-developer-platform-postgres-1  Healthy
+ Container ch-cloud-developer-platform-prometheus-1  Healthy
+docker compose run --rm dev scripts/mirror-base.sh
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+mirror-base: registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab already present
+mirror-base: registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+./scripts/one-runner.sh
+docker compose run --rm dev scripts/demo.sh
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+demo: platform lease acquire demo-20261012T111032Z-7 demo -> exit status 0
+demo: platform create records -> exit status 0
+demo: platform build records -> exit status 0
+demo: platform validate services/records/service.yaml -> exit status 0
+demo: platform deploy services/records/service.yaml -> exit status 0
+demo: platform status records -> exit status 0
+demo: platform deploy runs/demo-20261012T111032Z-7/service-v2.yaml -> exit status 0
+demo: first release records/r1, second release records/r2
+demo: platform rollback records -> exit status 0
+demo: platform status records -> exit status 0
+demo: platform destroy records -> exit status 0
+demo: platform inventory -> exit status 0
+demo: passed (run demo-20261012T111032Z-7): records/r1, records/r2, rollback records/r3 to records/r1, destroyed; log runs/demo-20261012T111032Z-7/demo.log

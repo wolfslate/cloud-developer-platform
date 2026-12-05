@@ -1,0 +1,8 @@
+# Negative control for scripts/check-compose.sh (run by
+# scripts/check-compose-negctl.sh): runs a service as a uid that is not the
+# host user's.
+# expect-fail: FAIL registry: got '100000000 134217728 swap=134217728 1234:1234 
+# expect-fail: FAIL registry: processes run as uid '1234', want
+services:
+  registry:
+    user: "1234:1234"

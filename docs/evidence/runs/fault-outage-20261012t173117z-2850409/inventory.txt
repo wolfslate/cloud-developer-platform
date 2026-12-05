@@ -1,0 +1,75 @@
+{
+  "destroyed": [
+    {
+      "finished": "2026-10-12T17:31:04.190Z",
+      "service": "records-restore",
+      "steps": [
+        {
+          "kind": "process",
+          "name": "records-restore/a",
+          "state": "removed"
+        },
+        {
+          "kind": "process",
+          "name": "records-restore/b",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records-restore/r1",
+          "state": "removed"
+        },
+        {
+          "detail": "not built by platform build for this service; left in place",
+          "kind": "registry-manifest",
+          "name": "registry:5000/ch/records@sha256:652e363cae564b5393b56247104a863aee995ef113e4d8d3d04d4f3a2b9cd6a5",
+          "state": "retained"
+        },
+        {
+          "kind": "database",
+          "name": "records-restore",
+          "state": "removed"
+        }
+      ]
+    },
+    {
+      "finished": "2026-10-12T17:34:18.445Z",
+      "service": "records",
+      "steps": [
+        {
+          "kind": "process",
+          "name": "records/a",
+          "state": "removed"
+        },
+        {
+          "kind": "process",
+          "name": "records/b",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records/r1",
+          "state": "removed"
+        },
+        {
+          "kind": "registry-manifest",
+          "name": "registry:5000/ch/records@sha256:652e363cae564b5393b56247104a863aee995ef113e4d8d3d04d4f3a2b9cd6a5",
+          "state": "removed"
+        },
+        {
+          "kind": "database",
+          "name": "records",
+          "state": "removed"
+        }
+      ]
+    }
+  ],
+  "lease": {
+    "acquired": "2026-10-12T17:31:19.450522426Z",
+    "heartbeat": "2026-10-12T17:34:19.456494452Z",
+    "owner": "fault-outage",
+    "runId": "fault-outage-20261012t173117z-2850409"
+  },
+  "releaseDirs": [],
+  "services": []
+}

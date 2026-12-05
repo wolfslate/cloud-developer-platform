@@ -1,0 +1,44 @@
+2026-10-13T00:03:24.641Z restore: restore: records unknown to the node before the lease -> ok
+2026-10-13T00:03:24.642Z restore: restore: records-restore unknown to the node before the lease -> ok
+2026-10-13T00:03:25.204Z restore: restore: lease-acquire -> exit status 0
+2026-10-13T00:03:25.205Z restore: restore: records unknown to the node under the lease -> ok
+2026-10-13T00:03:25.206Z restore: restore: records-restore unknown to the node under the lease -> ok
+2026-10-13T00:03:25.337Z restore: restore: create -> exit status 0
+2026-10-13T00:03:27.380Z restore: restore: build -> exit status 0
+2026-10-13T00:03:29.897Z restore: restore: deploy -> exit status 0
+2026-10-13T00:03:29.900Z restore: phase warmup
+2026-10-13T00:05:29.905Z restore: phase negative-cases
+2026-10-13T00:05:30.049Z restore: restore: negative-pg-dump -> exit status 0
+2026-10-13T00:05:30.055Z restore: negative case corrupted artifact: failed as required true (byte 11749 flipped; verification: artifact_checksum_mismatch: the artifact's bytes do not match the manifest)
+2026-10-13T00:05:30.055Z restore: negative case wrong schema version: failed as required true (manifest names version 2 against a version 1 target; verification: schema_version_mismatch: the backup holds schema version 2, the target runs 1)
+2026-10-13T00:05:30.055Z restore: host step restore-db-up requested
+2026-10-13T00:05:36.061Z restore: restore: host restore-db-up -> exit status 0 (requested 2026-10-13T00:05:30.055Z, done 2026-10-13T00:05:35.745Z)
+2026-10-13T00:05:36.216Z restore: restore: negative-pg-restore-without-roles -> exit status 1
+2026-10-13T00:05:36.230Z restore: host step restore-db-remove requested
+2026-10-13T00:05:37.231Z restore: restore: host restore-db-remove -> exit status 0 (requested 2026-10-13T00:05:36.230Z, done 2026-10-13T00:05:37.191Z)
+2026-10-13T00:05:37.231Z restore: phase drain
+2026-10-13T00:05:37.233Z restore: load pause: <nil>
+2026-10-13T00:05:37.246Z restore: boundary: 127 records, 127 receipts, max ID 127, sha256:6db30bca8a7e8cce42ab33567c2c50a3ab48aed3c169c4f543b853659483e178
+2026-10-13T00:05:37.369Z restore: restore: pg-dump -> exit status 0
+2026-10-13T00:05:37.378Z restore: load resume: <nil>
+2026-10-13T00:05:37.378Z restore: phase after-backup
+2026-10-13T00:06:37.392Z restore: phase failure-declared
+2026-10-13T00:06:37.393Z restore: load pause: <nil>
+2026-10-13T00:06:37.393Z restore: failure declared at 2026-10-13T00:06:37.392Z; RTO clock running
+2026-10-13T00:06:37.393Z restore: host step restore-db-up requested
+2026-10-13T00:06:44.400Z restore: restore: host restore-db-up -> exit status 0 (requested 2026-10-13T00:06:37.393Z, done 2026-10-13T00:06:44.389Z)
+2026-10-13T00:06:45.482Z restore: restore: pg-restore -> exit status 0
+2026-10-13T00:06:47.678Z restore: restore: deploy-restore -> exit status 0
+2026-10-13T00:06:47.697Z restore: phase end
+2026-10-13T00:06:47.699Z restore: load stop: <nil>
+2026-10-13T00:06:59.755Z restore: outcome PASS
+2026-10-13T00:06:59.756Z restore: restore: every release of records-restore carries run restore-20261013t000322z-2715977 -> ok
+2026-10-13T00:07:05.853Z restore: restore: destroy-records-restore -> exit status 0
+2026-10-13T00:07:06.011Z restore: restore: inventory-records-restore -> exit status 0
+2026-10-13T00:07:06.011Z restore: host step restore-db-remove requested
+2026-10-13T00:07:07.513Z restore: restore: host restore-db-remove -> exit status 0 (requested 2026-10-13T00:07:06.011Z, done 2026-10-13T00:07:07.214Z)
+2026-10-13T00:07:07.514Z restore: restore: every release of records carries run restore-20261013t000322z-2715977 -> ok
+2026-10-13T00:07:13.651Z restore: restore: destroy-records -> exit status 0
+2026-10-13T00:07:13.732Z restore: restore: inventory-records -> exit status 0
+2026-10-13T00:07:13.844Z restore: restore: lease-release -> exit status 0
+2026-10-13T00:07:13.844Z restore: drill passed

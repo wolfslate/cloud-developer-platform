@@ -1,0 +1,512 @@
+{
+  "runId": "restore-20261012t220748z-1517149",
+  "outcome": "PASS",
+  "recoveryDeclared": true,
+  "label": "drill measurement, not an SLO result",
+  "config": {
+    "rto": 600000000000,
+    "rpo": 300000000000,
+    "failureDelay": 60000000000,
+    "drainTimeout": 10000000000
+  },
+  "restorePoint": "2026-10-12T22:10:04.122390039Z",
+  "failureTs": "2026-10-12T22:11:04.214134585Z",
+  "verifiedTs": "2026-10-12T22:11:17.135526364Z",
+  "rtoSeconds": 12.921391779,
+  "rpoSeconds": 60.091744546,
+  "steps": {
+    "artifact and schema verified": "2026-10-12T22:11:13.73698327Z",
+    "gate open, load resumed": "2026-10-12T22:10:04.201902805Z",
+    "pg_restore done": "2026-10-12T22:11:14.80931007Z",
+    "records-restore serving": "2026-10-12T22:11:17.07296982Z",
+    "restore-db up (host)": "2026-10-12T22:11:13.675Z",
+    "roles and empty database on restore-db": "2026-10-12T22:11:14.777773115Z",
+    "verification ended": "2026-10-12T22:11:17.135526364Z"
+  },
+  "checks": [
+    {
+      "name": "schema version",
+      "pass": true,
+      "detail": "source 1, target 1"
+    },
+    {
+      "name": "record identities",
+      "pass": true,
+      "detail": "129 IDs; missing on the target none; extra on the target none"
+    },
+    {
+      "name": "row counts",
+      "pass": true,
+      "detail": "records 129/129, receipts 129/129 (source/target)"
+    },
+    {
+      "name": "logical checksum",
+      "pass": true,
+      "detail": "source sha256:2110b836e17eb1f8df82a83e7d02fd0f30233ca756fffe5a415aaacf15ef830c, target sha256:2110b836e17eb1f8df82a83e7d02fd0f30233ca756fffe5a415aaacf15ef830c"
+    },
+    {
+      "name": "sequence state",
+      "pass": true,
+      "detail": "target sequence at 129, source max ID 129, source sequence 129"
+    },
+    {
+      "name": "privilege hygiene after restore",
+      "pass": true,
+      "detail": "TEMPORARY on records: records_app_a false, records_app_b false, platform_ops false, PUBLIC false; settings map[records_app_a:lock_timeout=4s,statement_timeout=10s records_app_b:lock_timeout=4s,statement_timeout=10s records_owner:lock_timeout=10s,statement_timeout=60s] (catalog read as restore-db's superuser)"
+    },
+    {
+      "name": "acknowledged-write replay",
+      "pass": true,
+      "detail": "key restore-20261012t220748z-1517149-257 (record 129): status 201, Idempotent-Replay \"true\", response equal to the source receipt: true, error \u003cnil\u003e"
+    },
+    {
+      "name": "new write",
+      "pass": true,
+      "detail": "status 201, new ID 131, restored max ID 129, error \u003cnil\u003e"
+    }
+  ],
+  "negatives": [
+    {
+      "name": "corrupted artifact",
+      "pass": true,
+      "detail": "byte 11807 flipped; verification: artifact_checksum_mismatch: the artifact's bytes do not match the manifest"
+    },
+    {
+      "name": "wrong schema version",
+      "pass": true,
+      "detail": "manifest names version 2 against a version 1 target; verification: schema_version_mismatch: the backup holds schema version 2, the target runs 1"
+    },
+    {
+      "name": "restore without roles",
+      "pass": true,
+      "detail": "pg_restore exited 1; cause role \"records_owner\" does not exist: true; tables left in public: 0"
+    }
+  ],
+  "missing": [
+    {
+      "id": 130,
+      "key": "restore-20261012t220748z-1517149-259",
+      "ackedAt": "2026-10-12T22:10:04.841Z"
+    },
+    {
+      "id": 131,
+      "key": "restore-20261012t220748z-1517149-261",
+      "ackedAt": "2026-10-12T22:10:05.842Z"
+    },
+    {
+      "id": 132,
+      "key": "restore-20261012t220748z-1517149-263",
+      "ackedAt": "2026-10-12T22:10:06.864Z"
+    },
+    {
+      "id": 133,
+      "key": "restore-20261012t220748z-1517149-265",
+      "ackedAt": "2026-10-12T22:10:07.877Z"
+    },
+    {
+      "id": 134,
+      "key": "restore-20261012t220748z-1517149-267",
+      "ackedAt": "2026-10-12T22:10:08.846Z"
+    },
+    {
+      "id": 135,
+      "key": "restore-20261012t220748z-1517149-269",
+      "ackedAt": "2026-10-12T22:10:09.839Z"
+    },
+    {
+      "id": 136,
+      "key": "restore-20261012t220748z-1517149-271",
+      "ackedAt": "2026-10-12T22:10:10.839Z"
+    },
+    {
+      "id": 137,
+      "key": "restore-20261012t220748z-1517149-273",
+      "ackedAt": "2026-10-12T22:10:11.838Z"
+    },
+    {
+      "id": 138,
+      "key": "restore-20261012t220748z-1517149-275",
+      "ackedAt": "2026-10-12T22:10:12.839Z"
+    },
+    {
+      "id": 139,
+      "key": "restore-20261012t220748z-1517149-277",
+      "ackedAt": "2026-10-12T22:10:13.839Z"
+    },
+    {
+      "id": 140,
+      "key": "restore-20261012t220748z-1517149-279",
+      "ackedAt": "2026-10-12T22:10:14.839Z"
+    },
+    {
+      "id": 141,
+      "key": "restore-20261012t220748z-1517149-281",
+      "ackedAt": "2026-10-12T22:10:15.839Z"
+    },
+    {
+      "id": 142,
+      "key": "restore-20261012t220748z-1517149-283",
+      "ackedAt": "2026-10-12T22:10:16.841Z"
+    },
+    {
+      "id": 143,
+      "key": "restore-20261012t220748z-1517149-285",
+      "ackedAt": "2026-10-12T22:10:17.839Z"
+    },
+    {
+      "id": 144,
+      "key": "restore-20261012t220748z-1517149-287",
+      "ackedAt": "2026-10-12T22:10:18.839Z"
+    },
+    {
+      "id": 145,
+      "key": "restore-20261012t220748z-1517149-289",
+      "ackedAt": "2026-10-12T22:10:19.838Z"
+    },
+    {
+      "id": 146,
+      "key": "restore-20261012t220748z-1517149-291",
+      "ackedAt": "2026-10-12T22:10:20.838Z"
+    },
+    {
+      "id": 147,
+      "key": "restore-20261012t220748z-1517149-293",
+      "ackedAt": "2026-10-12T22:10:21.84Z"
+    },
+    {
+      "id": 148,
+      "key": "restore-20261012t220748z-1517149-295",
+      "ackedAt": "2026-10-12T22:10:22.839Z"
+    },
+    {
+      "id": 149,
+      "key": "restore-20261012t220748z-1517149-297",
+      "ackedAt": "2026-10-12T22:10:23.839Z"
+    },
+    {
+      "id": 150,
+      "key": "restore-20261012t220748z-1517149-299",
+      "ackedAt": "2026-10-12T22:10:24.838Z"
+    },
+    {
+      "id": 151,
+      "key": "restore-20261012t220748z-1517149-301",
+      "ackedAt": "2026-10-12T22:10:25.9Z"
+    },
+    {
+      "id": 152,
+      "key": "restore-20261012t220748z-1517149-303",
+      "ackedAt": "2026-10-12T22:10:26.84Z"
+    },
+    {
+      "id": 153,
+      "key": "restore-20261012t220748z-1517149-305",
+      "ackedAt": "2026-10-12T22:10:27.84Z"
+    },
+    {
+      "id": 154,
+      "key": "restore-20261012t220748z-1517149-307",
+      "ackedAt": "2026-10-12T22:10:28.876Z"
+    },
+    {
+      "id": 155,
+      "key": "restore-20261012t220748z-1517149-309",
+      "ackedAt": "2026-10-12T22:10:29.839Z"
+    },
+    {
+      "id": 156,
+      "key": "restore-20261012t220748z-1517149-311",
+      "ackedAt": "2026-10-12T22:10:30.839Z"
+    },
+    {
+      "id": 157,
+      "key": "restore-20261012t220748z-1517149-313",
+      "ackedAt": "2026-10-12T22:10:31.839Z"
+    },
+    {
+      "id": 158,
+      "key": "restore-20261012t220748z-1517149-315",
+      "ackedAt": "2026-10-12T22:10:32.839Z"
+    },
+    {
+      "id": 159,
+      "key": "restore-20261012t220748z-1517149-317",
+      "ackedAt": "2026-10-12T22:10:33.865Z"
+    },
+    {
+      "id": 160,
+      "key": "restore-20261012t220748z-1517149-319",
+      "ackedAt": "2026-10-12T22:10:34.875Z"
+    },
+    {
+      "id": 161,
+      "key": "restore-20261012t220748z-1517149-321",
+      "ackedAt": "2026-10-12T22:10:35.874Z"
+    },
+    {
+      "id": 162,
+      "key": "restore-20261012t220748z-1517149-323",
+      "ackedAt": "2026-10-12T22:10:36.839Z"
+    },
+    {
+      "id": 163,
+      "key": "restore-20261012t220748z-1517149-325",
+      "ackedAt": "2026-10-12T22:10:37.839Z"
+    },
+    {
+      "id": 164,
+      "key": "restore-20261012t220748z-1517149-327",
+      "ackedAt": "2026-10-12T22:10:38.847Z"
+    },
+    {
+      "id": 165,
+      "key": "restore-20261012t220748z-1517149-329",
+      "ackedAt": "2026-10-12T22:10:39.874Z"
+    },
+    {
+      "id": 166,
+      "key": "restore-20261012t220748z-1517149-331",
+      "ackedAt": "2026-10-12T22:10:40.874Z"
+    },
+    {
+      "id": 167,
+      "key": "restore-20261012t220748z-1517149-333",
+      "ackedAt": "2026-10-12T22:10:41.838Z"
+    },
+    {
+      "id": 168,
+      "key": "restore-20261012t220748z-1517149-335",
+      "ackedAt": "2026-10-12T22:10:42.839Z"
+    },
+    {
+      "id": 169,
+      "key": "restore-20261012t220748z-1517149-337",
+      "ackedAt": "2026-10-12T22:10:43.838Z"
+    },
+    {
+      "id": 170,
+      "key": "restore-20261012t220748z-1517149-339",
+      "ackedAt": "2026-10-12T22:10:44.839Z"
+    },
+    {
+      "id": 171,
+      "key": "restore-20261012t220748z-1517149-341",
+      "ackedAt": "2026-10-12T22:10:45.838Z"
+    },
+    {
+      "id": 172,
+      "key": "restore-20261012t220748z-1517149-343",
+      "ackedAt": "2026-10-12T22:10:46.84Z"
+    },
+    {
+      "id": 173,
+      "key": "restore-20261012t220748z-1517149-345",
+      "ackedAt": "2026-10-12T22:10:47.838Z"
+    },
+    {
+      "id": 174,
+      "key": "restore-20261012t220748z-1517149-347",
+      "ackedAt": "2026-10-12T22:10:48.839Z"
+    },
+    {
+      "id": 175,
+      "key": "restore-20261012t220748z-1517149-349",
+      "ackedAt": "2026-10-12T22:10:49.838Z"
+    },
+    {
+      "id": 176,
+      "key": "restore-20261012t220748z-1517149-351",
+      "ackedAt": "2026-10-12T22:10:50.905Z"
+    },
+    {
+      "id": 177,
+      "key": "restore-20261012t220748z-1517149-353",
+      "ackedAt": "2026-10-12T22:10:51.875Z"
+    },
+    {
+      "id": 178,
+      "key": "restore-20261012t220748z-1517149-355",
+      "ackedAt": "2026-10-12T22:10:52.839Z"
+    },
+    {
+      "id": 179,
+      "key": "restore-20261012t220748z-1517149-357",
+      "ackedAt": "2026-10-12T22:10:53.841Z"
+    },
+    {
+      "id": 180,
+      "key": "restore-20261012t220748z-1517149-359",
+      "ackedAt": "2026-10-12T22:10:54.851Z"
+    },
+    {
+      "id": 181,
+      "key": "restore-20261012t220748z-1517149-361",
+      "ackedAt": "2026-10-12T22:10:55.875Z"
+    },
+    {
+      "id": 182,
+      "key": "restore-20261012t220748z-1517149-363",
+      "ackedAt": "2026-10-12T22:10:56.875Z"
+    },
+    {
+      "id": 183,
+      "key": "restore-20261012t220748z-1517149-365",
+      "ackedAt": "2026-10-12T22:10:57.874Z"
+    },
+    {
+      "id": 184,
+      "key": "restore-20261012t220748z-1517149-367",
+      "ackedAt": "2026-10-12T22:10:58.881Z"
+    },
+    {
+      "id": 185,
+      "key": "restore-20261012t220748z-1517149-369",
+      "ackedAt": "2026-10-12T22:10:59.875Z"
+    },
+    {
+      "id": 186,
+      "key": "restore-20261012t220748z-1517149-371",
+      "ackedAt": "2026-10-12T22:11:00.876Z"
+    },
+    {
+      "id": 187,
+      "key": "restore-20261012t220748z-1517149-373",
+      "ackedAt": "2026-10-12T22:11:01.847Z"
+    },
+    {
+      "id": 188,
+      "key": "restore-20261012t220748z-1517149-375",
+      "ackedAt": "2026-10-12T22:11:02.874Z"
+    },
+    {
+      "id": 189,
+      "key": "restore-20261012t220748z-1517149-377",
+      "ackedAt": "2026-10-12T22:11:03.875Z"
+    }
+  ],
+  "missingWindow": [
+    "2026-10-12T22:10:04.841Z",
+    "2026-10-12T22:11:03.875Z"
+  ],
+  "retained": [
+    "/backups/restore-20261012t220748z-1517149/records.dump and manifest.json on the backups volume (remove with: make purge-backups)",
+    "/backups/restore-20261012t220748z-1517149/negative/ (the negative cases' artifacts; same removal)"
+  ],
+  "phases": [
+    {
+      "name": "before the backup",
+      "from": "2026-10-12T22:07:55.336Z",
+      "to": "2026-10-12T22:10:04.122390039Z",
+      "valid": 257,
+      "failed": 0,
+      "invalid": 4,
+      "byOutcome": {
+        "invalid": 4,
+        "ok": 257
+      },
+      "successRatio": 1,
+      "within250ms": 1,
+      "latencyMs": {
+        "max": 65,
+        "p50": 2,
+        "p90": 6,
+        "p99": 42
+      },
+      "attemptsPerSec": 1.9955524797470716
+    },
+    {
+      "name": "restore point to declared failure",
+      "from": "2026-10-12T22:10:04.122390039Z",
+      "to": "2026-10-12T22:11:04.214134585Z",
+      "valid": 120,
+      "failed": 0,
+      "invalid": 2,
+      "byOutcome": {
+        "invalid": 2,
+        "ok": 120
+      },
+      "successRatio": 1,
+      "within250ms": 1,
+      "latencyMs": {
+        "max": 68,
+        "p50": 2,
+        "p90": 37,
+        "p99": 63
+      },
+      "attemptsPerSec": 1.996946517472803
+    },
+    {
+      "name": "whole run",
+      "from": "2026-10-12T22:07:55.336Z",
+      "to": "2026-10-12T22:11:17.139Z",
+      "valid": 377,
+      "failed": 0,
+      "invalid": 6,
+      "byOutcome": {
+        "invalid": 6,
+        "ok": 377
+      },
+      "successRatio": 1,
+      "within250ms": 1,
+      "latencyMs": {
+        "max": 68,
+        "p50": 2,
+        "p90": 29,
+        "p99": 47
+      },
+      "attemptsPerSec": 1.8681585506657483
+    }
+  ],
+  "counts": [
+    {
+      "outcome": "ok",
+      "jsonl": 377,
+      "prometheus": 377,
+      "flagged": false
+    },
+    {
+      "outcome": "http_error",
+      "jsonl": 0,
+      "prometheus": 0,
+      "flagged": false
+    },
+    {
+      "outcome": "timeout",
+      "jsonl": 0,
+      "prometheus": 0,
+      "flagged": false
+    },
+    {
+      "outcome": "conn_error",
+      "jsonl": 0,
+      "prometheus": 0,
+      "flagged": false
+    },
+    {
+      "outcome": "invalid",
+      "jsonl": 6,
+      "prometheus": 6,
+      "flagged": false
+    }
+  ],
+  "flags": null,
+  "meta": {
+    "artifact": "sha256:d99aa0491bd252c1d312bd29efe15b38bdcb07e1b13d2c8101af3339630481d2",
+    "backup": "pg_dump -Fc as platform_ops (ID13 grants only); pg_restore --exit-on-error --single-transaction as restore-db's superuser",
+    "commit": "84b7d9b693eb78f06d636aac005b81d384fc76a6",
+    "cpus (nproc)": "12",
+    "drain": "in-flight writes to 0 within 10 s, through the node's write gate",
+    "failure delay": "60 s after the load resumed",
+    "go": "go version go1.27.2 linux/amd64",
+    "kernel": "Linux 6.8.0-138-generic x86_64",
+    "kind": "restore",
+    "load": "open loop, 2 valid attempts per second (KTD11); paused for the drain and from the declared failure",
+    "memory (MemTotal)": "24392428 kB",
+    "pg_dump": "pg_dump (PostgreSQL) 17.11 (Debian 17.11-0+deb13u1)",
+    "pg_restore": "pg_restore (PostgreSQL) 17.11 (Debian 17.11-0+deb13u1)",
+    "run": "restore-20261012t220748z-1517149",
+    "scope": "local (no Kubernetes, AWS or hosted CI)",
+    "targets": "RTO 600 s, RPO 300 s, declared before the run",
+    "tree changes (git status --porcelain lines)": "0"
+  }
+}

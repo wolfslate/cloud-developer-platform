@@ -1,0 +1,32 @@
+owned-removed     node-process       records-restore/a
+owned-removed     node-process       records-restore/b
+owned-removed     node-rootfs        records-restore/r1
+retained          node-registry-manifest registry:5000/ch/records@sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896 (not built by platform build for this service; left in place); remove with: docker compose run --rm dev crane delete --insecure registry:5000/ch/records@sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896 (only if no other service uses it)
+owned-removed     node-database      records-restore
+owned-removed     node-process       records/a
+owned-removed     node-process       records/b
+owned-removed     node-rootfs        records/r1
+owned-removed     node-rootfs        records/r2
+owned-removed     node-registry-manifest registry:5000/ch/records@sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896
+owned-removed     node-database      records
+owned-removed     container          ch-cloud-developer-platform-grafana-1
+owned-removed     container          ch-cloud-developer-platform-loadgen-1
+owned-removed     container          ch-cloud-developer-platform-node-1
+owned-removed     container          ch-cloud-developer-platform-postgres-1
+owned-removed     container          ch-cloud-developer-platform-prometheus-1
+owned-removed     container          ch-cloud-developer-platform-registry-1
+owned-removed     container          ch-cloud-developer-platform-secrets-init-1
+owned-removed     network            ch-cloud-developer-platform_default
+retained          volume             ch-cloud-developer-platform-backups (backups outlive the stack (KTD15)); remove with: make purge-backups
+owned-removed     volume             ch-cloud-developer-platform_bootstrap-secrets
+owned-removed     volume             ch-cloud-developer-platform_gocache
+owned-removed     volume             ch-cloud-developer-platform_gomodcache
+owned-removed     volume             ch-cloud-developer-platform_grafana-data
+owned-removed     volume             ch-cloud-developer-platform_loadgen-runs
+owned-removed     volume             ch-cloud-developer-platform_node-secrets
+owned-removed     volume             ch-cloud-developer-platform_node-state
+owned-removed     volume             ch-cloud-developer-platform_ops-secrets
+owned-removed     volume             ch-cloud-developer-platform_pg-data
+owned-removed     volume             ch-cloud-developer-platform_prometheus-data
+owned-removed     volume             ch-cloud-developer-platform_registry-data (registry blobs (garbage collection is not run; KTD7))
+inventory: 29 owned-removed, 2 retained, 0 failed-to-delete

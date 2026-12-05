@@ -1,0 +1,13 @@
+service records
+operation op-33 rollback succeeded release records/r3
+serving: records/r3 phase serving slot a proxy http://127.0.0.1:20000
+  digest sha256:6a45236246496fe60824cbc62963f1865a35ec32480c7f959a3779cc9f32a4d5
+  manifest sha256:52fa55ff4f95f603ff98197cc9a2b7b197c7f2dde221be3199c12da65c716166
+  helm sha256:6d50de12c1b3d9bddfc3f3727af27e24aabb0f9850766a2e3f28e4954d3a2832
+  config sha256:ecb2df3cb5f9f8fdfde5e9106584f7234e3e9126e418a445497a3639a052545b
+  resources requests cpu 100m memory 64Mi, limits cpu 250m memory 128Mi: declared, not enforced (local node); GOMEMLIMIT and GOMAXPROCS are set from the limits
+  credentials: not isolated (local node): release processes share the node's user
+releases:
+  records/r1 deploy superseded run demo-20261013T001323Z-7 digest sha256:6a4523624649
+  records/r2 deploy rolled-back run demo-20261013T001323Z-7 digest sha256:6a4523624649
+  records/r3 rollback serving from records/r1 run demo-20261013T001323Z-7 digest sha256:6a4523624649

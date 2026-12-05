@@ -1,0 +1,4 @@
+fresh-clone: project ch-cdp-fresh-20261013t002022z-2868860 (unique to this run)
+fresh-clone: main project ch-cloud-developer-platform stopped (volumes kept); no container of this repo running
+fresh-clone: refusing: other fresh-clone resources exist: ch-cdp-fresh-control-20261013t002022z-2858684
+fresh-clone: fresh-clone exit status 1

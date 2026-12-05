@@ -1,0 +1,46 @@
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+{
+  "destroyed": [
+    {
+      "finished": "2026-10-12T13:52:52.984Z",
+      "service": "records",
+      "steps": [
+        {
+          "kind": "process",
+          "name": "records/a",
+          "state": "removed"
+        },
+        {
+          "kind": "process",
+          "name": "records/b",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records/r1",
+          "state": "removed"
+        },
+        {
+          "kind": "registry-manifest",
+          "name": "registry:5000/ch/records@sha256:78334b62bf6abb52f1012d1605873e5ed0605ca7566a38217d2788bc7b6a3864",
+          "state": "removed"
+        },
+        {
+          "kind": "database",
+          "name": "records",
+          "state": "removed"
+        }
+      ]
+    }
+  ],
+  "lease": {
+    "acquired": "2026-10-12T13:52:22.57214012Z",
+    "heartbeat": "2026-10-12T13:52:35.024706405Z",
+    "owner": "interrupted-destroy",
+    "runId": "interrupted-destroy-20261012T135219Z-528438"
+  },
+  "releaseDirs": [],
+  "services": []
+}

@@ -1,0 +1,7 @@
+=== RUN   TestConnectionLossMidWriteIs503
+2026/10/12 07:28:32 ERROR store error route="POST /v1/records" error="insert receipt: FATAL: terminating connection due to administrator command (SQLSTATE 57P01)"
+    store_integration_test.go:356: connection loss mid-write: response 500 Retry-After="" {"error":"internal_error","message":"internal error"}; counts {records:0 receipts:0 orphans:0}
+--- FAIL: TestConnectionLossMidWriteIs503 (0.12s)
+FAIL
+FAIL	ch.local/cloud-developer-platform/templates/go-records/internal/store	0.125s
+FAIL

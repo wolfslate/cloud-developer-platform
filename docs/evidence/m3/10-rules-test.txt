@@ -1,0 +1,9 @@
+docker compose run --rm dev sh -c 'promtool check rules observability/prometheus/rules/records.yml && cd observability/prometheus/rules && promtool test rules records_test.yml'
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+Checking observability/prometheus/rules/records.yml
+  SUCCESS: 7 rules found
+
+  SUCCESS
+

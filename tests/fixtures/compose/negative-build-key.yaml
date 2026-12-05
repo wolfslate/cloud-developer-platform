@@ -1,0 +1,9 @@
+# Negative control for scripts/check-compose.sh (run by
+# scripts/check-compose-negctl.sh): a build option outside the build-key
+# allowlist. shm_size is harmless; the check must still refuse it, which is
+# what stops build.network or build.privileged.
+# expect-fail: FAIL config: services.registry sets 'build.shm_size', which is not allowlisted
+services:
+  registry:
+    build:
+      shm_size: 64m

@@ -1,0 +1,29 @@
+fresh-clone: main project ch-cloud-developer-platform stopped (volumes kept); no container of this repo running
+fresh-clone: clone HEAD 6c0988188979a7d4d980dd20b371cd0dc906d06f; source HEAD 6c0988188979a7d4d980dd20b371cd0dc906d06f
+fresh-clone: clone git status --porcelain lines: 0
+fresh-clone: clone filesystem: ext2/ext3
+100755 11c70ab734876fb36bba7b737f3d5de0174368c0 0	bin/platform
+100755 893bd4796dcce980eef3e2dacd35e7784298e297 0	deploy/compose/postgres-init/10-platform-ops.sh
+100755 fda78f99842013d43807e2acd2c7bcffcb48eab5 0	scripts/check-compose-negctl.sh
+100755 2c6f9f1f2d1a902a54349706413e8f9d456f6bbf 0	scripts/check-compose.sh
+100755 8d0c9ae6d41fd4ee1959dfb481a6ae199d2f1ca2 0	scripts/clean.sh
+100755 ade8857b25a35055d167ab3a0553493e9a3b141f 0	scripts/demo.sh
+100755 bd021f2ba526387bd5bb6ae576df3c496d5820cf 0	scripts/evidence.sh
+100755 b550f43e6a683f9b64818c2d3c5d3efdd59264b7 0	scripts/fresh-clone.sh
+100755 13d5c1a4730e5db4f465a74750fc1783e5ace851 0	scripts/interrupted-destroy.sh
+100755 4a16e707ed96c4e4796aaa5293b7576011b226a6 0	scripts/inventory-host.sh
+100755 998de2cd241ebbdc8cd8e83df01d88980c8e70ad 0	scripts/ko-build.sh
+100755 2299998c96ea000800bfafc9e04644c197c8070a 0	scripts/mirror-base.sh
+100755 c74f93f590f21b4313158c8c2a569e5b6c20c282 0	scripts/one-runner.sh
+100755 774316dc5a8d2b692600b73dbb14da3881f330f3 0	scripts/sample-memory.sh
+100755 09e2504dc221a0a29fac4e95ea7a6dae5dd03e95 0	scripts/validate-live.sh
+100755 e1de0e454676d36a6034d365ac7d1d5f392927c0 0	scripts/vendor-schemas.sh
+fresh-clone: every script in bin/ and scripts/ is executable in the clone
+fresh-clone: make build -> exit status 0
+fresh-clone: make up -> exit status 0
+fresh-clone: make demo -> exit status 0
+fresh-clone: projects with running containers after the demo: ch-cdp-fresh
+fresh-clone: make clean -> exit status 0
+fresh-clone: make purge-backups -> exit status 0
+fresh-clone: left of ch-cdp-fresh: containers=0 volumes=0 networks=0 images=0 backups=0
+fresh-clone: fresh-clone exit status 0

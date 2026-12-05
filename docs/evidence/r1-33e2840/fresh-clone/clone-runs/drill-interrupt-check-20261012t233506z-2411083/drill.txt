@@ -1,0 +1,8 @@
+drill.sh: run fault-rotation-20261012t233506z-2411100: starting the driver in container ch-cdp-drill-fault-rotation-20261012t233506z-2411100
+ Container ch-cdp-fresh-secrets-init-1  Created
+ Container ch-cdp-fresh-secrets-init-1  Starting
+ Container ch-cdp-fresh-secrets-init-1  Started
+drill.sh: cleanup: asking the driver to stop; serving its host steps while it unwinds (up to 120 s)
+drill.sh: cleanup: removed the driver container ch-cdp-drill-fault-rotation-20261012t233506z-2411100
+drill.sh: cleanup: verified clean: the node knows none of [records], the lease is not held by fault-rotation-20261012t233506z-2411100, its load run has stopped
+drill.sh: run fault-rotation-20261012t233506z-2411100: exit status 130; outputs in runs/fault-rotation-20261012t233506z-2411100

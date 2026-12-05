@@ -1,0 +1,6 @@
+./scripts/one-runner.sh ./scripts/fresh-clone-abort-check.sh
+fresh-clone-abort-check: first run uses project ch-cdp-fresh-20261012t234401z-2470860 and has containers
+fresh-clone-abort-check: second run exited 1; refusal lines: 1
+fresh-clone-abort-check: first run exited 143 after SIGTERM
+fresh-clone-abort-check: left of ch-cdp-fresh-20261012t234401z-2470860: containers=0 volumes=0 networks=0 images=0 backups=0
+fresh-clone-abort-check: passed: a second run refused while ch-cdp-fresh-20261012t234401z-2470860 existed; SIGTERM left nothing of it

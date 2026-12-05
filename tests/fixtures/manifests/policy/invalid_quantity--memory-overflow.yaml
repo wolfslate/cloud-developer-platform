@@ -1,0 +1,20 @@
+# 16 EiB of memory: the shift would wrap to 1 GiB and pass the limit check.
+contractVersion: platform.ch/v1
+serviceId: records
+image: registry:5000/ch/records@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+port: 8080
+readinessPath: /readyz
+resources:
+  requests:
+    cpu: 100m
+    memory: 17179869185Gi
+  limits:
+    cpu: 500m
+    memory: 2Gi
+env:
+  LOG_LEVEL: info
+  REGION: local
+secretRefs:
+  DATABASE_PASSWORD_FILE: secret://records-db-app
+telemetry:
+  metricsPath: /metrics

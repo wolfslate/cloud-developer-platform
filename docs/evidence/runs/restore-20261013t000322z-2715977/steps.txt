@@ -1,0 +1,24 @@
+restore: records unknown to the node before the lease -> ok
+restore: records-restore unknown to the node before the lease -> ok
+restore: lease-acquire -> exit status 0
+restore: records unknown to the node under the lease -> ok
+restore: records-restore unknown to the node under the lease -> ok
+restore: create -> exit status 0
+restore: build -> exit status 0
+restore: deploy -> exit status 0
+restore: negative-pg-dump -> exit status 0
+restore: host restore-db-up -> exit status 0 (requested 2026-10-13T00:05:30.055Z, done 2026-10-13T00:05:35.745Z)
+restore: negative-pg-restore-without-roles -> exit status 1
+restore: host restore-db-remove -> exit status 0 (requested 2026-10-13T00:05:36.230Z, done 2026-10-13T00:05:37.191Z)
+restore: pg-dump -> exit status 0
+restore: host restore-db-up -> exit status 0 (requested 2026-10-13T00:06:37.393Z, done 2026-10-13T00:06:44.389Z)
+restore: pg-restore -> exit status 0
+restore: deploy-restore -> exit status 0
+restore: every release of records-restore carries run restore-20261013t000322z-2715977 -> ok
+restore: destroy-records-restore -> exit status 0
+restore: inventory-records-restore -> exit status 0
+restore: host restore-db-remove -> exit status 0 (requested 2026-10-13T00:07:06.011Z, done 2026-10-13T00:07:07.214Z)
+restore: every release of records carries run restore-20261013t000322z-2715977 -> ok
+restore: destroy-records -> exit status 0
+restore: inventory-records -> exit status 0
+restore: lease-release -> exit status 0

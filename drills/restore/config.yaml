@@ -1,0 +1,10 @@
+# Restore drill (plan U13, R22-R25, KTD14), declared before the run.
+service: records
+restoreService: records-restore
+rtoSeconds: 600           # target: declared failure to end of verification
+rpoSeconds: 300           # target: restore point to declared failure
+failureDelaySeconds: 60   # the failure is declared this long after the load resumes
+drainTimeoutSeconds: 10   # in-flight writes must reach 0 within this, or the drill aborts
+warmupSeconds: 120        # load before the backup, so there are records to restore
+backupDir: /backups       # the external backups volume, mounted only into dev
+restoreUrl: http://node:8081 # the restore instance, through the node's proxy

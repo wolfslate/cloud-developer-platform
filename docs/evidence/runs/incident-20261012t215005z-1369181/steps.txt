@@ -1,0 +1,16 @@
+incident: Prometheus alert rules RecordsFailureRatioHigh, LoadgenTelemetryMissing loaded and ok -> ok
+incident: records unknown to the node before the lease -> ok
+incident: lease-acquire -> exit status 0
+incident: records unknown to the node under the lease -> ok
+incident: create -> exit status 0
+incident: build -> exit status 0
+incident: build-drillbad -> exit status 0
+incident: validate -> exit status 0
+incident: validate-drillbad -> exit status 0
+incident: deploy-good -> exit status 0
+incident: deploy-drillbad -> exit status 0
+incident: rollback -> exit status 0
+incident: every release of records carries run incident-20261012t215005z-1369181 -> ok
+incident: destroy -> exit status 0
+incident: inventory -> exit status 0
+incident: lease-release -> exit status 0

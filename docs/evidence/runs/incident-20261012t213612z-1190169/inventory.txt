@@ -1,0 +1,58 @@
+{
+  "destroyed": [
+    {
+      "finished": "2026-10-12T21:49:59.787Z",
+      "service": "records",
+      "steps": [
+        {
+          "kind": "process",
+          "name": "records/a",
+          "state": "removed"
+        },
+        {
+          "kind": "process",
+          "name": "records/b",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records/r1",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records/r2",
+          "state": "removed"
+        },
+        {
+          "kind": "rootfs",
+          "name": "records/r3",
+          "state": "removed"
+        },
+        {
+          "kind": "registry-manifest",
+          "name": "registry:5000/ch/records-drillbad@sha256:4e7ba3b7e805ddfa545aad1ad7cbfbeb319ff66ac32378ed998866f3716aa5e8",
+          "state": "removed"
+        },
+        {
+          "kind": "registry-manifest",
+          "name": "registry:5000/ch/records@sha256:129e697ef2d04fc6d006eb5110169e42016c9836b554e4614fb3ab3d3f537896",
+          "state": "removed"
+        },
+        {
+          "kind": "database",
+          "name": "records",
+          "state": "removed"
+        }
+      ]
+    }
+  ],
+  "lease": {
+    "acquired": "2026-10-12T21:36:15.140374047Z",
+    "heartbeat": "2026-10-12T21:50:00.148314895Z",
+    "owner": "incident",
+    "runId": "incident-20261012t213612z-1190169"
+  },
+  "releaseDirs": [],
+  "services": []
+}

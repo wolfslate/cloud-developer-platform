@@ -1,0 +1,21 @@
+commit: 6c0988188979a7d4d980dd20b371cd0dc906d06f
+git status --porcelain lines: 0
+date: 2026-10-12T11:08:48Z
+host: Linux 6.8.0-138-generic x86_64, 12 CPUs, 23 GiB RAM; docker 29.1.3; Docker Compose version v2.32.4
+host id -u 1000; workspace fs fuseblk; core.fileMode=false
+jobs.team=ch containers running: 5
+100755 blob 11c70ab734876fb36bba7b737f3d5de0174368c0	bin/platform
+100755 blob fda78f99842013d43807e2acd2c7bcffcb48eab5	scripts/check-compose-negctl.sh
+100755 blob 2c6f9f1f2d1a902a54349706413e8f9d456f6bbf	scripts/check-compose.sh
+100755 blob 8d0c9ae6d41fd4ee1959dfb481a6ae199d2f1ca2	scripts/clean.sh
+100755 blob ade8857b25a35055d167ab3a0553493e9a3b141f	scripts/demo.sh
+100755 blob bd021f2ba526387bd5bb6ae576df3c496d5820cf	scripts/evidence.sh
+100755 blob b550f43e6a683f9b64818c2d3c5d3efdd59264b7	scripts/fresh-clone.sh
+100755 blob 13d5c1a4730e5db4f465a74750fc1783e5ace851	scripts/interrupted-destroy.sh
+100755 blob 4a16e707ed96c4e4796aaa5293b7576011b226a6	scripts/inventory-host.sh
+100755 blob 998de2cd241ebbdc8cd8e83df01d88980c8e70ad	scripts/ko-build.sh
+100755 blob 2299998c96ea000800bfafc9e04644c197c8070a	scripts/mirror-base.sh
+100755 blob c74f93f590f21b4313158c8c2a569e5b6c20c282	scripts/one-runner.sh
+100755 blob 774316dc5a8d2b692600b73dbb14da3881f330f3	scripts/sample-memory.sh
+100755 blob 09e2504dc221a0a29fac4e95ea7a6dae5dd03e95	scripts/validate-live.sh
+100755 blob e1de0e454676d36a6034d365ac7d1d5f392927c0	scripts/vendor-schemas.sh

@@ -1,0 +1,1 @@
+platform 9ddf17a4a4129abc2a67496504258ed5fdbc6241 go1.27.2

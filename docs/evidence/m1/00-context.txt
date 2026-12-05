@@ -1,0 +1,6 @@
+commit: 16994c46ffbb7728c43a2b4d759fc420b1096d4d
+git status --porcelain lines at start: 0 (outputs written outside the repo, copied in after the run)
+date: 2026-10-12T06:41:24Z
+host: Linux 6.8.0-138-generic x86_64, 12 CPUs, 23 GiB RAM; docker 29.1.3; Docker Compose version v2.32.4
+host id -u: 1000, id -g: 1000; workspace fs: fuseblk; core.fileMode=false
+jobs.team=ch containers running before the run: 4 (this stack, started earlier in the session; no other CH project)

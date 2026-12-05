@@ -1,0 +1,18 @@
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+go: added github.com/google/go-containerregistry v0.22.1
+--- FAIL: TestSameCommitGivesSameDigest (0.00s)
+    build_test.go:53: commit c23f1030e8c5d1e053b63110b391eda3e93800b4
+    build_test.go:54: ko-build.sh records: fork/exec scripts/ko-build.sh: no such file or directory
+--- FAIL: TestDrillbadBuildDiffersAndCarriesItsTag (0.00s)
+    build_test.go:64: ko-build.sh records: fork/exec scripts/ko-build.sh: no such file or directory
+--- FAIL: TestPullByDigest (0.00s)
+    build_test.go:80: ko-build.sh records: fork/exec scripts/ko-build.sh: no such file or directory
+--- FAIL: TestBaseIsMirrored (0.00s)
+    build_test.go:112: open ../../.ko.yaml: no such file or directory
+FAIL
+FAIL	ch.local/cloud-developer-platform/tests/e2e	0.007s
+FAIL
+
+sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab

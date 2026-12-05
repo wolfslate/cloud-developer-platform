@@ -1,0 +1,7 @@
+# Negative control for scripts/check-compose.sh (run by
+# scripts/check-compose-negctl.sh): leaves one service's swap uncapped, so
+# Docker allows its memory limit again in swap.
+# expect-fail: FAIL registry: got '100000000 134217728 swap=268435456 
+services:
+  registry:
+    memswap_limit: !reset null

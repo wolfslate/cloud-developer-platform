@@ -1,0 +1,7 @@
+# Negative control for scripts/check-compose.sh (run by
+# scripts/check-compose-negctl.sh): grants a capability without privileged.
+# expect-fail: FAIL config: services.registry sets 'cap_add'
+# expect-fail: FAIL registry: got '.* cap_add=\["SYS_ADMIN"\] 
+services:
+  registry:
+    cap_add: [SYS_ADMIN]

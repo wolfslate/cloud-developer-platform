@@ -1,0 +1,24 @@
+owned-removed     node-process       records/a
+owned-removed     node-process       records/b
+owned-removed     node-rootfs        records/r1
+owned-removed     node-registry-manifest registry:5000/ch/records@sha256:84f4301cd13b77080f7422bb0a64f6024eb3849ae9a430fb46e5f4e3c4bde144
+owned-removed     node-database      records
+owned-removed     container          ch-cloud-developer-platform-grafana-1
+owned-removed     container          ch-cloud-developer-platform-node-1
+owned-removed     container          ch-cloud-developer-platform-postgres-1
+owned-removed     container          ch-cloud-developer-platform-prometheus-1
+owned-removed     container          ch-cloud-developer-platform-registry-1
+owned-removed     container          ch-cloud-developer-platform-secrets-init-1
+owned-removed     network            ch-cloud-developer-platform_default
+retained          volume             ch-cloud-developer-platform-backups (backups outlive the stack (KTD15)); remove with: make purge-backups
+owned-removed     volume             ch-cloud-developer-platform_bootstrap-secrets
+owned-removed     volume             ch-cloud-developer-platform_gocache
+owned-removed     volume             ch-cloud-developer-platform_gomodcache
+owned-removed     volume             ch-cloud-developer-platform_grafana-data
+owned-removed     volume             ch-cloud-developer-platform_node-secrets
+owned-removed     volume             ch-cloud-developer-platform_node-state
+owned-removed     volume             ch-cloud-developer-platform_ops-secrets
+owned-removed     volume             ch-cloud-developer-platform_pg-data
+owned-removed     volume             ch-cloud-developer-platform_prometheus-data
+owned-removed     volume             ch-cloud-developer-platform_registry-data (registry blobs (garbage collection is not run; KTD7))
+inventory: 22 owned-removed, 1 retained, 0 failed-to-delete

@@ -1,0 +1,23 @@
+make[2]: Entering directory '/tmp/ch-cdp-fresh.BgThmA/repo'
+docker compose run --rm dev go test -count=1 -v -run 'TestKnownGoodManifestRendersAndValidates|TestUnknownValueFailsAtRender|TestLimitBelowRequestFailsPolicyFirst|TestTamperedSchemaFailsTheChecksum|TestSchemaValidationRejectsABadObject|TestLongSecretNamesKeepVolumeNamesShort|TestChartSetsTheDatabaseEndpoint' ./internal/contracts/
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Created
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Starting
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Started
+=== RUN   TestKnownGoodManifestRendersAndValidates
+    helm_test.go:47: rendered 2747 bytes, sha256:9333d7568a2a0dc39c1f11f947cc91788437bb842dfa3fe3232e9fe8881910da, kubeconform strict against Kubernetes 1.34.1: valid
+--- PASS: TestKnownGoodManifestRendersAndValidates (0.13s)
+=== RUN   TestUnknownValueFailsAtRender
+--- PASS: TestUnknownValueFailsAtRender (0.03s)
+=== RUN   TestLimitBelowRequestFailsPolicyFirst
+--- PASS: TestLimitBelowRequestFailsPolicyFirst (0.00s)
+=== RUN   TestTamperedSchemaFailsTheChecksum
+--- PASS: TestTamperedSchemaFailsTheChecksum (0.00s)
+=== RUN   TestSchemaValidationRejectsABadObject
+--- PASS: TestSchemaValidationRejectsABadObject (0.07s)
+=== RUN   TestLongSecretNamesKeepVolumeNamesShort
+--- PASS: TestLongSecretNamesKeepVolumeNamesShort (0.06s)
+=== RUN   TestChartSetsTheDatabaseEndpoint
+--- PASS: TestChartSetsTheDatabaseEndpoint (0.06s)
+PASS
+ok  	ch.local/cloud-developer-platform/internal/contracts	0.354s
+make[2]: Leaving directory '/tmp/ch-cdp-fresh.BgThmA/repo'

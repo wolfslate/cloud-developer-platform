@@ -1,0 +1,20 @@
+# A tag next to the digest: the tag is ignored by pulls, so it is refused.
+contractVersion: platform.ch/v1
+serviceId: records
+image: registry:5000/ch/records:v1@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+port: 8080
+readinessPath: /readyz
+resources:
+  requests:
+    cpu: 100m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+env:
+  LOG_LEVEL: info
+  REGION: local
+secretRefs:
+  DATABASE_PASSWORD_FILE: secret://records-db-app
+telemetry:
+  metricsPath: /metrics

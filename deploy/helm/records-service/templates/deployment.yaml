@@ -1,0 +1,87 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.serviceId }}
+  labels:
+    app.kubernetes.io/name: {{ .Values.serviceId }}
+    app.kubernetes.io/managed-by: platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Values.serviceId }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ .Values.serviceId }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ .Values.port | quote }}
+        prometheus.io/path: {{ .Values.metricsPath | quote }}
+    spec:
+      serviceAccountName: {{ .Values.serviceId }}
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: service
+          image: {{ .Values.image }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.port }}
+          env:
+            - name: LISTEN_ADDR
+              value: {{ printf ":%d" (int .Values.port) | quote }}
+            {{- with .Values.database }}
+            - name: DATABASE_HOST
+              value: {{ .host | quote }}
+            - name: DATABASE_PORT
+              value: {{ .port | toString | quote }}
+            - name: DATABASE_NAME
+              value: {{ .name | quote }}
+            {{- end }}
+            {{- range $name := keys .Values.env | sortAlpha }}
+            - name: {{ $name }}
+              value: {{ index $.Values.env $name | quote }}
+            {{- end }}
+            {{- range $name := keys .Values.secretRefs | sortAlpha }}
+            - name: {{ $name }}
+              value: {{ printf "/var/run/secrets/platform/%s/value" (index $.Values.secretRefs $name) | quote }}
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.readinessPath }}
+              port: http
+          resources:
+            requests:
+              cpu: {{ .Values.resources.requests.cpu | quote }}
+              memory: {{ .Values.resources.requests.memory | quote }}
+            limits:
+              cpu: {{ .Values.resources.limits.cpu | quote }}
+              memory: {{ .Values.resources.limits.memory | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          {{- if .Values.secretRefs }}
+          volumeMounts:
+            {{- range $i, $name := values .Values.secretRefs | uniq | sortAlpha }}
+            - name: secret-{{ $i }}
+              mountPath: /var/run/secrets/platform/{{ $name }}
+              readOnly: true
+            {{- end }}
+          {{- end }}
+      {{- if .Values.secretRefs }}
+      volumes:
+        {{- range $i, $name := values .Values.secretRefs | uniq | sortAlpha }}
+        - name: secret-{{ $i }}
+          secret:
+            secretName: {{ $name }}
+            items:
+              - key: value
+                path: value
+        {{- end }}
+      {{- end }}

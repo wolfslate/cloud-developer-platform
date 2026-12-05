@@ -1,0 +1,19 @@
+2026-10-12T22:14:53.939Z fault-rotation: fault-rotation: records unknown to the node before the lease -> ok
+2026-10-12T22:14:54.384Z fault-rotation: fault-rotation: lease-acquire -> exit status 0
+2026-10-12T22:14:54.385Z fault-rotation: fault-rotation: records unknown to the node under the lease -> ok
+2026-10-12T22:14:54.568Z fault-rotation: fault-rotation: create -> exit status 0
+2026-10-12T22:14:55.861Z fault-rotation: fault-rotation: build -> exit status 0
+2026-10-12T22:14:58.084Z fault-rotation: fault-rotation: deploy -> exit status 0
+2026-10-12T22:14:58.090Z fault-rotation: phase warmup
+2026-10-12T22:15:58.095Z fault-rotation: phase rotation
+2026-10-12T22:16:05.308Z fault-rotation: fault-rotation: rotate -> exit status 0
+2026-10-12T22:16:05.311Z fault-rotation: phase after-rotation
+2026-10-12T22:17:05.417Z fault-rotation: phase end
+2026-10-12T22:17:05.419Z fault-rotation: load stop: <nil>
+2026-10-12T22:17:17.436Z fault-rotation: outcome PASS
+2026-10-12T22:17:17.437Z fault-rotation: load stop: <nil>
+2026-10-12T22:17:17.439Z fault-rotation: fault-rotation: every release of records carries run fault-rotation-20261012t221452z-1561629 -> ok
+2026-10-12T22:17:23.598Z fault-rotation: fault-rotation: destroy -> exit status 0
+2026-10-12T22:17:23.774Z fault-rotation: fault-rotation: inventory -> exit status 0
+2026-10-12T22:17:23.949Z fault-rotation: fault-rotation: lease-release -> exit status 0
+2026-10-12T22:17:23.949Z fault-rotation: drill passed

@@ -1,0 +1,72 @@
+./scripts/stack-baseline.sh up
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-loadgen-1  Running
+ Container ch-cloud-developer-platform-prometheus-1  Running
+ Container ch-cloud-developer-platform-grafana-1  Running
+ Container ch-cloud-developer-platform-registry-1  Running
+ Container ch-cloud-developer-platform-postgres-1  Running
+ Container ch-cloud-developer-platform-node-1  Running
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-postgres-1  Waiting
+ Container ch-cloud-developer-platform-registry-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-registry-1  Healthy
+ Container ch-cloud-developer-platform-postgres-1  Healthy
+ Container ch-cloud-developer-platform-node-1  Waiting
+ Container ch-cloud-developer-platform-grafana-1  Waiting
+ Container ch-cloud-developer-platform-postgres-1  Waiting
+ Container ch-cloud-developer-platform-registry-1  Waiting
+ Container ch-cloud-developer-platform-prometheus-1  Waiting
+ Container ch-cloud-developer-platform-secrets-init-1  Waiting
+ Container ch-cloud-developer-platform-loadgen-1  Waiting
+ Container ch-cloud-developer-platform-prometheus-1  Healthy
+ Container ch-cloud-developer-platform-secrets-init-1  Exited
+ Container ch-cloud-developer-platform-node-1  Healthy
+ Container ch-cloud-developer-platform-loadgen-1  Healthy
+ Container ch-cloud-developer-platform-registry-1  Healthy
+ Container ch-cloud-developer-platform-postgres-1  Healthy
+ Container ch-cloud-developer-platform-grafana-1  Healthy
+stack baseline (runs/.stack-baseline-ch-cloud-developer-platform):
+grafana 4e9638666f4768d7f884899cbe365e582b46dfb64918f38d1b979eb0b5f4fb8e 2026-10-12T21:26:33.313896327Z
+loadgen 461e1c2f6a4112812a5bea2a01009237c7b20deccdbbeb661b261656058cac4a 2026-10-12T21:26:34.095827345Z
+node 3c7332cf13a07040d293fda6d79056072f1952e0bb5a0877243c650bfec59340 2026-10-12T21:26:39.717192488Z
+postgres af8454253e457e751b3c374081e3ba4e6cff3c05b6855724cca4b604fa65876d 2026-10-12T21:26:34.098005781Z
+prometheus 0cc73b788ca3637e86be969f71088b001c6e3621e673022376d98eea00cda2a0 2026-10-12T21:26:33.314333037Z
+registry 7d25b63a9d6aa24a74e58ba09e7635499f51bfa1bf3a26cb05418aea77aa0ea1 2026-10-12T21:26:33.310031838Z
+secrets-init ffd5849afbebc088191e4d628dff4c68e26a1e5072cd149e176cd7a1c91757be 2026-10-12T19:42:14.77104962Z
+docker compose run --rm dev scripts/mirror-base.sh
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+mirror-base: registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab already present
+mirror-base: registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+./scripts/one-runner.sh docker compose run --rm dev go test -count=1 -v -tags e2e -run TestFailedDeploysKeepServing ./tests/e2e/
+ Container ch-cloud-developer-platform-secrets-init-1  Created
+ Container ch-cloud-developer-platform-secrets-init-1  Starting
+ Container ch-cloud-developer-platform-secrets-init-1  Started
+=== RUN   TestFailedDeploysKeepServing
+    lifecycle_test.go:210: records_app_a settings: lock_timeout=4s,statement_timeout=10s; rolcanlogin=true
+    lifecycle_test.go:210: records_app_b settings: lock_timeout=4s,statement_timeout=10s; rolcanlogin=false
+    lifecycle_test.go:210: TEMPORARY on database records: records_app_a=false records_app_b=false platform_ops=false PUBLIC=false; records_app writes schema_migrations=false
+    lifecycle_test.go:213: serving records/r1; probe reading /v1/records/1 through http://node:8080 every 50 ms
+    lifecycle_test.go:291: records-db-owner: refused by the CLI (exit 2) and the node (400 secret_not_allowed); the secret endpoint answers 404
+    lifecycle_test.go:291: records-db-app-a: refused by the CLI (exit 2) and the node (400 secret_not_allowed); the secret endpoint answers 404
+    lifecycle_test.go:291: records-restore-db-app: refused by the CLI (exit 2) and the node (400 secret_not_allowed); the secret endpoint answers 200
+    lifecycle_test.go:311: records-restore with DATABASE_HOST: postgres: refused by the CLI (exit 2) and the node (400 reserved_env_name); no state
+    lifecycle_test.go:321: bad image: exit 1; op op-15 failed image_pull; release records/r2 failed(image_pull); serving records/r1; probe so far ok=33 failed=0
+    lifecycle_test.go:321: missing secret: exit 1; op op-16 failed secret_missing; release records/r3 failed(secret_missing); serving records/r1; probe so far ok=43 failed=0
+    lifecycle_test.go:321: failed readiness: exit 1; op op-17 failed readiness_timeout; release records/r4 failed(readiness_timeout); serving records/r1; probe so far ok=261 failed=0
+    lifecycle_test.go:337: rotation: release records/r5 rotation serving; serving records/r5; probe so far ok=398 failed=0
+    lifecycle_test.go:341: records_app_a settings: lock_timeout=4s,statement_timeout=10s; rolcanlogin=false
+    lifecycle_test.go:341: records_app_b settings: lock_timeout=4s,statement_timeout=10s; rolcanlogin=true
+    lifecycle_test.go:341: TEMPORARY on database records: records_app_a=false records_app_b=false platform_ops=false PUBLIC=false; records_app writes schema_migrations=false
+    lifecycle_test.go:346: probe: 398 requests answered 200, 0 failed
+--- PASS: TestFailedDeploysKeepServing (30.27s)
+PASS
+ok  	ch.local/cloud-developer-platform/tests/e2e	30.274s

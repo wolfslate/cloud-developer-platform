@@ -1,0 +1,14 @@
+# Negative control for scripts/check-compose.sh (run by
+# scripts/check-compose-negctl.sh): the health check builds a 300 MB awk
+# record inside the registry's 128 MB cap, so the kernel OOM-kills awk; the
+# registry itself keeps running and the check's wget then passes. Docker
+# then reports State.OOMKilled for the container as well. The timeout leaves
+# room for reclaim at the cap before the kill.
+# expect-fail: FAIL registry: State.OOMKilled=true \(the kernel OOM-killed a process in the container\)
+# expect-fail: FAIL registry: OOM at the memory cap: memory.events oom=[1-9][0-9]* oom_kill=[1-9]
+# expect-fail: FAIL registry: memory.events max=[1-9][0-9]* \(it reached its memory cap\) and has no waiver
+services:
+  registry:
+    healthcheck:
+      test: ["CMD-SHELL", "head -c 300m /dev/zero | tr '\\0' x | awk 'END { print length($0) }' >/dev/null; wget -q -O /dev/null http://127.0.0.1:5000/v2/"]
+      timeout: 30s

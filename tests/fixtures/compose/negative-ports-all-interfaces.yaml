@@ -1,0 +1,10 @@
+# Negative control for scripts/check-compose.sh (run by
+# scripts/check-compose-negctl.sh): replaces compose.ports.yaml with a
+# version that publishes Grafana on every host interface.
+# replaces: compose.ports.yaml
+# expect-fail: FAIL ports: .* publishes 'grafana - 3000 3000,
+services:
+  grafana:
+    ports: ["3000:3000"]
+  prometheus:
+    ports: ["127.0.0.1:9090:9090"]

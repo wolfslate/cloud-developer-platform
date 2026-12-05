@@ -1,0 +1,6 @@
+commit: 0d13d2c8357a04f982206b792842b3ace45039a1
+git status --porcelain lines: 0
+diff from 16994c4:
+ tests/fixtures/compose/negative-labels.yaml | 2 +-
+ tests/fixtures/compose/negative-user.yaml   | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)

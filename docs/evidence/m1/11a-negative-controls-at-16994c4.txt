@@ -1,0 +1,32 @@
+negctl: negative-cap-add: check-compose exit status 1; FAIL lines 2; expected FAIL patterns matched 2 of 2
+negctl:   check-compose: FAIL config: services.registry sets 'cap_add', which is not allowlisted
+negctl:   check-compose: FAIL registry: got '100000000 134217728 swap=134217728 1000:1000 ch cloud-developer-platform privileged=false cap_add=["SYS_ADMIN"] devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0', want '100000000 134217728 swap=134217728 1000:1000 ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0'
+negctl: negative-extra-bind: check-compose exit status 1; FAIL lines 1; expected FAIL patterns matched 1 of 1
+negctl:   check-compose: FAIL registry: mounts are 'bind:/work/projects/cloud-developer-platform/runs/negctl-bind:/mnt:rw,volume:registry-data:/var/lib/registry:rw', want 'volume:registry-data:/var/lib/registry:rw'
+negctl:   no FAIL line matches: FAIL registry: got '100000000 134217728 [0-9]+:[0-9]+ other cloud-developer-platform 
+negctl: negative-labels: check-compose exit status 1; FAIL lines 1; expected FAIL patterns matched 0 of 1
+negctl:   check-compose: FAIL registry: got '100000000 134217728 swap=134217728 1000:1000 other cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0', want '100000000 134217728 swap=134217728 1000:1000 ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0'
+negctl: negative-labels did not fail as expected
+negctl: negative-no-mem-limit: check-compose exit status 1; FAIL lines 2; expected FAIL patterns matched 2 of 2
+negctl:   check-compose: FAIL registry: got '100000000 0 swap=0 1000:1000 ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0', want '100000000 134217728 swap=134217728 1000:1000 ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0'
+negctl:   check-compose: FAIL budget: /ch-cdp-negctl-registry-1 has no CPU or memory cap
+negctl: negative-over-budget: check-compose exit status 1; FAIL lines 2; expected FAIL patterns matched 2 of 2
+negctl:   check-compose: FAIL dev: got '3000000000 2147483648 swap=2147483648 1000:1000 ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0', want '1250000000 2147483648 swap=2147483648 1000:1000 ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0'
+negctl:   check-compose: FAIL budget: 5 running jobs.team=ch containers cap 3950000000 nano-CPUs and 3489660928 bytes, over 3000000000 and 5368709120
+negctl: negative-ports-all-interfaces: check-compose exit status 1; FAIL lines 1; expected FAIL patterns matched 1 of 1
+negctl:   check-compose: FAIL ports: tests/fixtures/compose/negative-ports-all-interfaces.yaml publishes 'grafana - 3000 3000,prometheus 127.0.0.1 9090 9090', want 'grafana 127.0.0.1 3000 3000,prometheus 127.0.0.1 9090 9090'
+negctl: negative-swap-uncapped: check-compose exit status 1; FAIL lines 1; expected FAIL patterns matched 1 of 1
+negctl:   check-compose: FAIL registry: got '100000000 134217728 swap=268435456 1000:1000 ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0', want '100000000 134217728 swap=134217728 1000:1000 ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0'
+negctl: negative-sysctls: check-compose exit status 1; FAIL lines 2; expected FAIL patterns matched 2 of 2
+negctl:   check-compose: FAIL config: services.registry sets 'sysctls', which is not allowlisted
+negctl:   check-compose: FAIL registry: got '100000000 134217728 swap=134217728 1000:1000 ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls={"net.ipv4.ip_unprivileged_port_start":"0"} pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0', want '100000000 134217728 swap=134217728 1000:1000 ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0'
+negctl:   no FAIL line matches: FAIL registry: got '100000000 134217728 1234:1234 
+negctl: negative-user: check-compose exit status 1; FAIL lines 2; expected FAIL patterns matched 1 of 2
+negctl:   check-compose: FAIL registry: got '100000000 134217728 swap=134217728 1234:1234 ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0', want '100000000 134217728 swap=134217728 1000:1000 ch cloud-developer-platform privileged=false cap_add=null devices=null sysctls=null pid= ipc=private security_opt=null userns= network=ch-cdp-negctl_default networks=1 ports=0'
+negctl:   check-compose: FAIL registry: processes run as uid '1234', want '1000'
+negctl: negative-user did not fail as expected
+negctl: negative-volume-bind-opts: check-compose exit status 1; FAIL lines 2; expected FAIL patterns matched 2 of 2
+negctl:   check-compose: FAIL config: volumes.gocache sets 'driver_opts', which is not allowlisted
+negctl:   check-compose: FAIL volume ch-cdp-negctl_gocache: got 'ch cloud-developer-platform local {"device":"/work/projects/cloud-developer-platform/runs/negctl-bind","o":"bind","type":"none"}', want 'ch cloud-developer-platform local null'
+negctl: left after cleanup: containers=0 volumes=0 networks=0 images=0
+check-compose-negctl exit status: 1

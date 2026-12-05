@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["serviceId", "image", "port", "readinessPath", "metricsPath", "resources", "env", "secretRefs"],
+  "properties": {
+    "serviceId": {"type": "string", "pattern": "^[a-z]([a-z0-9-]{0,38}[a-z0-9])?$"},
+    "image": {"type": "string", "pattern": "@sha256:[0-9a-f]{64}$"},
+    "port": {"type": "integer", "minimum": 1024, "maximum": 65535},
+    "readinessPath": {"type": "string", "pattern": "^/"},
+    "metricsPath": {"type": "string", "pattern": "^/"},
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requests", "limits"],
+      "properties": {
+        "requests": {"$ref": "#/definitions/resourceList"},
+        "limits": {"$ref": "#/definitions/resourceList"}
+      }
+    },
+    "env": {"type": "object", "additionalProperties": {"type": "string"}},
+    "secretRefs": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"}},
+    "database": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host", "port", "name"],
+      "properties": {
+        "host": {"type": "string", "minLength": 1},
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+        "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,62}$"}
+      }
+    }
+  },
+  "definitions": {
+    "resourceList": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cpu", "memory"],
+      "properties": {"cpu": {"type": "string", "minLength": 1}, "memory": {"type": "string", "minLength": 1}}
+    }
+  }
+}

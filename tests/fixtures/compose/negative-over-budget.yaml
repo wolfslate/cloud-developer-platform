@@ -1,0 +1,8 @@
+# Negative control for scripts/check-compose.sh (run by
+# scripts/check-compose-negctl.sh): one service's cap pushes the track total
+# over 3 CPUs.
+# expect-fail: FAIL dev: got '3000000000 
+# expect-fail: FAIL budget: 
+services:
+  dev:
+    cpus: "3"

@@ -1,0 +1,8 @@
+# Opt-in override (`make ports`): publishes Grafana and Prometheus on the
+# loopback interface only, because other tracks share this host. Compose
+# profiles cannot add ports to a service, so this is a second file.
+services:
+  grafana:
+    ports: ["127.0.0.1:3000:3000"]
+  prometheus:
+    ports: ["127.0.0.1:9090:9090"]

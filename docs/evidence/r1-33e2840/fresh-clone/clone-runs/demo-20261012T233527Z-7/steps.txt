@@ -1,0 +1,14 @@
+demo: unknown-before-lease -> exit status 1
+demo: lease -> exit status 0
+demo: unknown-under-lease -> exit status 1
+demo: create -> exit status 0
+demo: build -> exit status 0
+demo: validate -> exit status 0
+demo: deploy -> exit status 0
+demo: status -> exit status 0
+demo: deploy-v2 -> exit status 0
+demo: rollback -> exit status 0
+demo: status-after-rollback -> exit status 0
+demo: own-before-destroy -> exit status 0
+demo: destroy -> exit status 0
+demo: inventory -> exit status 0

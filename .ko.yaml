@@ -1,0 +1,21 @@
+# ko builds for service images (plan KTD6). Run through scripts/ko-build.sh,
+# which sets the registry, SOURCE_DATE_EPOCH and the drillbad variant.
+#
+# Base: gcr.io/distroless/static-debian12:nonroot, mirrored into the local
+# registry by scripts/mirror-base.sh at this same index digest.
+defaultBaseImage: registry:5000/ch/base@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+defaultPlatforms:
+  - linux/amd64
+
+# ko keys build configs by main package, so the records-drillbad variant of
+# this same package cannot be a second entry here; ko-build.sh adds its tag.
+builds:
+  - id: records
+    main: ./templates/go-records/cmd/records
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s
+      - -w

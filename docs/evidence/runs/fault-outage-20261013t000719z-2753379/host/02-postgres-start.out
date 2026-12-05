@@ -1,0 +1,13 @@
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Created
+ Container ch-cdp-fresh-20261012t234452z-2480843-postgres-1  Created
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Starting
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Started
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Waiting
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Exited
+ Container ch-cdp-fresh-20261012t234452z-2480843-postgres-1  Starting
+ Container ch-cdp-fresh-20261012t234452z-2480843-postgres-1  Started
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Waiting
+ Container ch-cdp-fresh-20261012t234452z-2480843-postgres-1  Waiting
+ Container ch-cdp-fresh-20261012t234452z-2480843-secrets-init-1  Exited
+ Container ch-cdp-fresh-20261012t234452z-2480843-postgres-1  Healthy
+2026-10-13T00:09:04Z ch-cdp-fresh-20261012t234452z-2480843 accepted postgres e38ab7ff267879a9cd97a3f13df76bb33ddf2aad078477fe4022d4b0fc038d9f 2026-10-13T00:08:58.445933796Z (pre: max=0 oom=0 oom_kill=0): drill fault-outage-20261013t000719z-2753379 stopped and started postgres on purpose

@@ -1,0 +1,61 @@
+negctl: negative-build-key: check-compose exit status 2; FAIL lines 1; expected FAIL patterns matched 1 of 1
+negctl:   check-compose: FAIL config: services.registry sets 'build.shm_size', which is not allowlisted
+negctl: negative-build-key did not fail as expected
+negctl:   no FAIL line matches: FAIL registry: got '.* cap_add=\["SYS_ADMIN"\] 
+negctl: negative-cap-add: check-compose exit status 2; FAIL lines 1; expected FAIL patterns matched 1 of 2
+negctl:   check-compose: FAIL config: services.registry sets 'cap_add', which is not allowlisted
+negctl: negative-cap-add did not fail as expected
+negctl: negative-container-replaced: check-compose exit status 1; FAIL lines 1; expected FAIL patterns matched 1 of 1
+negctl:   check-compose: FAIL registry: container_replaced: it is 'df16f270ccac976aab878eb5330f381ac46e84f38ad235f778603501506b5e10 2026-10-12T13:37:08.369914321Z', but make up recorded '0000000000000000000000000000000000000000000000000000000000000000 2026-01-01T00:00:00Z'
+negctl:   no FAIL line matches: FAIL registry: mounts are 'bind:/.*/runs/negctl-bind:/mnt:rw,
+negctl: negative-extra-bind: check-compose exit status 2; FAIL lines 0; expected FAIL patterns matched 0 of 1
+negctl: negative-extra-bind did not fail as expected
+negctl:   no FAIL line matches: FAIL registry: got '100000000 134217728 swap=134217728 [0-9]+:[0-9]+ group_add=\["4242"\] 
+negctl: negative-group-add: check-compose exit status 2; FAIL lines 0; expected FAIL patterns matched 0 of 1
+negctl: negative-group-add did not fail as expected
+negctl:   no FAIL line matches: FAIL registry: got '100000000 134217728 swap=134217728 [0-9]+:[0-9]+ group_add=null other cloud-developer-platform 
+negctl: negative-labels: check-compose exit status 2; FAIL lines 0; expected FAIL patterns matched 0 of 1
+negctl: negative-labels did not fail as expected
+negctl:   no FAIL line matches: FAIL registry: mounts are '.*tmpfs
+negctl:   no FAIL line matches: FAIL registry: cannot read /sys/fs/cgroup/memory.events
+negctl: negative-memory-events-unreadable: check-compose exit status 2; FAIL lines 0; expected FAIL patterns matched 0 of 2
+negctl: negative-memory-events-unreadable did not fail as expected
+negctl:   no FAIL line matches: FAIL registry: got '100000000 0 swap=0 
+negctl:   no FAIL line matches: FAIL budget: /ch-cdp-negctl-[0-9]+-registry-1 has no CPU or memory cap
+negctl: negative-no-mem-limit: check-compose exit status 2; FAIL lines 0; expected FAIL patterns matched 0 of 2
+negctl: negative-no-mem-limit did not fail as expected
+negctl:   no FAIL line matches: FAIL registry: State.OOMKilled=true \(the kernel OOM-killed a process in the container\)
+negctl:   no FAIL line matches: FAIL registry: OOM at the memory cap: memory.events oom=[1-9][0-9]* oom_kill=[1-9]
+negctl:   no FAIL line matches: FAIL registry: memory.events max=[1-9][0-9]* \(it reached its memory cap\) and has no waiver
+negctl: negative-oom: check-compose exit status 2; FAIL lines 0; expected FAIL patterns matched 0 of 3
+negctl: negative-oom did not fail as expected
+negctl:   no FAIL line matches: FAIL dev: got '3000000000 
+negctl:   no FAIL line matches: FAIL budget: 
+negctl: negative-over-budget: check-compose exit status 2; FAIL lines 0; expected FAIL patterns matched 0 of 2
+negctl: negative-over-budget did not fail as expected
+negctl:   no FAIL line matches: FAIL ports: .* publishes 'grafana - 3000 3000,
+negctl: negative-ports-all-interfaces: check-compose exit status 2; FAIL lines 0; expected FAIL patterns matched 0 of 1
+negctl: negative-ports-all-interfaces did not fail as expected
+negctl:   no FAIL line matches: FAIL registry: got '100000000 134217728 swap=268435456 
+negctl: negative-swap-uncapped: check-compose exit status 2; FAIL lines 0; expected FAIL patterns matched 0 of 1
+negctl: negative-swap-uncapped did not fail as expected
+negctl:   no FAIL line matches: FAIL registry: got '.* sysctls=\{"net.ipv4.ip_unprivileged_port_start":"0"\} 
+negctl: negative-sysctls: check-compose exit status 2; FAIL lines 1; expected FAIL patterns matched 1 of 2
+negctl:   check-compose: FAIL config: services.registry sets 'sysctls', which is not allowlisted
+negctl: negative-sysctls did not fail as expected
+negctl: negative-unlisted-service: check-compose exit status 2; FAIL lines 1; expected FAIL patterns matched 1 of 1
+negctl:   check-compose: FAIL service extra has no row in check-compose.sh
+negctl: negative-unlisted-service did not fail as expected
+negctl:   no FAIL line matches: FAIL registry: got '100000000 134217728 swap=134217728 1234:1234 
+negctl:   no FAIL line matches: FAIL registry: processes run as uid '1234', want
+negctl: negative-user: check-compose exit status 2; FAIL lines 0; expected FAIL patterns matched 0 of 2
+negctl: negative-user did not fail as expected
+negctl:   no FAIL line matches: FAIL volume ch-cdp-negctl-[0-9]+_gocache: got 'ch cloud-developer-platform local \{
+negctl: negative-volume-bind-opts: check-compose exit status 2; FAIL lines 1; expected FAIL patterns matched 1 of 2
+negctl:   check-compose: FAIL config: volumes.gocache sets 'driver_opts', which is not allowlisted
+negctl: negative-volume-bind-opts did not fail as expected
+negctl:   no FAIL line matches: FAIL grafana: memory.stat anon=[0-9]+ is (8[1-9]|9[0-9])% of its cap, over the waiver's 80% bound
+negctl: negative-waiver-anon-bound: check-compose exit status 2; FAIL lines 0; expected FAIL patterns matched 0 of 1
+negctl: negative-waiver-anon-bound did not fail as expected
+negctl: project ch-cdp-negctl-285137
+negctl: left after cleanup: containers=0 volumes=0 networks=0 images=0

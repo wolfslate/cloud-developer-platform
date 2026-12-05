@@ -1,0 +1,16 @@
+Untagged: ch-cdp-fresh-loadgen:local
+Deleted: sha256:0683e9a4fa30ea8ca64da1156a77daca65b7b40112755a4c5674674d6b56ed73
+Untagged: ch-cdp-fresh-node:local
+Deleted: sha256:c65edaedae7de5b5e25e1bbd2c02e414dc903c4968eaf3c28f97a6f86c0335e5
+Untagged: ch-cdp-fresh-dev:local
+Deleted: sha256:0a92b3268b25747837fa3b9b27112171ad595e927ac60b63adb292622c7a225a
+Untagged: ch-cdp-fresh-grafana:local
+Deleted: sha256:431493e9d977b966c23d9bf272e31735dbf69440ed66b91a4848eaf8f134418f
+Untagged: ch-cdp-fresh-prometheus:local
+Deleted: sha256:7fb1904da35c91ddb366e870cbb90defc18ba87449b13a4b8fea48bc136c3d5e
+Untagged: ch-cdp-fresh-postgres:local
+Deleted: sha256:73a4ab5cb5690d21697327ad06199298eb9cb319c9ea5d7bac4ca83a388939c7
+Untagged: ch-cdp-fresh-registry:local
+Deleted: sha256:ed1e49e9613316c6ee101b2d00ab98818c6f818759f65e66e9857a41bf09075f
+Untagged: ch-cdp-fresh-restore-db:local
+Deleted: sha256:fa1d4334016c8066e30bebe6a56abed38f14c4c580736b6e8323d70d9be5f120

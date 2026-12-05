@@ -1,0 +1,10 @@
+# Negative control for scripts/check-compose.sh (run by
+# scripts/check-compose-negctl.sh): Grafana looks for its provisioning in an
+# empty directory, so the records dashboard and the Prometheus data source
+# are missing.
+# expect-fail: FAIL grafana: the records dashboard answered 404, want 200
+# expect-fail: FAIL grafana: the Prometheus data source health answered (404|500), want 200
+services:
+  grafana:
+    environment:
+      GF_PATHS_PROVISIONING: /usr/share/grafana/public/emptyprov

@@ -1,0 +1,3 @@
+pg_restore: error: could not execute query: ERROR:  role "records_owner" does not exist
+Command was: ALTER TABLE public.receipts OWNER TO records_owner;
+

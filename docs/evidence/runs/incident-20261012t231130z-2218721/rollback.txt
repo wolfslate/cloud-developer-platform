@@ -1,0 +1,1 @@
+rollback records succeeded: release records/r3 (operation op-12)
